@@ -254,6 +254,7 @@ export default function ViewerCanvas() {
   const calibrations = useViewer((s) => s.calibrations);
   const measurements = useViewer((s) => s.measurements);
   const selectedId = useViewer((s) => s.selectedId);
+  const selectedCalibration = useViewer((s) => s.selectedCalibration);
   const editingId = useMarkup((s) => s.editingId);
   const snapOn = useSnap((s) => s.enabled);
 
@@ -890,8 +891,19 @@ export default function ViewerCanvas() {
       rectMode = false;
       if (s.tool === 'pan') {
         // Clean viewing mode: the hand only pans (and follows links); selecting is an edit-mode thing.
-        const hit = useUi.getState().editMode ? hitTest(raw, s.measurements, s.currentPage, LINE_HIT_PX / vp.zoom, VERTEX_PX / vp.zoom, vp.zoom) : null;
+        const edit = useUi.getState().editMode;
+        const hit = edit ? hitTest(raw, s.measurements, s.currentPage, LINE_HIT_PX / vp.zoom, VERTEX_PX / vp.zoom, vp.zoom) : null;
+        // The calibration line can be selected (and deleted) too — over an area / opening it wins,
+        // since those are hit anywhere inside, the line only along itself.
+        const cal = edit ? s.calibrations[s.currentPage] : undefined;
+        const onCal = !!cal && distanceToPolyline(raw, [cal.p1, cal.p2]) <= LINE_HIT_PX / vp.zoom;
+        const hitKind = hit ? kindOf(hit) : null;
+        if (onCal && (!hit || hitKind === 'area' || hitKind === 'deduct')) {
+          s.selectCalibration(s.currentPage);
+          return;
+        }
         s.select(hit ? hit.id : null);
+        if (!hit && s.selectedCalibration != null) s.selectCalibration(null);
         return;
       }
       if (s.tool === 'textEdit') {
@@ -1641,10 +1653,12 @@ export default function ViewerCanvas() {
             removeMarker(s, g, g.points.length - 1);
           }
           else if (s.selectedId) s.removeMeasurement(s.selectedId);
+          else if (s.selectedCalibration != null) s.removeCalibration(s.selectedCalibration);
           else handled = false;
           break;
         case 'Delete':
           if (s.selectedId && !s.draft.length) s.removeMeasurement(s.selectedId);
+          else if (s.selectedCalibration != null && !s.draft.length) s.removeCalibration(s.selectedCalibration);
           else handled = false;
           break;
         case 'Enter':
@@ -1825,6 +1839,7 @@ export default function ViewerCanvas() {
             measurements={pageMeasurements}
             selectedId={selectedId}
             calibration={calibration}
+            calibrationSelected={selectedCalibration === currentPage}
             draft={draft}
             tool={tool}
             override={override}

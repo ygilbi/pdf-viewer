@@ -139,6 +139,8 @@ interface Props {
   measurements: AreaMeasurement[];
   selectedId: string | null;
   calibration: Calibration | undefined;
+  /** The calibration line is selected (edit mode): drawn highlighted. */
+  calibrationSelected?: boolean;
   draft: Point[];
   tool: ToolId;
   /** Live geometry of a measurement whose vertex is being dragged. */
@@ -158,7 +160,7 @@ const labelStyle = (size: number) => ({
   fontFamily: 'system-ui, "Segoe UI", Arial, sans-serif',
 });
 
-function MeasureOverlayImpl({ width, height, measurements, selectedId, calibration, draft, tool, override, band }: Props) {
+function MeasureOverlayImpl({ width, height, measurements, selectedId, calibration, calibrationSelected, draft, tool, override, band }: Props) {
   const W = Math.ceil(width);
   const H = Math.ceil(height);
   const ppm = calibration?.pixelsPerMeter;
@@ -195,14 +197,26 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
 
       {/* existing calibration (faint) */}
       {calibration && (
-        <g opacity={0.65}>
+        <g opacity={calibrationSelected ? 1 : 0.65} data-testid="calibration-line" data-selected={calibrationSelected ? 'true' : undefined}>
+          {calibrationSelected && (
+            <line
+              x1={calibration.p1.x}
+              y1={calibration.p1.y}
+              x2={calibration.p2.x}
+              y2={calibration.p2.y}
+              stroke="#38bdf8"
+              strokeOpacity={0.45}
+              strokeLinecap="round"
+              style={{ strokeWidth: px(9) }}
+            />
+          )}
           <line
             x1={calibration.p1.x}
             y1={calibration.p1.y}
             x2={calibration.p2.x}
             y2={calibration.p2.y}
             stroke={CALIB}
-            style={{ strokeWidth: px(1.5), strokeDasharray: dash(6, 4) }}
+            style={{ strokeWidth: px(calibrationSelected ? 2.5 : 1.5), strokeDasharray: dash(6, 4) }}
           />
           {[calibration.p1, calibration.p2].map((p, i) => (
             <circle key={i} cx={p.x} cy={p.y} fill={CALIB} style={{ r: px(3) }} />

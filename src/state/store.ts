@@ -36,6 +36,8 @@ export interface ViewerState extends HistoryState {
   calibrations: Record<number, Calibration>;
   measurements: AreaMeasurement[];
   selectedId: string | null;
+  /** Page whose calibration line is selected (edit mode; deletable), or null. */
+  selectedCalibration: number | null;
 
   // categories (persisted with the document)
   categories: Category[];
@@ -61,6 +63,10 @@ export interface ViewerState extends HistoryState {
   setTool(tool: ToolId): void;
   setDraft(points: Point[]): void;
   setCalibration(page: number, c: Calibration): void;
+  /** Deletes a page's calibration (undoable: calibrations are in the undo history). */
+  removeCalibration(page: number): void;
+  /** Selects the calibration line of `page` (clears the measurement selection), or null. */
+  selectCalibration(page: number | null): void;
   /** In the clean view mode the measurement is a temporary quick check (`temp: true`, see core/tempMeasurements). */
   addMeasurement(m: AreaMeasurement): void;
   /** Drops the view-mode quick checks (file / tab changed, edit mode started). Clears the undo history when any were dropped. */
@@ -89,6 +95,7 @@ export const useViewer = create<ViewerState>()(
   calibrations: {},
   measurements: [],
   selectedId: null,
+  selectedCalibration: null,
   categories: DEFAULT_CATEGORIES,
   activeCategoryId: null,
 
@@ -104,6 +111,7 @@ export const useViewer = create<ViewerState>()(
       calibrations: {},
       measurements: [],
       selectedId: null,
+      selectedCalibration: null,
       categories: DEFAULT_CATEGORIES,
       activeCategoryId: null,
     });
@@ -129,6 +137,7 @@ export const useViewer = create<ViewerState>()(
         fileName: r.docs[0]?.name ?? null,
         draft: [],
         selectedId: selectedGone ? null : s.selectedId,
+        selectedCalibration: null,
         ...(r.docs.length === 0 ? { categories: DEFAULT_CATEGORIES, activeCategoryId: null } : {}),
       };
     });
@@ -141,14 +150,22 @@ export const useViewer = create<ViewerState>()(
     const { numPages } = get();
     if (numPages === 0) return;
     const p = Math.min(Math.max(1, Math.round(page)), numPages);
-    set({ currentPage: p, draft: [], selectedId: null });
+    set({ currentPage: p, draft: [], selectedId: null, selectedCalibration: null });
   },
   setTool: (tool) => {
     if (!useUi.getState().editMode && !isCleanTool(tool)) return;
-    set({ tool, draft: [] });
+    set({ tool, draft: [], selectedCalibration: null });
   },
   setDraft: (draft) => set({ draft }),
   setCalibration: (page, c) => set((s) => ({ calibrations: { ...s.calibrations, [page]: c } })),
+  removeCalibration: (page) =>
+    set((s) => {
+      if (!s.calibrations[page]) return {};
+      const calibrations = { ...s.calibrations };
+      delete calibrations[page];
+      return { calibrations, selectedCalibration: s.selectedCalibration === page ? null : s.selectedCalibration };
+    }),
+  selectCalibration: (page) => set(page == null ? { selectedCalibration: null } : { selectedCalibration: page, selectedId: null }),
   addMeasurement: (m) => {
     const temp = !useUi.getState().editMode;
     const add = temp ? { ...m, temp: true } : m;
@@ -174,7 +191,7 @@ export const useViewer = create<ViewerState>()(
       measurements: s.measurements.filter((m) => m.id !== id),
       selectedId: s.selectedId === id ? null : s.selectedId,
     })),
-  select: (selectedId) => set({ selectedId }),
+  select: (selectedId) => set(selectedId ? { selectedId, selectedCalibration: null } : { selectedId }),
   setActiveCategory: (id) =>
     set((s) => ({ activeCategoryId: id && s.categories.some((c) => c.id === id) ? id : null })),
   addCategory: (name, color) => {
