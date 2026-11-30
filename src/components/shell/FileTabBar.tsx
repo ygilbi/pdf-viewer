@@ -204,7 +204,7 @@ export function FileTabBar() {
                 {title}
               </span>
               <span
-                className={'shrink-0 rounded px-1 text-[10px] tabular-nums leading-4 ' + (active ? 'bg-slate-700 text-slate-300' : 'bg-slate-800 text-slate-500')}
+                className={'shrink-0 rounded px-1 text-[10px] tabular-nums leading-4 ' + (active ? 'bg-slate-700 text-slate-300' : 'bg-slate-800 text-slate-400')}
                 aria-label={`${doc.numPages} דפים`}
               >
                 {doc.numPages}
@@ -219,7 +219,7 @@ export function FileTabBar() {
                   askClose(doc, e.currentTarget.parentElement!);
                 }}
                 className={
-                  'flex shrink-0 items-center justify-center rounded text-slate-500 hover:bg-slate-600 hover:text-white ' +
+                  'flex shrink-0 items-center justify-center rounded text-slate-400 hover:bg-slate-600 hover:text-white ' +
                   // Touch: a 44×44 hit area (QA #3 — a 20px target was easy to miss or hit by accident).
                   (compact ? '-me-2 h-11 w-11 ' : 'h-5 w-5 ') +
                   (active ? '' : 'opacity-60 group-hover:opacity-100')
@@ -235,7 +235,7 @@ export function FileTabBar() {
             key={`q${q.key}`}
             data-testid="file-tab-pending"
             title={q.name}
-            className="flex min-w-[6.5rem] max-w-[12rem] shrink-0 items-center gap-1.5 border-e border-slate-700/70 px-2.5 text-xs text-slate-500"
+            className="flex min-w-[6.5rem] max-w-[12rem] shrink-0 items-center gap-1.5 border-e border-slate-700/70 px-2.5 text-xs text-slate-400"
           >
             <span className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-slate-600 border-t-sky-400" aria-hidden="true" />
             <span className="min-w-0 truncate" dir="auto">
@@ -336,7 +336,7 @@ function TabbarSearch() {
       }}
     >
       <label className="relative flex items-center">
-        <span className="pointer-events-none absolute right-2 text-slate-500">
+        <span className="pointer-events-none absolute right-2 text-slate-400">
           <IconSearch size={13} />
         </span>
         <input

@@ -370,14 +370,14 @@ function FileHeader({
           >
             {doc.name}
           </button>
-          <span className="shrink-0 tabular-nums text-slate-500">{doc.numPages}</span>
+          <span className="shrink-0 tabular-nums text-slate-400">{doc.numPages}</span>
           <button
             type="button"
             onClick={onAskRemove}
             aria-label={`הסר את ${doc.name}`}
             title="הסר קובץ"
             data-testid="remove-file"
-            className="shrink-0 rounded p-0.5 text-slate-500 hover:bg-slate-700 hover:text-red-300"
+            className="shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-700 hover:text-red-300"
           >
             <IconX size={12} />
           </button>
@@ -565,7 +565,7 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
           <PlusIcon />
         </button>
         {input}
-        <div className="mt-3 text-[10px] text-slate-500 [writing-mode:vertical-rl]">
+        <div className="mt-3 text-[10px] text-slate-400 [writing-mode:vertical-rl]">
           דף {currentPage} / {numPages}
         </div>
       </aside>

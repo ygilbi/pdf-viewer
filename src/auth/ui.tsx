@@ -208,7 +208,7 @@ export function GoogleButton({ href, testId = 'google', children = 'המשך ע�
 /** "—— או ——" separator between sign-in methods. */
 export function OrDivider({ label = 'או' }: { label?: string }) {
   return (
-    <div className="flex items-center gap-3 text-xs text-slate-500" role="separator">
+    <div className="flex items-center gap-3 text-xs text-slate-400" role="separator">
       <span className="h-px flex-1 bg-slate-700" />
       {label}
       <span className="h-px flex-1 bg-slate-700" />

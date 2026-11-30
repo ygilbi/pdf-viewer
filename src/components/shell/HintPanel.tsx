@@ -82,7 +82,7 @@ export function HintPanel() {
   // A phone-width drawer covers the bottom: hide (the drawer is what the user is looking at).
   if (drawerOpen && narrow) return null;
   // Shown even when the user hid hints: the count-measure step (skip button) and snapping switched off.
-  const forced = hint?.action === 'countSkip' || (!snapEnabled && SNAP_TOOLS.has(tool));
+  const forced = hint?.action === 'countSkip' || hint?.action === 'countCalibrate' || (!snapEnabled && SNAP_TOOLS.has(tool));
   // Hidden: the "?" that brings them back sits in the dock / edit toolbar (HintsToggle).
   if (hidden && !forced) return null;
   if (!hint) return null;
@@ -104,7 +104,7 @@ export function HintPanel() {
         <span className={'mt-px shrink-0 font-mono text-[11px] ' + (hint.warn ? 'text-amber-400' : hint.action ? 'text-violet-300' : 'text-sky-400')} aria-hidden="true">
           ›
         </span>
-        <div className="min-w-0 flex-1" data-testid={hint.action === 'countSkip' ? 'count-measure-banner' : undefined}>
+        <div className="min-w-0 flex-1" data-testid={hint.action ? 'count-measure-banner' : undefined}>
           <div className={'font-semibold ' + (hint.warn ? 'text-amber-300' : 'text-slate-100')} data-testid="hint-title">
             {hint.title}
           </div>
@@ -126,7 +126,17 @@ export function HintPanel() {
               </button>
             </div>
           )}
-          {hint.action === 'countSkip' && (
+          {hint.action === 'countCalibrate' && measuringId && (
+            <button
+              type="button"
+              onClick={() => useCountFlow.getState().calibrateFor(measuringId)}
+              data-testid="count-measure-calibrate"
+              className="pointer-events-auto me-1.5 mt-1 rounded bg-amber-500 px-2 py-0.5 text-[11px] font-semibold text-slate-900 hover:bg-amber-400 [@media(pointer:coarse)]:px-3 [@media(pointer:coarse)]:py-1"
+            >
+              כייל עכשיו
+            </button>
+          )}
+          {(hint.action === 'countSkip' || hint.action === 'countCalibrate') && (
             <button
               type="button"
               onClick={() => useCountFlow.getState().done()}
@@ -144,7 +154,7 @@ export function HintPanel() {
             aria-label="הסתר הנחיות"
             title="הסתר הנחיות (אפשר להחזיר ב־?)"
             data-testid="hint-close"
-            className="touch-hit pointer-events-auto -me-1 -mt-0.5 shrink-0 rounded p-0.5 text-slate-500 hover:bg-slate-800 hover:text-white"
+            className="touch-hit pointer-events-auto -me-1 -mt-0.5 shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-800 hover:text-white"
           >
             <IconX size={12} />
           </button>

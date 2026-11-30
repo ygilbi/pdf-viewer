@@ -455,7 +455,7 @@ function ExportDialogBody() {
                             {d.name}
                           </span>
                         </Check>
-                        <span className="ms-auto shrink-0 text-xs text-slate-500">
+                        <span className="ms-auto shrink-0 text-xs text-slate-400">
                           {n}/{pages.length}
                         </span>
                       </div>
@@ -491,7 +491,7 @@ function ExportDialogBody() {
                   );
                 })}
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-400">
                 <span className="me-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-400 align-middle" /> דף עם מדידות · כל הדפים
                 שנבחרו (גם מכמה קבצים) ייצאו לקובץ אחד, לפי הסדר.
               </p>
@@ -514,7 +514,7 @@ function ExportDialogBody() {
                     onChange={(v) => setPdfOpts({ ...pdfOpts, [o.id]: v })}
                   >
                     {o.label}
-                    {o.hint && <span className="block text-[11px] text-slate-500">{o.hint}</span>}
+                    {o.hint && <span className="block text-[11px] text-slate-400">{o.hint}</span>}
                     {o.id === 'items' && pdfOpts.items && !selectedItems && noItemsHint}
                   </Check>
                 ))}
@@ -579,7 +579,7 @@ function ExportDialogBody() {
                         );
                       })}
                     </div>
-                    <p className="text-[11px] text-slate-500">ניכויים נכללים עם הקטגוריה של השטח שבו הם נמצאים.</p>
+                    <p className="text-[11px] text-slate-400">ניכויים נכללים עם הקטגוריה של השטח שבו הם נמצאים.</p>
                   </Section>
                 )}
               </>
@@ -773,7 +773,7 @@ function AlooPanel({ pages }: { pages: Set<number> }) {
         {items.length === 0 ? (
           <p className="rounded-lg border border-dashed border-slate-600 p-4 text-center text-sm text-slate-400" data-testid="aloo-empty">
             אין פריטים בדפים שנבחרו.
-            <span className="mt-1 block text-xs text-slate-500">פריטים הם מדידות שנשמרו במצב עריכה: שטח, פתח, אורך או ספירה.</span>
+            <span className="mt-1 block text-xs text-slate-400">פריטים הם מדידות שנשמרו במצב עריכה: שטח, פתח, אורך או ספירה.</span>
           </p>
         ) : (
           <>
@@ -838,7 +838,7 @@ function AlooPanel({ pages }: { pages: Set<number> }) {
             לוחצים <b className="text-slate-100">📋 הדבק מהלוח</b>, בודקים ומאשרים.
           </li>
         </ol>
-        <p className="text-[11px] text-slate-500">אפשר גם להדביק את הטבלה ב-Excel. "פתח ב-ALOO" שולח את הפריטים ישירות למסך הייבוא.</p>
+        <p className="text-[11px] text-slate-400">אפשר גם להדביק את הטבלה ב-Excel. "פתח ב-ALOO" שולח את הפריטים ישירות למסך הייבוא.</p>
       </Section>
     </>
   );

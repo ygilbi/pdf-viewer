@@ -316,7 +316,7 @@ function AddProgress() {
               ×
             </button>
           ) : (
-            <span className="shrink-0 font-mono text-slate-500" dir="ltr">
+            <span className="shrink-0 font-mono text-slate-400" dir="ltr">
               {it.status === 'loading' ? 'טוען' : formatBytes(it.size)}
             </span>
           )}

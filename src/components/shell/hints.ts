@@ -35,7 +35,7 @@ export interface Hint {
   /** Step blocked (uncalibrated page): shown in amber. */
   warn?: boolean;
   /** Inline action button. */
-  action?: 'countSkip';
+  action?: 'countSkip' | 'countCalibrate';
 }
 
 const MEASURE_TOOLS: ReadonlySet<ToolId> = new Set<ToolId>(['area', 'rectArea', 'deduct', 'rectDeduct', 'length']);
@@ -121,6 +121,14 @@ export function computeHint(i: HintInput): Hint | null {
   }
 
   if (tool === 'count') {
+    if (i.countMeasuringLabel && !i.calibrated) {
+      return {
+        title: `כדי למדוד את ${i.countMeasuringLabel} (רוחב × גובה) צריך לכייל את הדף`,
+        lines: ['כייל עכשיו — ואחר כך סמן שתי פינות נגדיות של הפריט'],
+        warn: true,
+        action: 'countCalibrate',
+      };
+    }
     if (i.countMeasuringLabel) {
       return {
         title:

@@ -83,7 +83,7 @@ function Cell({
 function Labeled({ text, children }: { text: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="px-1 pb-0.5 text-[10px] font-medium text-slate-500">{text}</div>
+      <div className="px-1 pb-0.5 text-[10px] font-medium text-slate-400">{text}</div>
       {children}
     </div>
   );
@@ -118,7 +118,7 @@ function RowActions({ r }: { r: ItemRow }) {
         title="מחק את הפריט והסימון שלו בשרטוט (Ctrl+Z לביטול)"
         aria-label="מחק פריט"
         data-testid="item-delete"
-        className="rounded px-1.5 py-1 text-slate-500 hover:bg-slate-700 hover:text-red-300"
+        className="rounded px-1.5 py-1 text-slate-400 hover:bg-slate-700 hover:text-red-300"
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
@@ -148,7 +148,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
     >
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-700 px-2 py-1.5 text-[11px]">
         <span className="text-sm font-semibold text-slate-100">טבלת פריטים</span>
-        <span className="text-slate-500">({rowsCount})</span>
+        <span className="text-slate-400">({rowsCount})</span>
         <button
           type="button"
           onClick={startNewCountItem}

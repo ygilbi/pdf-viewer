@@ -126,11 +126,12 @@ export function FloatingChrome() {
           </span>
         )}
         <PillEditButtons dividers={full} />
-        {full && !calibrated && (
+        {/* Calibration status while editing — phones too (QA #4: it was hidden there, so an uncalibrated sheet could be measured unknowingly). */}
+        {editMode && !calibrated && (
           <button
             type="button"
             onClick={() => setTool('calibrate')}
-            className="me-0.5 flex h-7 items-center gap-1 whitespace-nowrap rounded-full border border-amber-600/70 bg-amber-900/40 px-2 text-[11px] text-amber-300 hover:bg-amber-900/70"
+            className="me-0.5 flex h-7 [@media(pointer:coarse)]:h-11 items-center gap-1 whitespace-nowrap rounded-full border border-amber-600/70 bg-amber-900/40 px-2 [@media(pointer:coarse)]:px-3 text-[11px] text-amber-300 hover:bg-amber-900/70"
             title="הדף לא מכויל — לחץ כדי לכייל (C)"
             data-testid="pill-calibrate"
           >

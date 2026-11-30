@@ -38,7 +38,7 @@ function Highlighted({ m }: { m: TextMatch }) {
       <mark className="rounded-sm bg-yellow-400/80 px-0.5 text-slate-900">{ctx.slice(m.start, m.end)}</mark>
       {ctx.slice(m.end, b)}
       {b < ctx.length && '…'}
-      {m.after && <span className="text-slate-500"> {m.after}</span>}
+      {m.after && <span className="text-slate-400"> {m.after}</span>}
     </span>
   );
 }
@@ -120,7 +120,7 @@ export default function SearchPanelBody() {
       <div className="flex items-center gap-2 border-b border-slate-700 px-3 py-2">
         <IconSearch size={14} />
         <span className="flex-1 text-xs font-medium">חיפוש וספירה</span>
-        <span className="text-[10px] text-slate-500">F3 / Ctrl+F</span>
+        <span className="text-[10px] text-slate-400">F3 / Ctrl+F</span>
         <button type="button" onClick={() => s.setOpen(false)} aria-label="סגור חיפוש" className="rounded p-0.5 text-slate-400 hover:bg-slate-700 hover:text-white">
           <IconX size={14} />
         </button>
@@ -244,7 +244,7 @@ export default function SearchPanelBody() {
                 <span className="min-w-0 flex-1 truncate" dir="auto" title={dg.doc.name}>
                   {dg.doc.name}
                 </span>
-                <span className="shrink-0 tabular-nums text-slate-500">{dg.count}</span>
+                <span className="shrink-0 tabular-nums text-slate-400">{dg.count}</span>
               </div>
             )}
             {dg.pages.map((g) => (
@@ -280,7 +280,7 @@ export default function SearchPanelBody() {
                     <Highlighted m={m} />
                   </button>
                 ))}
-                {g.items.length > 300 && <div className="px-3 py-1 text-[11px] text-slate-500">ועוד {g.items.length - 300} בדף זה…</div>}
+                {g.items.length > 300 && <div className="px-3 py-1 text-[11px] text-slate-400">ועוד {g.items.length - 300} בדף זה…</div>}
               </div>
             ))}
           </div>
@@ -305,7 +305,7 @@ export default function SearchPanelBody() {
                   >
                     {t.tag}
                   </button>
-                  <span className="tabular-nums text-slate-500">×{t.count}</span>
+                  <span className="tabular-nums text-slate-400">×{t.count}</span>
                   <button
                     type="button"
                     data-testid="tag-count"

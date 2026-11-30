@@ -248,7 +248,7 @@ function DefaultAppDialog() {
                   </MockSettings>
                 </Step>
               </ol>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-400">
                 ב‑Windows 10: בעמוד „אפליקציות ברירת מחדל” לחץ „בחר אפליקציות ברירת מחדל לפי סוג קובץ” ← <span dir="ltr">.pdf</span> ← PDF Viewer.
               </p>
               {showWindowsDownload() && (

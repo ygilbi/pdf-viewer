@@ -68,6 +68,10 @@ describe('computeHint', () => {
     expect(m.title).toBe('מדוד את פריט 1: לחץ על שתי פינות נגדיות (או גרור)');
     expect(m.action).toBe('countSkip');
     expect(h({ tool: 'count', countMeasuringLabel: 'פריט 1', draftLength: 1 }).title).toContain('הפינה הנגדית');
+    // Uncalibrated page: the measuring step asks to calibrate first (it cannot measure yet).
+    const unc = h({ tool: 'count', countMeasuringLabel: 'פריט 1', activeCountLabel: 'פריט 1', calibrated: false });
+    expect(unc.action).toBe('countCalibrate');
+    expect(unc.title).toContain('צריך לכייל');
     const g = h({ tool: 'count', activeCountLabel: 'פריט 1' });
     expect(g.title).toBe('סמן עוד פריטים מסוג פריט 1');
     expect(g.lines[0]).toContain('Enter / סיום לפריט הבא');

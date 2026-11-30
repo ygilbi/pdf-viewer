@@ -216,7 +216,7 @@ export function CompareDialog() {
           </button>
         </div>
         {canRun && (
-          <p className="mt-2 truncate text-center text-[11px] text-slate-500">
+          <p className="mt-2 truncate text-center text-[11px] text-slate-400">
             <span dir="auto">{name(oldId)}</span> ← <span dir="auto">{name(newId)}</span>
           </p>
         )}
@@ -378,7 +378,7 @@ function VersionsRow({ compact, oldName, newName }: { compact: boolean; oldName:
         onClick={() => useCompare.setState({ layers: { ...layers, [k]: !on } })}
         className={
           'flex h-9 min-w-0 shrink items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors ' +
-          (on ? 'border-slate-500 bg-slate-800 text-white' : 'border-slate-700 bg-slate-900/60 text-slate-500')
+          (on ? 'border-slate-500 bg-slate-800 text-white' : 'border-slate-700 bg-slate-900/60 text-slate-400')
         }
       >
         <span className="h-3 w-3 shrink-0 rounded-full ring-2 ring-white/30" style={{ background: colors ? VERSION_COLOR[k] : '#111', opacity: on ? 1 : 0.35 }} />
@@ -537,7 +537,7 @@ function CompareDetails({ totals, done }: { totals: CompareTotals; done: boolean
     'h-8 flex-1 rounded-md px-2 text-xs font-semibold transition-colors ' + (on ? 'bg-pink-600 text-white shadow' : 'text-slate-300 hover:bg-slate-700');
   const chip = (on: boolean) =>
     'flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors ' +
-    (on ? 'border-slate-500 bg-slate-800 text-white' : 'border-slate-700 bg-transparent text-slate-500 line-through');
+    (on ? 'border-slate-500 bg-slate-800 text-white' : 'border-slate-700 bg-transparent text-slate-400 line-through');
 
   return (
     <div
@@ -583,7 +583,7 @@ function CompareDetails({ totals, done }: { totals: CompareTotals; done: boolean
       </div>
       <div className="mt-2 max-h-[min(40vh,18rem)] overflow-y-auto rounded-lg border border-slate-700/70" data-testid="compare-list">
         {items.length === 0 ? (
-          <div className="p-3 text-center text-xs text-slate-500">אין שינויים להצגה</div>
+          <div className="p-3 text-center text-xs text-slate-400">אין שינויים להצגה</div>
         ) : (
           items.map((it) => {
             const sel = selected?.docId === it.docId && selected.local === it.local && selected.index === it.index;

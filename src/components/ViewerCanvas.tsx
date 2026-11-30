@@ -146,7 +146,14 @@ const isSnapTool = (t: ToolId) =>
 /** Two-corner rectangle tools (quick add / quick deduct). */
 const isRectTool = (t: ToolId) => t === 'rectArea' || t === 'rectDeduct';
 /** Rectangle input is active: the rect tools, or the count tool while it measures a new item. */
-const rectActive = (t: ToolId) => isRectTool(t) || (t === 'count' && !!useCountFlow.getState().measuringId);
+// Count measuring step: corner taps measure the item — only once the page is calibrated (before
+// that the hint offers "כייל עכשיו" and taps keep marking items).
+const rectActive = (t: ToolId) => {
+  if (isRectTool(t)) return true;
+  if (t !== 'count' || !useCountFlow.getState().measuringId) return false;
+  const s = useViewer.getState();
+  return !!s.calibrations[s.currentPage]?.pixelsPerMeter;
+};
 /** Measurement kind a rectangle drawn with this tool creates. */
 const rectKind = (t: ToolId): 'area' | 'deduct' => (t === 'deduct' || t === 'rectDeduct' ? 'deduct' : 'area');
 /** Rectangle from two opposite corners (clockwise on screen). */
@@ -956,8 +963,9 @@ export default function ViewerCanvas() {
             points: [cp],
             ...newMeasurementStyle(s, 'count'),
           });
-          // First item of a new type: measure it now (calibrated pages), then keep marking.
-          if (s.calibrations[s.currentPage]?.pixelsPerMeter) useCountFlow.getState().start(id);
+          // First item of a new type: measure it now (two opposite corners → width × height in the
+          // items table), then keep marking. Uncalibrated page: the hint asks to calibrate first.
+          useCountFlow.getState().start(id);
         }
         return;
       }

@@ -71,7 +71,7 @@ export default function DropZone({ onFiles }: Props) {
             : 'border-slate-600 bg-slate-800/40 text-slate-300 hover:border-slate-400 hover:bg-slate-800/70')
         }
       >
-        <IconFilePdf size={56} className={over ? 'text-sky-400' : 'text-slate-500'} />
+        <IconFilePdf size={56} className={over ? 'text-sky-400' : 'text-slate-400'} />
         <div className="text-xl font-semibold">גרור קובצי PDF לכאן או לחץ לבחירה</div>
         <div className="max-w-md text-center text-sm text-slate-400">
           תוכניות אדריכליות, חזיתות וחתכים — גם קבצים כבדים. לאחר הפתיחה: כייל קנה מידה ומדוד שטחי חזית.
@@ -87,7 +87,7 @@ export default function DropZone({ onFiles }: Props) {
           {demoLoading ? 'טוען קובץ דוגמה…' : 'נסה עם קובץ לדוגמה'}
         </button>
         <DriveOpenButton />
-        <div className="text-xs text-slate-500">בקובץ הדוגמה: קו המידה 10.00 מתאים לכיול</div>
+        <div className="text-xs text-slate-400">בקובץ הדוגמה: קו המידה 10.00 מתאים לכיול</div>
         {demoError && <div className="text-xs text-red-400">{demoError}</div>}
       </div>
       <input
@@ -103,7 +103,7 @@ export default function DropZone({ onFiles }: Props) {
           if (files.length) onFiles(files);
         }}
       />
-      <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-0.5 text-[11px] text-slate-500">
+      <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-0.5 text-[11px] text-slate-400">
         <UpdateCheckButton />
         <VersionTag />
       </div>
