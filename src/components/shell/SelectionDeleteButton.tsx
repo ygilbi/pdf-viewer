@@ -31,7 +31,7 @@ export function SelectionDeleteButton() {
         onClick={del}
         data-testid="selection-delete"
         title={`מחק את ${label} (Delete · Ctrl+Z לביטול)`}
-        className="pointer-events-auto flex max-w-[calc(100vw-2rem)] items-center gap-1.5 rounded-full bg-red-600 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-black/40 ring-2 ring-white/80 transition hover:bg-red-500 focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-400 active:scale-95"
+        className="pointer-events-auto flex max-w-[calc(100vw-2rem)] items-center gap-1.5 rounded-md bg-red-600 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-black/40 ring-2 ring-white/80 transition hover:bg-red-500 focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-400 active:scale-95"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />

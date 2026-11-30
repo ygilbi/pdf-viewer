@@ -178,7 +178,7 @@ export function ErrorToast() {
       data-testid="error-toast"
       className={
         (hasDocs ? 'top-[8.5rem] ' : 'top-14 ') +
-        'absolute left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-md border border-red-800 bg-red-950/90 px-3 py-2 text-sm text-red-200 shadow-xl backdrop-blur'
+        'absolute left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-md border border-red-800 bg-red-950/95 px-3 py-2 text-sm text-red-200 shadow-xl'
       }
     >
       <IconAlert className="shrink-0 text-red-400" />

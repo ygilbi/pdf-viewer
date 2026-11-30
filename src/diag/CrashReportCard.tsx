@@ -30,7 +30,7 @@ export function CrashReportCard() {
       data-testid="crash-report-card"
       data-kind={kind}
       data-status={status}
-      className="pointer-events-auto fixed bottom-4 left-1/2 z-[60] w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-slate-600 bg-slate-800/95 p-3 text-sm text-slate-100 shadow-2xl backdrop-blur"
+      className="pointer-events-auto fixed bottom-4 left-1/2 z-[60] w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-slate-600 bg-slate-800/95 p-3 text-sm text-slate-100 shadow-2xl"
     >
       <div className="font-semibold leading-snug">{TITLE[kind]}</div>
       <div className="mt-1 text-xs text-slate-400">

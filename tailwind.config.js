@@ -23,6 +23,8 @@ export default {
   theme: {
     extend: {
       colors: { slate: graphite, sky: tape, amber: colors.orange },
+      // Windows / panels 10px (controls use rounded-md = 6px) — not pill-shaped blocks everywhere.
+      borderRadius: { xl: '10px', '2xl': '10px' },
       fontFamily: {
         sans: ['"IBM Plex Sans Hebrew"', 'system-ui', '"Segoe UI"', 'Arial', 'sans-serif'],
         mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],

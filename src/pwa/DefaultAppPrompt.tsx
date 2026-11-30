@@ -114,7 +114,7 @@ export function DefaultAppPrompt() {
         <div
           role="status"
           data-testid="installed-toast"
-          className="absolute bottom-6 left-1/2 z-[60] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-md border border-emerald-700 bg-emerald-950/95 px-3 py-2 text-sm text-emerald-100 shadow-xl backdrop-blur"
+          className="absolute bottom-6 left-1/2 z-[60] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-md border border-emerald-700 bg-emerald-950/95 px-3 py-2 text-sm text-emerald-100 shadow-xl"
         >
           <span aria-hidden="true">✓</span>
           <span className="flex-1">האפליקציה הותקנה — פתח אותה מתפריט התחל כדי להגדיר כברירת מחדל</span>
@@ -165,7 +165,7 @@ function DefaultAppDialog() {
   const osLabel = os === 'mac' ? 'macOS' : os === 'windows' ? 'Windows' : 'מערכת ההפעלה';
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm" dir="rtl">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/95 p-4" dir="rtl">
       <div
         role="dialog"
         aria-modal="true"

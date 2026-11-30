@@ -125,7 +125,7 @@ function Card({ title, badge, testId, children }: { title: ReactNode; badge?: st
     <section className="flex flex-col gap-3 rounded-2xl border border-slate-700/80 bg-slate-800/50 p-4 text-sm leading-relaxed text-slate-300" data-testid={testId}>
       <h2 className="flex items-start gap-2 text-base font-semibold leading-snug text-slate-100">
         <span className="flex-1">{title}</span>
-        {badge && <span className="shrink-0 rounded-full bg-emerald-900/70 px-2 py-0.5 text-xs font-medium text-emerald-200">{badge}</span>}
+        {badge && <span className="shrink-0 rounded-md bg-emerald-900/70 px-2 py-0.5 text-xs font-medium text-emerald-200">{badge}</span>}
       </h2>
       {children}
     </section>

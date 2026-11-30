@@ -121,7 +121,7 @@ export function UpdateToast() {
       dir="rtl"
       data-testid="update-toast"
       data-status={status}
-      className={`pointer-events-auto absolute bottom-4 left-4 z-[65] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-md border px-3 py-2 text-sm shadow-xl backdrop-blur ${tone}`}
+      className={`pointer-events-auto absolute bottom-4 left-4 z-[65] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-md border px-3 py-2 text-sm shadow-xl ${tone}`}
     >
       {(status === 'checking' || status === 'downloading') && (
         <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-slate-500 border-t-sky-400" />

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useViewer } from '../../state/store';
 import { useUi } from '../../state/uiStore';
 import { useSnap } from '../../state/snapStore';
@@ -11,6 +12,9 @@ import { kindOf } from '../../core/measurementEngine';
 import { IconX } from '../ui/icons';
 import { computeHint } from './hints';
 import { useMedia } from './layout';
+
+/** A hint that stays the same this long steps aside (QA #6); the next step brings it back. */
+const HINT_SETTLE_MS = 6000;
 
 /** Small "?" (in the dock / edit toolbar) that shows the hints again after the user hid them. */
 export function HintsToggle() {
@@ -79,12 +83,23 @@ export function HintPanel() {
     clean: !editMode,
   });
 
+  // Fewer layers over the drawing (QA #6): a hint that has not changed for a while steps aside;
+  // the next step / tool brings it back. Required ones (calibrate-first, skip, snapping off) stay.
+  const hintKey = hint ? `${hint.title}|${hint.lines.join('|')}` : '';
+  const [settledKey, setSettledKey] = useState('');
+  useEffect(() => {
+    if (!hintKey) return;
+    const t = window.setTimeout(() => setSettledKey(hintKey), HINT_SETTLE_MS);
+    return () => window.clearTimeout(t);
+  }, [hintKey]);
+
   // A phone-width drawer covers the bottom: hide (the drawer is what the user is looking at).
   if (drawerOpen && narrow) return null;
   // Shown even when the user hid hints: the count-measure step (skip button) and snapping switched off.
   const forced = hint?.action === 'countSkip' || hint?.action === 'countCalibrate' || (!snapEnabled && SNAP_TOOLS.has(tool));
   // Hidden: the "?" that brings them back sits in the dock / edit toolbar (HintsToggle).
   if (hidden && !forced) return null;
+  if (!forced && settledKey === hintKey) return null;
   if (!hint) return null;
 
   return (
@@ -95,7 +110,7 @@ export function HintPanel() {
       data-testid="hint-panel"
       data-viewer-ui
       className={
-        'pointer-events-none w-max max-w-[min(420px,calc(100vw-1rem))] rounded-md border bg-slate-950/80 px-2 py-1 shadow-lg shadow-black/30 backdrop-blur-sm ' +
+        'pointer-events-none w-max max-w-[min(420px,calc(100vw-1rem))] rounded-md border bg-slate-950/95 px-2 py-1 shadow-lg shadow-black/30 ' +
         'text-[12px] leading-snug text-slate-300 [@media(pointer:coarse)]:text-[11.5px] ' +
         (hint.action ? 'border-violet-400/70' : hint.warn ? 'border-amber-500/60' : 'border-slate-600/60')
       }

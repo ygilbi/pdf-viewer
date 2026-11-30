@@ -48,7 +48,7 @@ export function DriveOverlay() {
   if (status === 'idle') return null;
   const pct = overallPercent(progress);
   return (
-    <div className="absolute inset-0 z-[45] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm" data-testid="drive-overlay" data-status={status}>
+    <div className="absolute inset-0 z-[45] flex items-center justify-center bg-slate-950/95 p-4" data-testid="drive-overlay" data-status={status}>
       <div role={status === 'error' ? 'alertdialog' : 'status'} aria-live="polite" className="flex w-full max-w-sm flex-col items-center gap-3 rounded-lg border border-slate-700 bg-slate-800 px-6 py-6 text-center shadow-2xl">
         <DriveLogo size={34} />
         {status === 'loading' && (

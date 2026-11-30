@@ -96,7 +96,7 @@ function ScaleChipInner({ placement }: { placement: 'below' | 'above' }) {
         <div
           className={
             (placement === 'above' ? 'bottom-9 ' : 'top-9 ') +
-            'absolute end-0 z-50 w-64 rounded-lg border border-slate-600 bg-slate-900/95 p-2 text-xs text-slate-200 shadow-xl backdrop-blur'
+            'absolute end-0 z-50 w-64 rounded-lg border border-slate-600 bg-slate-900/95 p-2 text-xs text-slate-200 shadow-xl'
           }
           data-testid="scale-picker"
         >

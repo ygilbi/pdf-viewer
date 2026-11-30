@@ -36,7 +36,7 @@ export function LinkBackButton() {
         onClick={() => goBackLink()}
         title={`חזור לעמוד ${top.from}${top.name ? ` (מקישור ${top.name})` : ''} · Alt+→`}
         data-testid="link-back"
-        className="pointer-events-auto flex items-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-base font-bold text-slate-900 shadow-xl shadow-black/40 ring-2 ring-white/80 transition hover:bg-amber-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-400 active:scale-95"
+        className="pointer-events-auto flex items-center gap-2 rounded-md bg-amber-400 px-6 py-3 text-base font-bold text-slate-900 shadow-xl shadow-black/40 ring-2 ring-white/80 transition hover:bg-amber-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-400 active:scale-95"
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M5 12h14M13 6l6 6-6 6" />

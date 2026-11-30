@@ -38,7 +38,7 @@ export function CountFinishButton() {
         onClick={finishCountItem}
         data-testid="count-finish"
         title={`סיים את ${active.label} ועבור לפריט הבא (Enter)`}
-        className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-emerald-500 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-black/40 ring-2 ring-white/80 transition hover:bg-emerald-400 focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-400 active:scale-95"
+        className="pointer-events-auto flex items-center gap-1.5 rounded-md bg-emerald-700 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-black/40 ring-2 ring-white/80 transition hover:bg-emerald-600 focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-400 active:scale-95"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M5 12.5 10 17 19 7" />

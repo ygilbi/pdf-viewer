@@ -113,13 +113,13 @@ export function FloatingChrome() {
         className={
           // max-width: never reaches the corner handles (36px + 8px gap on each side).
           'absolute left-1/2 top-2 z-20 flex max-w-[calc(100%-6.5rem)] -translate-x-1/2 items-center gap-0.5 rounded-full border border-slate-600/70 ' +
-          'bg-slate-900/75 p-0.5 shadow-lg shadow-black/40 backdrop-blur ' +
+          'bg-slate-900/95 p-0.5 shadow-lg shadow-black/40 ' +
           fade
         }
       >
         {full && (
           <span
-            className="flex h-8 items-center gap-1 rounded-full bg-sky-700 px-2 text-xs text-slate-950"
+            className="flex h-8 items-center gap-1 rounded-md bg-sky-700 px-2 text-xs text-slate-950"
             title={`${t.label} (${t.shortcut})`}
             data-testid="pill-tool"
           >
@@ -133,7 +133,7 @@ export function FloatingChrome() {
           <button
             type="button"
             onClick={() => setTool('calibrate')}
-            className="me-0.5 flex h-7 [@media(pointer:coarse)]:h-11 items-center gap-1 whitespace-nowrap rounded-full border border-amber-600/70 bg-amber-900/40 px-2 [@media(pointer:coarse)]:px-3 text-[11px] text-amber-300 hover:bg-amber-900/70"
+            className="me-0.5 flex h-7 [@media(pointer:coarse)]:h-11 items-center gap-1 whitespace-nowrap rounded-md border border-amber-600/70 bg-amber-900/40 px-2 [@media(pointer:coarse)]:px-3 text-[11px] text-amber-300 hover:bg-amber-900/70"
             title="הדף לא מכויל — לחץ כדי לכייל (C)"
             data-testid="pill-calibrate"
           >
@@ -156,7 +156,7 @@ export function FloatingChrome() {
           title="תצוגת דפים (T)"
           className={
             'absolute right-2 top-2 z-20 flex h-9 w-9 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 items-center justify-center rounded-lg border border-slate-600/70 bg-slate-900/75 ' +
-            'text-slate-300 shadow-lg backdrop-blur hover:bg-slate-800 hover:text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-400 ' +
+            'text-slate-300 shadow-lg hover:bg-slate-800 hover:text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-400 ' +
             fade
           }
         >
@@ -175,7 +175,7 @@ export function FloatingChrome() {
           title="טבלת פריטים (M)"
           className={
             'absolute left-2 top-2 z-20 flex h-9 w-9 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 items-center justify-center rounded-lg border border-slate-600/70 bg-slate-900/75 ' +
-            'text-slate-300 shadow-lg backdrop-blur hover:bg-slate-800 hover:text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-400 ' +
+            'text-slate-300 shadow-lg hover:bg-slate-800 hover:text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-400 ' +
             fade
           }
         >

@@ -276,7 +276,7 @@ export function FileTabBar() {
           aria-label={`סגירת ${confirm.doc.name}`}
           data-testid="tab-confirm"
           style={{ left: `clamp(0.5rem, calc(${confirm.x}px - 8rem), calc(100vw - 16.5rem))` }}
-          className={'fixed z-50 w-64 ' + (compact ? 'top-12' : 'top-10') + ' rounded-lg border border-red-800 bg-slate-900/95 p-2.5 text-xs text-slate-200 shadow-2xl shadow-black/60 backdrop-blur'}
+          className={'fixed z-50 w-64 ' + (compact ? 'top-12' : 'top-10') + ' rounded-lg border border-red-800 bg-slate-900/95 p-2.5 text-xs text-slate-200 shadow-2xl shadow-black/60'}
         >
           <div className="mb-1 font-medium">
             לסגור את <span dir="auto">„{confirm.doc.name}”</span>?

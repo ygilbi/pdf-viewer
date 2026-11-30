@@ -143,7 +143,7 @@ function Section({ title, children, aside, step }: { title: string; children: Re
 
 const linkBtn = 'rounded px-1.5 py-0.5 text-xs text-sky-300 hover:bg-slate-700 hover:text-white disabled:opacity-40';
 const chipBtn =
-  'rounded-full border border-slate-600 px-2.5 py-1 text-xs text-slate-200 hover:border-sky-500 hover:bg-slate-700 disabled:opacity-40';
+  'rounded-md border border-slate-600 px-2.5 py-1 text-xs text-slate-200 hover:border-sky-500 hover:bg-slate-700 disabled:opacity-40';
 
 /**
  * "פתח" after an export. A PDF opens right here, as a new tab of the viewer (a new browser window is
@@ -307,7 +307,7 @@ function ExportDialogBody() {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-2 backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-2 sm:p-4"
       onPointerDown={(e) => e.target === e.currentTarget && !running && close()}
     >
       <div
@@ -784,7 +784,7 @@ function AlooPanel({ pages }: { pages: Set<number> }) {
         step={2}
         title="פריטים ל-ALOO"
         aside={
-          <span className="rounded-full bg-violet-500/20 px-2 py-0.5 text-xs font-semibold text-violet-200" data-testid="aloo-count">
+          <span className="rounded-md bg-violet-500/20 px-2 py-0.5 text-xs font-semibold text-violet-200" data-testid="aloo-count">
             {items.length} פריטים
           </span>
         }
@@ -800,7 +800,7 @@ function AlooPanel({ pages }: { pages: Set<number> }) {
               {(['area', 'deduct', 'length', 'count'] as const).map(
                 (k) =>
                   byKind[k] > 0 && (
-                    <span key={k} className="rounded-full border border-slate-600 px-2 py-0.5 text-slate-300">
+                    <span key={k} className="rounded-md border border-slate-600 px-2 py-0.5 text-slate-300">
                       {ALOO_KIND_LABEL[k]} · {byKind[k]}
                     </span>
                   ),

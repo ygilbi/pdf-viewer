@@ -109,7 +109,7 @@ export default function SearchPanelBody() {
       aria-label="חיפוש וספירה"
       data-testid="search-panel"
       dir="rtl"
-      className="absolute left-2 top-14 z-[35] flex max-h-[calc(100%-4.5rem)] w-80 max-w-[calc(100vw-1rem)] flex-col rounded-lg border border-slate-600/80 bg-slate-900/95 text-sm text-slate-200 shadow-2xl shadow-black/60 backdrop-blur"
+      className="absolute left-2 top-14 z-[35] flex max-h-[calc(100%-4.5rem)] w-80 max-w-[calc(100vw-1rem)] flex-col rounded-lg border border-slate-600/80 bg-slate-900/95 text-sm text-slate-200 shadow-2xl shadow-black/60"
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.stopPropagation();

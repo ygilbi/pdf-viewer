@@ -143,7 +143,7 @@ export function CompareDialog() {
   );
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm" onPointerDown={(e) => e.target === e.currentTarget && closeCompareDialog()}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4" onPointerDown={(e) => e.target === e.currentTarget && closeCompareDialog()}>
       <div
         ref={dialogRef}
         tabIndex={-1}
@@ -277,14 +277,14 @@ export function CompareBar() {
     setPage(otherDoc.pageOffset + Math.min(Math.max(1, otherLocal ?? (local || 1)), otherDoc.numPages));
   };
   const btn =
-    'flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full px-2 text-xs font-semibold text-sky-100 hover:bg-sky-500/25 disabled:opacity-35 disabled:hover:bg-transparent';
+    'flex h-8 min-w-8 shrink-0 items-center justify-center rounded-md px-2 text-xs font-semibold text-sky-100 hover:bg-sky-500/25 disabled:opacity-35 disabled:hover:bg-transparent';
 
   return (
     <div className="absolute left-1/2 top-14 z-30 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 flex-col items-center gap-1.5" dir="rtl">
       <div
         data-testid="compare-bar"
         data-status={status}
-        className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-sky-500/60 bg-slate-900/90 p-1 text-sky-50 shadow-[0_0_18px_rgba(242,183,5,0.45)] backdrop-blur [scrollbar-width:none]"
+        className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-md border border-sky-500/60 bg-slate-900/95 p-1 text-sky-50 shadow-[0_0_18px_rgba(242,183,5,0.45)] [scrollbar-width:none]"
       >
         {!compact && (
           <span className="flex shrink-0 items-center gap-1 ps-2 text-sky-300">
@@ -300,7 +300,7 @@ export function CompareBar() {
         )}
         {status === 'error' && <span className="shrink-0 whitespace-nowrap px-1 text-xs text-red-300">ההשוואה נכשלה</span>}
         {onCompared && here != null && (
-          <span className="shrink-0 whitespace-nowrap rounded-full bg-sky-600/80 px-2.5 py-1 text-xs font-bold text-slate-950" data-testid="compare-here">
+          <span className="shrink-0 whitespace-nowrap rounded-md bg-sky-600/80 px-2.5 py-1 text-xs font-bold text-slate-950" data-testid="compare-here">
             {activeId === newId ? 'חדשה' : 'קודמת'} · {compact ? '' : `דף ${local}: `}
             {here === 0 ? 'ללא שינויים' : here === 1 ? 'שינוי אחד' : `${here} שינויים`}
           </span>
@@ -378,7 +378,7 @@ function VersionsRow({ compact, oldName, newName }: { compact: boolean; oldName:
         title={`${on ? 'הסתר' : 'הצג'} את ה${k === 'old' ? 'גרסה הקודמת' : 'גרסה החדשה'}: ${name}`}
         onClick={() => useCompare.setState({ layers: { ...layers, [k]: !on } })}
         className={
-          'flex h-9 min-w-0 shrink items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors ' +
+          'flex h-9 min-w-0 shrink items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors ' +
           (on ? 'border-slate-500 bg-slate-800 text-white' : 'border-slate-700 bg-slate-900/60 text-slate-400')
         }
       >
@@ -394,13 +394,13 @@ function VersionsRow({ compact, oldName, newName }: { compact: boolean; oldName:
     );
   };
   const tog = (on: boolean) =>
-    'flex h-9 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition-colors ' +
+    'flex h-9 shrink-0 items-center gap-1 rounded-md border px-2.5 text-xs font-semibold transition-colors ' +
     (on ? 'border-sky-400 bg-sky-600/80 text-slate-950' : 'border-slate-600 bg-slate-800 text-slate-300 hover:bg-slate-700');
   return (
     <div
       dir="rtl"
       data-testid="compare-versions"
-      className="flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-slate-600/70 bg-slate-900/90 p-1 shadow-lg backdrop-blur [scrollbar-width:none]"
+      className="flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-slate-600/70 bg-slate-900/95 p-1 shadow-lg [scrollbar-width:none]"
     >
       {item('old', oldName)}
       {item('new', newName)}
@@ -436,7 +436,7 @@ function YellowLegend({ compact, onNew }: { compact: boolean; onNew: boolean }) 
     <div
       dir="rtl"
       data-testid="compare-yellow-legend"
-      className="flex max-w-full items-center gap-2.5 rounded-2xl border border-slate-600/70 bg-slate-900/90 px-3 py-1.5 text-xs text-slate-200 shadow-lg backdrop-blur"
+      className="flex max-w-full items-center gap-2.5 rounded-2xl border border-slate-600/70 bg-slate-900/95 px-3 py-1.5 text-xs text-slate-200 shadow-lg"
     >
       {onNew ? (
         <>
@@ -537,13 +537,13 @@ function CompareDetails({ totals, done }: { totals: CompareTotals; done: boolean
   const seg = (on: boolean) =>
     'h-8 flex-1 rounded-md px-2 text-xs font-semibold transition-colors ' + (on ? 'bg-sky-600 text-white shadow' : 'text-slate-300 hover:bg-slate-700');
   const chip = (on: boolean) =>
-    'flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors ' +
+    'flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors ' +
     (on ? 'border-slate-500 bg-slate-800 text-white' : 'border-slate-700 bg-transparent text-slate-400 line-through');
 
   return (
     <div
       data-testid="compare-panel"
-      className="w-[min(22rem,calc(100vw-1rem))] rounded-xl border border-sky-500/50 bg-slate-900/95 p-2.5 text-slate-100 shadow-[0_0_18px_rgba(242,183,5,0.35)] backdrop-blur"
+      className="w-[min(22rem,calc(100vw-1rem))] rounded-xl border border-sky-500/50 bg-slate-900/95 p-2.5 text-slate-100 shadow-[0_0_18px_rgba(242,183,5,0.35)]"
     >
       <div className="mb-2 text-center text-xs font-semibold text-sky-200" data-testid="compare-panel-total">
         {done ? `סה״כ ${totals.changes} שינויים ב-${totals.pages} דפים` : 'ההשוואה עדיין רצה…'}
@@ -604,7 +604,7 @@ function CompareDetails({ totals, done }: { totals: CompareTotals; done: boolean
                 <span className="text-slate-400">
                   {it.old ? 'גרסה קודמת · ' : ''}דף {it.local}
                 </span>
-                <span className="ms-auto rounded-full bg-slate-700 px-1.5 tabular-nums text-slate-300">#{it.index + 1}</span>
+                <span className="ms-auto rounded-md bg-slate-700 px-1.5 tabular-nums text-slate-300">#{it.index + 1}</span>
               </button>
             );
           })

@@ -105,7 +105,7 @@ export function EditToolbar() {
       data-testid="tool-palette"
       data-variant="bar"
       data-viewer-ui
-      className="pointer-events-auto relative w-full border-t border-slate-600/70 bg-slate-900/95 text-slate-200 shadow-[0_-4px_16px_rgba(0,0,0,0.35)] backdrop-blur"
+      className="pointer-events-auto relative w-full border-t border-slate-600/70 bg-slate-900/95 text-slate-200 shadow-[0_-4px_16px_rgba(0,0,0,0.35)]"
       // Clear the home indicator and the rounded screen corners (iPhone Pro Max etc.).
       style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))', paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))', paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))' }}
     >
@@ -138,7 +138,7 @@ export function EditToolbar() {
                 setPop(null);
               }}
               className={
-                'h-7 [@media(pointer:coarse)]:h-11 shrink-0 rounded-full px-3 text-[12px] font-semibold transition-colors ' +
+                'h-7 [@media(pointer:coarse)]:h-11 shrink-0 rounded-md px-3 text-[12px] font-semibold transition-colors ' +
                 (group === g ? 'bg-slate-200 text-slate-900' : 'text-slate-400 hover:bg-slate-800 hover:text-white') +
                 (groupOf(tool) === g && group !== g ? ' ring-1 ring-sky-500' : '')
               }

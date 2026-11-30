@@ -89,7 +89,7 @@ export function BottomSlot({ children, flush, compact }: { children: ReactNode; 
 
 const dockCls =
   'pointer-events-auto relative flex max-w-[calc(100vw-2.5rem)] flex-col items-stretch gap-1 rounded-2xl border border-slate-600/70 ' +
-  'bg-slate-900/90 p-1 text-slate-200 shadow-lg shadow-black/40 backdrop-blur';
+  'bg-slate-900/95 p-1 text-slate-200 shadow-lg shadow-black/40';
 
 /**
  * "✎ מצב עריכה": the only way from the clean view mode into edit mode. One way — edit mode lasts
@@ -237,7 +237,7 @@ function AreaSplit({ compact }: { compact: boolean }) {
           role="menu"
           aria-label="חישוב שטח"
           data-testid="dock-area-menu"
-          className="absolute bottom-full right-0 mb-2 flex w-max min-w-[11rem] flex-col gap-0.5 rounded-xl border border-slate-600 bg-slate-900/95 p-1 shadow-xl shadow-black/50 backdrop-blur"
+          className="absolute bottom-full right-0 mb-2 flex w-max min-w-[11rem] flex-col gap-0.5 rounded-xl border border-slate-600 bg-slate-900/95 p-1 shadow-xl shadow-black/50"
         >
           {items.map((t) => (
             <button
@@ -278,7 +278,7 @@ export function ScaleStatus() {
       <button
         type="button"
         onClick={() => setTool('calibrate')}
-        className="flex h-7 [@media(pointer:coarse)]:h-11 items-center gap-1 whitespace-nowrap rounded-full border border-amber-600/70 bg-amber-900/40 px-2 [@media(pointer:coarse)]:px-3 text-[11px] text-amber-300 hover:bg-amber-900/70"
+        className="flex h-7 [@media(pointer:coarse)]:h-11 items-center gap-1 whitespace-nowrap rounded-md border border-amber-600/70 bg-amber-900/40 px-2 [@media(pointer:coarse)]:px-3 text-[11px] text-amber-300 hover:bg-amber-900/70"
         title="הדף לא מכויל — לחץ כדי לכייל (C)"
         data-testid="dock-uncalibrated"
       >

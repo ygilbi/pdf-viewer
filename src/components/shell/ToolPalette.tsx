@@ -82,7 +82,7 @@ export function ToolPalette() {
       data-labels={labels ? 'true' : 'false'}
       className={
         'absolute z-20 flex flex-col rounded-xl border border-slate-600/70 ' +
-        'bg-slate-900/85 p-1 text-slate-200 shadow-lg shadow-black/40 backdrop-blur ' +
+        'bg-slate-900/95 p-1 text-slate-200 shadow-lg shadow-black/40 ' +
         'transition-[right] duration-200 ease-out motion-reduce:transition-none ' +
         (labels && !collapsed ? 'items-stretch' : 'items-center')
       }
@@ -278,7 +278,7 @@ function ToolMenu({ menu, labels, open, onToggle, onClose, tool, onPick, classNa
           dir="rtl"
           data-viewer-ui
           data-testid={`${menu}-flyout`}
-          className="fixed z-30 flex w-[11.5rem] flex-col gap-0.5 rounded-xl border border-slate-600/70 bg-slate-900/95 p-1 text-slate-200 shadow-xl shadow-black/40 backdrop-blur"
+          className="fixed z-30 flex w-[11.5rem] flex-col gap-0.5 rounded-xl border border-slate-600/70 bg-slate-900/95 p-1 text-slate-200 shadow-xl shadow-black/40"
           style={pos ? { top: pos.top, right: pos.right } : { visibility: 'hidden', top: 0, right: 0 }}
         >
           <div className="select-none px-2 pb-0.5 pt-0.5 text-[10px] font-semibold text-slate-400">{title}</div>

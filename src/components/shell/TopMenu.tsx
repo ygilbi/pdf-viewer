@@ -429,7 +429,7 @@ function SaveAsToast() {
       data-testid="save-as-toast"
       data-phase={status.phase}
       style={{ bottom: 'calc(var(--bottom-slot-h, 0px) + 0.75rem)' }}
-      className={`fixed left-1/2 z-[55] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-md border px-3 py-2 text-sm shadow-xl backdrop-blur ${tone}`}
+      className={`fixed left-1/2 z-[55] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-md border px-3 py-2 text-sm shadow-xl ${tone}`}
     >
       {status.phase === 'running' && (
         <>

@@ -247,7 +247,7 @@ function Workspace() {
       <ErrorToast />
 
       {loading && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm">
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-950/95">
           <div className="flex min-w-[18rem] flex-col items-center gap-3 rounded-lg border border-slate-700 bg-slate-800 px-8 py-6 shadow-2xl">
             <div className="h-9 w-9 animate-spin rounded-full border-[3px] border-slate-600 border-t-sky-400" />
             <div className="text-sm font-semibold">טוען מסמך…</div>
@@ -295,7 +295,7 @@ function AddProgress() {
       data-testid="add-progress"
       // Above the bottom slot (dock / edit toolbar), whose height ModeDock publishes.
       style={{ bottom: 'calc(var(--bottom-slot-h, 0px) + 0.5rem)' }}
-      className="pointer-events-auto absolute right-4 z-30 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-lg border border-slate-700 bg-slate-800/95 p-2 text-xs shadow-xl backdrop-blur"
+      className="pointer-events-auto absolute right-4 z-30 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-lg border border-slate-700 bg-slate-800/95 p-2 text-xs shadow-xl"
     >
       <div className="px-1 font-semibold text-slate-300">מוסיף קבצים…</div>
       {items.map((it) => (
