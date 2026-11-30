@@ -82,7 +82,7 @@ function BarButton({ label, shortcut, icon, onClick, disabled, active, showLabel
         'flex shrink-0 items-center justify-center gap-1.5 rounded text-xs transition-colors ' +
         'focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-40 ' +
         (compact ? 'h-11 min-w-11 px-2.5 ' : 'h-8 min-w-8 px-2 ') +
-        (active ? 'bg-sky-600 text-white shadow-inner' : 'text-slate-300 hover:bg-slate-700 hover:text-white')
+        (active ? 'bg-sky-700 text-white shadow-inner' : 'text-slate-300 hover:bg-slate-700 hover:text-white')
       }
     >
       {icon}

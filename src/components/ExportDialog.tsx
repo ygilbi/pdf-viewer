@@ -311,7 +311,7 @@ function ExportDialogBody() {
         className="flex max-h-[calc(100dvh-1rem)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-600/80 bg-slate-800 text-slate-200 shadow-2xl shadow-black/60"
       >
         <header className="flex items-center gap-3 border-b border-slate-700 bg-slate-800/80 px-5 py-3.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-600/20 text-sky-300">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-700/20 text-sky-300">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 3v12" />
               <path d="m7 10 5 5 5-5" />
@@ -705,7 +705,7 @@ function ExportDialogBody() {
                 onClick={doExport}
                 disabled={running || !selectedCount || (range !== null && !range.ok)}
                 data-testid="export-run"
-                className="h-9 rounded-lg bg-sky-600 px-6 text-sm font-semibold text-white shadow-lg shadow-sky-900/40 hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-40"
+                className="h-9 rounded-lg bg-sky-700 px-6 text-sm font-semibold text-white shadow-lg shadow-sky-900/40 hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 ייצא {DESTS.find((d) => d.id === dest)?.label}
               </button>

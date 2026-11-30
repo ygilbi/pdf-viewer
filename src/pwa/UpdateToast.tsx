@@ -135,7 +135,7 @@ export function UpdateToast() {
           type="button"
           data-testid="update-apply"
           onClick={action.onClick}
-          className="shrink-0 rounded bg-sky-600 px-3 py-1 text-sm font-semibold text-white hover:bg-sky-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+          className="shrink-0 rounded bg-sky-700 px-3 py-1 text-sm font-semibold text-white hover:bg-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
         >
           {action.label}
         </button>

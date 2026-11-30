@@ -74,8 +74,9 @@ function useAwake(hold: boolean) {
   return { awake: awake || hold, bind };
 }
 
+// Idle: dimmed, not ghosted (QA #6 — at 25% the pill looked disabled and its warning chip vanished).
 const fadeCls = (awake: boolean) =>
-  'transition-opacity motion-reduce:transition-none ' + (awake ? 'opacity-100 duration-150' : 'opacity-25 duration-700');
+  'transition-opacity motion-reduce:transition-none ' + (awake ? 'opacity-100 duration-150' : 'opacity-70 duration-700');
 
 /**
  * Translucent status pill (top-centre, under the permanent top bar) + the two drawer edge handles.
@@ -97,7 +98,8 @@ export function FloatingChrome() {
   const compact = useCompactLayout();
   const full = editMode && !compact;
 
-  const { awake, bind } = useAwake(menuOpen);
+  // A pending warning (page not calibrated while editing) keeps the pill fully visible.
+  const { awake, bind } = useAwake(menuOpen || (editMode && !calibrated));
   const t = TOOLS.find((x) => x.id === tool) ?? TOOLS[0];
   const fade = fadeCls(awake);
 
@@ -117,7 +119,7 @@ export function FloatingChrome() {
       >
         {full && (
           <span
-            className="flex h-8 items-center gap-1 rounded-full bg-sky-600/90 px-2 text-xs text-white"
+            className="flex h-8 items-center gap-1 rounded-full bg-sky-700/90 px-2 text-xs text-white"
             title={`${t.label} (${t.shortcut})`}
             data-testid="pill-tool"
           >
@@ -179,7 +181,7 @@ export function FloatingChrome() {
         >
           <IconList />
           {measurementCount > 0 && (
-            <span className="absolute -right-1 -top-1 min-w-[1rem] rounded-full bg-sky-600 px-1 text-center text-[9px] leading-4 text-white">
+            <span className="absolute -right-1 -top-1 min-w-[1rem] rounded-full bg-sky-700 px-1 text-center text-[9px] leading-4 text-white">
               {measurementCount}
             </span>
           )}

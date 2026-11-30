@@ -11,7 +11,7 @@ const groupOf = (tool: ToolId): ToolGroup | undefined => TOOLS.find((t) => t.id 
 const barBtn =
   'relative flex h-12 min-w-[3.25rem] shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[10px] leading-none transition-colors ' +
   'focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ';
-const barCls = (active: boolean) => barBtn + (active ? 'bg-sky-600 text-white shadow-inner' : 'text-slate-300 active:bg-slate-700 hover:bg-slate-700/70');
+const barCls = (active: boolean) => barBtn + (active ? 'bg-sky-700 text-white shadow-inner' : 'text-slate-300 active:bg-slate-700 hover:bg-slate-700/70');
 
 function BarTool({ t, active, onPick }: { t: ToolDef; active: boolean; onPick(): void }) {
   return (

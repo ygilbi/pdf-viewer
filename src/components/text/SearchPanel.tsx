@@ -19,7 +19,7 @@ function Toggle({ on, onClick, title, children, testId }: { on: boolean; onClick
       data-testid={testId}
       className={
         'h-7 rounded border px-1.5 font-mono text-[11px] transition-colors ' +
-        (on ? 'border-sky-500 bg-sky-600/30 text-sky-200' : 'border-slate-600 text-slate-400 hover:bg-slate-700 hover:text-white')
+        (on ? 'border-sky-500 bg-sky-700/30 text-sky-200' : 'border-slate-600 text-slate-400 hover:bg-slate-700 hover:text-white')
       }
     >
       {children}
@@ -148,7 +148,7 @@ export default function SearchPanelBody() {
               if (e.key === 'Escape') s.setOpen(false);
             }}
           />
-          <button type="submit" data-testid="search-go" className="h-8 rounded bg-sky-600 px-3 text-xs text-white hover:bg-sky-500">
+          <button type="submit" data-testid="search-go" className="h-8 rounded bg-sky-700 px-3 text-xs text-white hover:bg-sky-600">
             חפש
           </button>
         </form>

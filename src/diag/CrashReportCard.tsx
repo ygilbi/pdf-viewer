@@ -42,7 +42,7 @@ export function CrashReportCard() {
       {copied && <div className="mt-2 text-xs text-emerald-300">הדוח הועתק ללוח.</div>}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {status !== 'sent' && (
-          <button type="button" data-testid="crash-report-send" disabled={busy} onClick={() => void sendReport()} className={`${btn} bg-sky-600 text-white hover:bg-sky-500`}>
+          <button type="button" data-testid="crash-report-send" disabled={busy} onClick={() => void sendReport()} className={`${btn} bg-sky-700 text-white hover:bg-sky-600`}>
             {status === 'failed' ? 'נסה שוב' : 'שלח דוח'}
           </button>
         )}

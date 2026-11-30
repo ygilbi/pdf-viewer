@@ -52,7 +52,7 @@ export function ToolButton({
           'focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-400 ' +
           'disabled:cursor-not-allowed disabled:opacity-40 ' +
           (active
-            ? 'bg-sky-600 text-white shadow-inner'
+            ? 'bg-sky-700 text-white shadow-inner'
             : 'text-slate-300 hover:bg-slate-700 hover:text-white') +
           ' ' +
           className
