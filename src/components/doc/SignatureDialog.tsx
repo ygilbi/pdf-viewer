@@ -359,7 +359,7 @@ function TypePad({ onUse }: { onUse: (c: HTMLCanvasElement | null) => void }) {
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="הקלד את שמך"
-        className="block w-full rounded-md border border-slate-300 px-2 py-1.5 text-base outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
+        className="block w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-base text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
         data-testid="signature-name"
       />
       <div className="mt-2 grid grid-cols-3 gap-1.5">

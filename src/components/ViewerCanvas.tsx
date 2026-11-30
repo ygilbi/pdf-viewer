@@ -1975,12 +1975,14 @@ function CalibrationPrompt({ p1, p2 }: { p1: Point; p2: Point }) {
               cancel();
             }
           }}
-          className={`w-20 rounded border px-1.5 py-0.5 text-left outline-none focus:ring-2 ${
+          className={`w-20 rounded border bg-white px-1.5 py-0.5 text-left text-neutral-900 outline-none focus:ring-2 ${
             error ? 'border-red-500 ring-red-300' : 'border-neutral-300 ring-blue-300'
           }`}
           dir="ltr"
           placeholder="5.00"
           data-testid="calibration-input"
+          aria-invalid={error || undefined}
+          aria-describedby={error ? 'calib-err' : undefined}
         />
         <button type="submit" className="rounded bg-blue-600 px-2 py-0.5 font-medium text-white hover:bg-blue-700">
           אישור
@@ -1989,6 +1991,12 @@ function CalibrationPrompt({ p1, p2 }: { p1: Point; p2: Point }) {
           ביטול
         </button>
       </form>
+      {/* QA #13: say what is wrong, not just a red border. */}
+      {error && (
+        <div id="calib-err" role="alert" dir="rtl" data-testid="calibration-error" className="mt-1 rounded bg-white px-2 py-1 text-xs text-red-700 shadow ring-1 ring-red-200">
+          הקלד אורך במטרים, גדול מ־0 (למשל 2.40)
+        </div>
+      )}
     </div>
   );
 }

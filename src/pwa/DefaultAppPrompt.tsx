@@ -221,7 +221,7 @@ function DefaultAppDialog() {
                 <Step n={1} text={<>בתיבת החיפוש „הגדר ברירת מחדל עבור סוג קובץ” הקלד <b dir="ltr">.pdf</b></>}>
                   <MockSettings>
                     <div className="text-[9px] text-slate-500">Set a default for a file type</div>
-                    <div className="mt-1 flex h-6 items-center rounded border-b-2 border-sky-600 bg-white px-1.5 font-mono text-[11px] text-slate-800" dir="ltr">
+                    <div className="mt-1 flex h-6 items-center border-b-2 border-sky-600 bg-white px-1.5 font-mono text-[11px] text-slate-800" dir="ltr">
                       .pdf<span className="ml-px inline-block h-3 w-px animate-pulse bg-slate-700" />
                     </div>
                   </MockSettings>

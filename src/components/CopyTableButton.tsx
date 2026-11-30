@@ -101,7 +101,7 @@ function CopyFallbackModal({ text, onClose }: { text: string; onClose(): void })
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onPointerDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
         role="dialog"

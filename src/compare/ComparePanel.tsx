@@ -124,6 +124,7 @@ export function CompareDialog() {
 
   const select = (value: string | null, onChange: (v: string) => void, testId: string, exclude: string | null) => (
     <select
+      id={testId}
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value)}
       data-testid={testId}
@@ -167,9 +168,9 @@ export function CompareDialog() {
         <p className="mb-3 text-xs leading-relaxed text-slate-400">
           השינויים יוצגו בצהוב על הגרסה החדשה: קו שנוסף נצבע בצהוב, ובמקום שבו משהו הוסר יופיע סימון מרקר צהוב. לכל דף יוצג מספר השינויים. (בפרטים ⚙ אפשר לעבור גם לשכבות צבע ווילון.) הדפים מותאמים אוטומטית — גם אם נוספו או הוסרו דפים באמצע הסט.
         </p>
-        <label className="mb-1 block text-xs font-semibold text-slate-300">גרסה חדשה</label>
+        <label htmlFor="compare-new" className="mb-1 block text-xs font-semibold text-slate-300">גרסה חדשה</label>
         {select(newId, setNewId, 'compare-new', oldId)}
-        <label className="mb-1 mt-3 block text-xs font-semibold text-slate-300">גרסה קודמת</label>
+        <label htmlFor="compare-old" className="mb-1 mt-3 block text-xs font-semibold text-slate-300">גרסה קודמת</label>
         {select(oldId, setOldId, 'compare-old', newId)}
         <button
           type="button"

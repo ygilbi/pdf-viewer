@@ -181,7 +181,7 @@ export function TextEditEditor({ m, isNew }: { m: AreaMeasurement; isNew: boolea
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={keys}
             data-testid="text-edit-input"
-            className="mb-1.5 block w-full rounded border border-slate-300 px-1.5 py-1 text-base text-slate-800 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
+            className="mb-1.5 block w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-base text-slate-800 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
           />
           {buttons}
         </div>
@@ -349,7 +349,7 @@ function LinkEditor({ m }: { m: AreaMeasurement }) {
               data-testid="link-name-input"
               onChange={(e) => setName(e.target.value)}
               onKeyDown={keys}
-              className="mt-0.5 block w-full rounded border border-slate-300 px-1.5 py-1 text-[13px] [@media(pointer:coarse)]:text-base font-normal text-slate-800 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
+              className="mt-0.5 block w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-[13px] [@media(pointer:coarse)]:text-base font-normal text-slate-800 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
             />
           </label>
           <label className="text-[11px] font-semibold text-slate-600">
@@ -362,7 +362,7 @@ function LinkEditor({ m }: { m: AreaMeasurement }) {
               data-testid="link-ref-input"
               onChange={(e) => setRef2(e.target.value)}
               onKeyDown={keys}
-              className="mt-0.5 block w-full rounded border border-slate-300 px-1.5 py-1 text-[13px] [@media(pointer:coarse)]:text-base font-normal text-slate-800 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
+              className="mt-0.5 block w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-[13px] [@media(pointer:coarse)]:text-base font-normal text-slate-800 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
             />
           </label>
         </div>
@@ -380,7 +380,7 @@ function LinkEditor({ m }: { m: AreaMeasurement }) {
             data-testid="link-target"
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={keys}
-            className={`w-20 rounded border px-1.5 py-1 text-[13px] [@media(pointer:coarse)]:text-base text-slate-800 outline-none focus:ring-2 ${valid ? 'border-slate-300 focus:border-sky-500 focus:ring-sky-200' : 'border-rose-400 focus:ring-rose-200'}`}
+            className={`w-20 rounded border bg-white px-1.5 py-1 text-[13px] [@media(pointer:coarse)]:text-base text-slate-800 outline-none focus:ring-2 ${valid ? 'border-slate-300 focus:border-sky-500 focus:ring-sky-200' : 'border-rose-400 focus:ring-rose-200'}`}
           />
           <span className="text-[12px] text-slate-500">מתוך {numPages}</span>
         </div>
@@ -497,7 +497,7 @@ function TextEditor({ m }: { m: AreaMeasurement }) {
             }
           }}
           onBlur={() => finish(true)}
-          className="block w-60 resize rounded border border-slate-300 px-1.5 py-1 text-[13px] [@media(pointer:coarse)]:text-base leading-snug text-slate-800 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
+          className="block w-60 resize rounded border border-slate-300 bg-white px-1.5 py-1 text-[13px] [@media(pointer:coarse)]:text-base leading-snug text-slate-800 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
         />
         <div className="mt-1 flex justify-start gap-1">
           <button

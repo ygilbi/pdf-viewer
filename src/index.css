@@ -3,6 +3,8 @@
 @tailwind utilities;
 
 html, body, #root { height: 100%; margin: 0; overflow: hidden; }
+/* The app is dark only (QA #14): built-in form controls and scrollbars follow it, also on iOS. */
+:root { color-scheme: dark; }
 
 /* Phones: iOS Safari zooms the whole page into any text field under 16px (and stays zoomed),
    which doubles up with the viewer's own zoom. Every text field is 16px on touch devices. */

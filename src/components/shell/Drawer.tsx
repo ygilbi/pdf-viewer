@@ -87,7 +87,8 @@ export function Drawer({
       data-testid={`drawer-${id}`}
       data-open={shown ? 'true' : 'false'}
       className={
-        'absolute bottom-0 top-0 z-30 flex max-w-[calc(100vw-3rem)] bg-slate-900/90 shadow-2xl shadow-black/60 backdrop-blur ' +
+        // Opaque (QA #7): a see-through panel over the drawing made the numbers hard to read.
+        'absolute bottom-0 top-0 z-30 flex max-w-[calc(100vw-3rem)] bg-slate-900 shadow-2xl shadow-black/60 ' +
         'transition-transform ease-out motion-reduce:transition-none ' +
         (side === 'right' ? 'right-0 ' : 'left-0 ') +
         (shown ? 'translate-x-0' : offscreen)

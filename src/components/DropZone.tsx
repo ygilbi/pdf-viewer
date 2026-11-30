@@ -49,6 +49,10 @@ export default function DropZone({ onFiles }: Props) {
           Professional Document Solutions
         </figcaption>
       </figure>
+      {/* What the product does, in Hebrew (QA #10: a first-time user saw only the English logo). */}
+      <p className="-mt-1 max-w-md text-center text-base font-semibold text-slate-200" data-testid="start-purpose">
+        מדידת כמויות אלומיניום מתוכניות PDF — ומשם להצעת מחיר ב־ALOO
+      </p>
       <button
         type="button"
         onClick={() => input.current?.click()}
@@ -82,7 +86,7 @@ export default function DropZone({ onFiles }: Props) {
           type="button"
           onClick={openDemo}
           disabled={demoLoading}
-          className="rounded-lg border border-slate-600 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-sky-500 hover:text-sky-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-wait disabled:opacity-60"
+          className="min-h-11 rounded-lg bg-sky-700 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-black/30 transition-colors hover:bg-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:cursor-wait disabled:opacity-60"
         >
           {demoLoading ? 'טוען קובץ דוגמה…' : 'נסה עם קובץ לדוגמה'}
         </button>

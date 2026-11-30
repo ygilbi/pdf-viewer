@@ -40,6 +40,24 @@ const DESTS: { id: Dest; label: string; hint: string; icon: ReactNode }[] = [
   { id: 'aloo', label: 'ALOO', hint: 'העתקת פריטים להדבקה ב-ALOO', icon: <DestIcon kind="aloo" /> },
 ];
 
+/** The last destination chosen (QA #8: ALOO users shouldn't have to re-pick it every time). Per device. */
+const DEST_KEY = 'export-last-dest';
+function lastDest(): Dest | null {
+  try {
+    const v = localStorage.getItem(DEST_KEY);
+    return v === 'pdf' || v === 'xlsx' || v === 'csv' || v === 'aloo' ? v : null;
+  } catch {
+    return null;
+  }
+}
+function rememberDest(d: Dest): void {
+  try {
+    localStorage.setItem(DEST_KEY, d);
+  } catch {
+    /* private mode: just not remembered */
+  }
+}
+
 const DEST_ACCENT: Record<Dest, string> = { pdf: '#ef4444', xlsx: '#10b981', csv: '#38bdf8', aloo: '#a78bfa' };
 
 function DestIcon({ kind }: { kind: Dest }) {
@@ -181,7 +199,7 @@ function ExportDialogBody() {
   }, [measurements]);
   const pagesWithData = useMemo(() => [...perPage.keys()].sort((a, b) => a - b), [perPage]);
 
-  const [dest, setDest] = useState<Dest>(() => useExportUi.getState().format ?? 'pdf');
+  const [dest, setDest] = useState<Dest>(() => useExportUi.getState().format ?? lastDest() ?? 'pdf');
   const format: ExportFormat = dest === 'aloo' ? 'pdf' : dest;
   const [alooState, setAlooState] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [selected, setSelected] = useState<Set<number>>(
@@ -290,7 +308,7 @@ function ExportDialogBody() {
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-2 backdrop-blur-sm sm:p-4"
-      onMouseDown={(e) => e.target === e.currentTarget && !running && close()}
+      onPointerDown={(e) => e.target === e.currentTarget && !running && close()}
     >
       <div
         ref={dialogRef}
@@ -349,6 +367,7 @@ function ExportDialogBody() {
                     checked={on}
                     onChange={() => {
                       setDest(d.id);
+                      rememberDest(d.id);
                       setMessage(null);
                       setAlooState(null);
                     }}

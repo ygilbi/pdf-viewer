@@ -66,9 +66,11 @@ interface BarButtonProps {
   showLabel?: boolean;
   compact: boolean;
   testId: string;
+  /** Opens / closes this drawer: its outside-tap close must ignore this button (or a tap closes, then reopens it). */
+  drawerToggle?: 'thumbs' | 'measurements';
 }
 
-function BarButton({ label, shortcut, icon, onClick, disabled, active, showLabel, compact, testId }: BarButtonProps) {
+function BarButton({ label, shortcut, icon, onClick, disabled, active, showLabel, compact, testId, drawerToggle }: BarButtonProps) {
   return (
     <button
       type="button"
@@ -78,6 +80,7 @@ function BarButton({ label, shortcut, icon, onClick, disabled, active, showLabel
       disabled={disabled}
       onClick={onClick}
       data-testid={testId}
+      data-drawer-toggle={drawerToggle}
       className={
         'flex shrink-0 items-center justify-center gap-1.5 rounded text-xs transition-colors ' +
         'focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-40 ' +
@@ -286,11 +289,11 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
         );
       case 'thumbs':
         return (
-          <BarButton key={id} {...common} testId="menu-thumbs" label="תצוגת דפים" shortcut="T" icon={<IconPages />} showLabel active={thumbsOpen} disabled={!hasDoc} onClick={() => toggleDrawer('thumbs')} />
+          <BarButton key={id} {...common} testId="menu-thumbs" drawerToggle="thumbs" label="תצוגת דפים" shortcut="T" icon={<IconPages />} showLabel active={thumbsOpen} disabled={!hasDoc} onClick={() => toggleDrawer('thumbs')} />
         );
       case 'items':
         return (
-          <BarButton key={id} {...common} testId="menu-items" label="טבלת פריטים" shortcut="M" icon={<IconList />} showLabel active={measOpen} disabled={!hasDoc} onClick={() => toggleLeftTab()} />
+          <BarButton key={id} {...common} testId="menu-items" drawerToggle="measurements" label="טבלת פריטים" shortcut="M" icon={<IconList />} showLabel active={measOpen} disabled={!hasDoc} onClick={() => toggleLeftTab()} />
         );
       case 'fullscreen':
         return (

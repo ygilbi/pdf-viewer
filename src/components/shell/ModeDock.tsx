@@ -73,7 +73,9 @@ export function BottomSlot({ children, flush, compact }: { children: ReactNode; 
       ref={ref}
       data-testid="bottom-slot"
       data-viewer-ui
-      className="pointer-events-none absolute bottom-0 z-30 flex flex-col items-center gap-2 transition-[left,right] duration-200 ease-out motion-reduce:transition-none"
+      // Phones: a drawer covers the screen — the dock / tool bar would only peek out cut off at its edge (QA #7).
+      data-hidden={compact && (measOpen || thumbsOpen) ? 'true' : undefined}
+      className="pointer-events-none absolute bottom-0 z-30 flex flex-col data-[hidden]:invisible items-center gap-2 transition-[left,right] duration-200 ease-out motion-reduce:transition-none"
       style={{
         left: leftEdge,
         right: thumbsOpen && !compact ? THUMBS_OFFSET : 0,
