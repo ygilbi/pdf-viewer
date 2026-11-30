@@ -138,7 +138,7 @@ export function EditToolbar() {
                 setPop(null);
               }}
               className={
-                'h-7 shrink-0 rounded-full px-3 text-[12px] font-semibold transition-colors ' +
+                'h-7 [@media(pointer:coarse)]:h-11 shrink-0 rounded-full px-3 text-[12px] font-semibold transition-colors ' +
                 (group === g ? 'bg-slate-200 text-slate-900' : 'text-slate-400 hover:bg-slate-800 hover:text-white') +
                 (groupOf(tool) === g && group !== g ? ' ring-1 ring-sky-500' : '')
               }

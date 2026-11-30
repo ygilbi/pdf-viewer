@@ -4,7 +4,7 @@ import { redoAction, undoAction } from '../toolActions';
 import { IconRedo, IconSnap, IconUndo } from '../ui/icons';
 
 const btn =
-  'flex h-8 min-w-8 items-center justify-center rounded-full px-1.5 text-xs text-slate-200 transition-colors ' +
+  'flex h-8 [@media(pointer:coarse)]:h-11 min-w-8 [@media(pointer:coarse)]:w-11 items-center justify-center rounded-full px-1.5 text-xs text-slate-200 transition-colors ' +
   'hover:bg-slate-700/80 hover:text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-400 ' +
   'disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent';
 

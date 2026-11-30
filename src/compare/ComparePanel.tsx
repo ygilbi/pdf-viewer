@@ -56,6 +56,46 @@ export function CompareDialog() {
   const [oldId, setOldId] = useState<string | null>(null);
   const [waitingFor, setWaitingFor] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  // Keyboard (QA #2): focus moves into the dialog and stays there (Tab wraps), Escape closes it
+  // from anywhere — the key used to reach only a dialog that never had focus — and focus goes
+  // back to the control that opened it.
+  useEffect(() => {
+    if (!open) return;
+    const back = document.activeElement as HTMLElement | null;
+    const focusables = () =>
+      [...(dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]),select:not([disabled]),input:not([type=file]):not([disabled]),[tabindex]:not([tabindex="-1"])') ?? [])].filter(
+        (el) => el.offsetParent !== null,
+      );
+    requestAnimationFrame(() => (focusables()[0] ?? dialogRef.current)?.focus({ preventScroll: true }));
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeCompareDialog();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const list = focusables();
+      if (!list.length) return;
+      const first = list[0];
+      const last = list[list.length - 1];
+      const inside = dialogRef.current?.contains(document.activeElement);
+      if (e.shiftKey && (document.activeElement === first || !inside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      if (back?.isConnected) back.focus({ preventScroll: true });
+    };
+  }, [open]);
 
   // Defaults when opened: new = the file on screen, old = another open file.
   useEffect(() => {
@@ -104,16 +144,16 @@ export function CompareDialog() {
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm" onPointerDown={(e) => e.target === e.currentTarget && closeCompareDialog()}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="השוואת גרסאות"
         dir="rtl"
         data-testid="compare-dialog"
         className="w-full max-w-md rounded-xl border border-pink-500/40 bg-slate-800 p-4 text-slate-100 shadow-2xl shadow-pink-900/30"
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          if (e.key === 'Escape') closeCompareDialog();
-        }}
+        // Viewer / tool shortcuts must not fire while typing or choosing here (Escape / Tab: see above).
+        onKeyDown={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-center gap-2">
           <span className="text-pink-400">

@@ -69,3 +69,12 @@ export function isTopMenuItemVisible(id: TopMenuItemId, ctx: TopMenuContext): bo
 export function visibleTopMenu(ctx: TopMenuContext): TopMenuGroup[] {
   return TOP_MENU_GROUPS.map((g) => ({ ...g, items: g.items.filter((id) => isTopMenuItemVisible(id, ctx)) })).filter((g) => g.items.length > 0);
 }
+
+/**
+ * Phones: entries kept in a fixed spot at the bar's end, outside the sideways-scrolling row, so
+ * they are never out of view (QA #1 — Export, and the items table in edit mode, sat off-screen).
+ */
+export function pinnedTopMenuItems(ctx: TopMenuContext & { compact: boolean }): TopMenuItemId[] {
+  if (!ctx.compact) return [];
+  return (['items', 'export'] as const).filter((id) => isTopMenuItemVisible(id, ctx));
+}

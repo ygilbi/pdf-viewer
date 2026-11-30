@@ -144,7 +144,7 @@ export function HintPanel() {
             aria-label="הסתר הנחיות"
             title="הסתר הנחיות (אפשר להחזיר ב־?)"
             data-testid="hint-close"
-            className="pointer-events-auto -me-1 -mt-0.5 shrink-0 rounded p-0.5 text-slate-500 hover:bg-slate-800 hover:text-white"
+            className="touch-hit pointer-events-auto -me-1 -mt-0.5 shrink-0 rounded p-0.5 text-slate-500 hover:bg-slate-800 hover:text-white"
           >
             <IconX size={12} />
           </button>

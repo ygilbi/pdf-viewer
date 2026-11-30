@@ -23,7 +23,7 @@ export function ActiveCategorySelect({ disabled }: { disabled?: boolean }) {
   const active = categories.find((c) => c.id === activeId);
   return (
     <label
-      className="flex h-7 items-center gap-1 rounded border border-slate-600 bg-slate-900/60 px-1.5 text-[11px] text-slate-400"
+      className="flex h-7 [@media(pointer:coarse)]:h-[46px] items-center gap-1 rounded border border-slate-600 bg-slate-900/60 px-1.5 text-[11px] text-slate-400"
       title="קטגוריה למדידות חדשות (צבע המדידה לפי הקטגוריה)"
     >
       <span
@@ -43,7 +43,7 @@ export function ActiveCategorySelect({ disabled }: { disabled?: boolean }) {
           } else setActive(v || null);
           e.target.blur();
         }}
-        className="max-w-[5.5rem] bg-transparent text-xs text-slate-100 focus:outline-none disabled:opacity-40 [&>option]:bg-slate-800"
+        className="max-w-[5.5rem] bg-transparent text-xs text-slate-100 focus:outline-none disabled:opacity-40 [@media(pointer:coarse)]:h-full [&>option]:bg-slate-800"
       >
         <option value="">{UNCATEGORIZED_LABEL}</option>
         {categories.map((c) => (

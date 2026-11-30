@@ -59,7 +59,7 @@ function ScaleChipInner({ placement }: { placement: 'below' | 'above' }) {
 
   return (
     <div ref={ref} className="relative me-0.5 flex items-center" data-testid="scale-chip">
-      <div className="flex h-7 items-center overflow-hidden whitespace-nowrap rounded-full border border-emerald-600/70 bg-emerald-900/40 text-[11px] text-emerald-200">
+      <div className="flex h-7 [@media(pointer:coarse)]:h-[46px] items-center overflow-hidden whitespace-nowrap rounded-full border border-emerald-600/70 bg-emerald-900/40 text-[11px] text-emerald-200">
         <button
           type="button"
           className="flex h-full items-center gap-1 ps-2 pe-1.5 hover:bg-emerald-800/60"
@@ -86,7 +86,7 @@ function ScaleChipInner({ placement }: { placement: 'below' | 'above' }) {
           onClick={dismiss}
           aria-label="התעלם מהקנ״מ שנמצא"
           title="התעלם"
-          className="flex h-full items-center px-1.5 text-emerald-300/80 hover:bg-emerald-800/60 hover:text-white"
+          className="flex h-full [@media(pointer:coarse)]:min-w-11 items-center justify-center px-1.5 text-emerald-300/80 hover:bg-emerald-800/60 hover:text-white"
           data-testid="scale-chip-dismiss"
         >
           ×

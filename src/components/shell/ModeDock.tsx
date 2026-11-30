@@ -223,7 +223,7 @@ function AreaSplit({ compact }: { compact: boolean }) {
         title="מלבן / מצולע · הוספה / הפחתה"
         onClick={() => setOpen((v) => !v)}
         className={
-          'flex w-7 shrink-0 items-center justify-center rounded-xl text-slate-300 hover:bg-slate-700/80 hover:text-white ' +
+          'flex w-7 [@media(pointer:coarse)]:w-11 shrink-0 items-center justify-center rounded-xl text-slate-300 hover:bg-slate-700/80 hover:text-white ' +
           'focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ' +
           (open ? 'bg-slate-700/80 text-white' : '')
         }
@@ -276,7 +276,7 @@ export function ScaleStatus() {
       <button
         type="button"
         onClick={() => setTool('calibrate')}
-        className="flex h-7 items-center gap-1 whitespace-nowrap rounded-full border border-amber-600/70 bg-amber-900/40 px-2 text-[11px] text-amber-300 hover:bg-amber-900/70"
+        className="flex h-7 [@media(pointer:coarse)]:h-11 items-center gap-1 whitespace-nowrap rounded-full border border-amber-600/70 bg-amber-900/40 px-2 [@media(pointer:coarse)]:px-3 text-[11px] text-amber-300 hover:bg-amber-900/70"
         title="הדף לא מכויל — לחץ כדי לכייל (C)"
         data-testid="dock-uncalibrated"
       >

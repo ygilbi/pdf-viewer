@@ -15,7 +15,7 @@ import { useDesktopFileOpen } from './desktop/bridge';
 import { useAuthGate } from './auth/session';
 import { AuthSplash } from './auth/AuthSplash';
 import { DriveOverlay, useDriveLaunch } from './drive/DriveUi';
-import { FileTabBar, TABBAR_H } from './components/shell/FileTabBar';
+import { FileTabBar, tabBarHeight } from './components/shell/FileTabBar';
 import { TopMenu, topMenuHeight } from './components/shell/TopMenu';
 import { useCompactLayout } from './components/shell/layout';
 import { CrashReportCard } from './diag/CrashReportCard';
@@ -226,7 +226,7 @@ function Workspace() {
           <TopMenu onOpenFile={openFile} />
           <div
             className="absolute inset-x-0 bottom-0"
-            style={{ top: `calc(${TABBAR_H} + ${topMenuHeight(compact)})` }}
+            style={{ top: `calc(${tabBarHeight(compact)} + ${topMenuHeight(compact)})` }}
             data-testid="viewer-region"
             data-lock-scroll
           >

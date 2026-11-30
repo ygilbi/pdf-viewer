@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOP_MENU_GROUPS, isTopMenuItemVisible, visibleTopMenu } from './topMenuItems';
+import { TOP_MENU_GROUPS, isTopMenuItemVisible, pinnedTopMenuItems, visibleTopMenu } from './topMenuItems';
 
 const view = { editMode: false, fullscreen: true, signedIn: true };
 const edit = { ...view, editMode: true };
@@ -29,5 +29,14 @@ describe('top menu', () => {
   it('has no removed entries', () => {
     const all = TOP_MENU_GROUPS.flatMap((g) => g.items) as string[];
     for (const gone of ['diagReport', 'install', 'defaultApp', 'downloadWindows', 'calibration']) expect(all).not.toContain(gone);
+  });
+});
+
+describe('pinned top-bar entries (phones)', () => {
+  it('phones keep Export pinned, plus the items table in edit mode; desktop pins nothing', () => {
+    const base = { fullscreen: false, signedIn: false };
+    expect(pinnedTopMenuItems({ ...base, editMode: false, compact: true })).toEqual(['export']);
+    expect(pinnedTopMenuItems({ ...base, editMode: true, compact: true })).toEqual(['items', 'export']);
+    expect(pinnedTopMenuItems({ ...base, editMode: true, compact: false })).toEqual([]);
   });
 });

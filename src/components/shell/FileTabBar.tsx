@@ -8,9 +8,13 @@ import { IconSearch, openSearch } from '../text/searchControls';
 import { IconFilePdf, IconX } from '../ui/icons';
 import type { WorkspaceDoc } from '../../core/types';
 import { persistentMeasurements } from '../../core/tempMeasurements';
+import { useCompactLayout } from './layout';
 
 /** Height of the tab bar (Tailwind h-9); the viewer region starts below it. */
 export const TABBAR_H = '2.25rem';
+/** Phones / touch: 44px, so the tab's close and "+" buttons are full-size touch targets. */
+export const TABBAR_H_COMPACT = '2.75rem';
+export const tabBarHeight = (compact: boolean) => (compact ? TABBAR_H_COMPACT : TABBAR_H);
 
 // ---------------------------------------------------------------------------
 // Last page viewed per file (module state: survives tab bar re-renders)
@@ -83,6 +87,7 @@ export function FileTabBar() {
   const queued = useFileQueue((s) => s.items);
   const addFiles = useFileQueue((s) => s.addFiles);
   const removeDoc = useFileQueue((s) => s.removeDoc);
+  const compact = useCompactLayout();
   const fileInput = useRef<HTMLInputElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
@@ -149,7 +154,8 @@ export function FileTabBar() {
     <div
       dir="rtl"
       data-testid="file-tabbar"
-      className="absolute inset-x-0 top-0 z-[45] flex h-9 items-stretch border-b border-slate-700/80 bg-slate-900 text-slate-300 shadow-md shadow-black/30"
+      className="absolute inset-x-0 top-0 z-[45] flex items-stretch border-b border-slate-700/80 bg-slate-900 text-slate-300 shadow-md shadow-black/30"
+      style={{ height: tabBarHeight(compact) }}
     >
       <div
         ref={strip}
@@ -213,7 +219,9 @@ export function FileTabBar() {
                   askClose(doc, e.currentTarget.parentElement!);
                 }}
                 className={
-                  'flex h-5 w-5 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-slate-600 hover:text-white ' +
+                  'flex shrink-0 items-center justify-center rounded text-slate-500 hover:bg-slate-600 hover:text-white ' +
+                  // Touch: a 44×44 hit area (QA #3 — a 20px target was easy to miss or hit by accident).
+                  (compact ? '-me-2 h-11 w-11 ' : 'h-5 w-5 ') +
                   (active ? '' : 'opacity-60 group-hover:opacity-100')
                 }
               >
@@ -241,7 +249,7 @@ export function FileTabBar() {
           onClick={() => fileInput.current?.click()}
           title="הוסף קובץ PDF (ייפתח בלשונית חדשה)"
           aria-label="הוסף קובץ PDF"
-          className="flex w-9 shrink-0 items-center justify-center text-sky-300 hover:bg-slate-800 hover:text-white"
+          className={'flex shrink-0 items-center justify-center text-sky-300 hover:bg-slate-800 hover:text-white ' + (compact ? 'w-11' : 'w-9')}
         >
           <PlusIcon />
         </button>
@@ -268,7 +276,7 @@ export function FileTabBar() {
           aria-label={`סגירת ${confirm.doc.name}`}
           data-testid="tab-confirm"
           style={{ left: `clamp(0.5rem, calc(${confirm.x}px - 8rem), calc(100vw - 16.5rem))` }}
-          className="fixed top-10 z-50 w-64 rounded-lg border border-red-800 bg-slate-900/95 p-2.5 text-xs text-slate-200 shadow-2xl shadow-black/60 backdrop-blur"
+          className={'fixed z-50 w-64 ' + (compact ? 'top-12' : 'top-10') + ' rounded-lg border border-red-800 bg-slate-900/95 p-2.5 text-xs text-slate-200 shadow-2xl shadow-black/60 backdrop-blur'}
         >
           <div className="mb-1 font-medium">
             לסגור את <span dir="auto">„{confirm.doc.name}”</span>?

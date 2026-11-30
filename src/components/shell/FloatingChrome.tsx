@@ -152,7 +152,7 @@ export function FloatingChrome() {
           aria-label="תצוגת דפים (T)"
           title="תצוגת דפים (T)"
           className={
-            'absolute right-2 top-2 z-20 flex h-9 w-9 items-center justify-center rounded-lg border border-slate-600/70 bg-slate-900/75 ' +
+            'absolute right-2 top-2 z-20 flex h-9 w-9 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 items-center justify-center rounded-lg border border-slate-600/70 bg-slate-900/75 ' +
             'text-slate-300 shadow-lg backdrop-blur hover:bg-slate-800 hover:text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-400 ' +
             fade
           }
@@ -171,7 +171,7 @@ export function FloatingChrome() {
           aria-label="טבלת פריטים (M)"
           title="טבלת פריטים (M)"
           className={
-            'absolute left-2 top-2 z-20 flex h-9 w-9 items-center justify-center rounded-lg border border-slate-600/70 bg-slate-900/75 ' +
+            'absolute left-2 top-2 z-20 flex h-9 w-9 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 items-center justify-center rounded-lg border border-slate-600/70 bg-slate-900/75 ' +
             'text-slate-300 shadow-lg backdrop-blur hover:bg-slate-800 hover:text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-400 ' +
             fade
           }

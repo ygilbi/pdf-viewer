@@ -24,8 +24,8 @@ import { toggleLeftTab } from '../../pricing/LeftDrawer';
 import { IconSearch, openSearch } from '../text/searchControls';
 import { cancelSaveAs, dismissSaveAs, saveAsMarked, useSaveAs } from '../../export/saveAs';
 import { useCompactLayout } from './layout';
-import { TABBAR_H } from './FileTabBar';
-import { visibleTopMenu, type TopMenuItemId } from './topMenuItems';
+import { tabBarHeight } from './FileTabBar';
+import { pinnedTopMenuItems, visibleTopMenu, type TopMenuItemId } from './topMenuItems';
 import { IconCompare } from '../../compare/ComparePanel';
 import { openCompareDialog, useCompare } from '../../compare/compareStore';
 
@@ -146,7 +146,27 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
     setPageText(null);
   };
 
-  const groups = visibleTopMenu({ editMode, fullscreen: fullscreenSupported(), signedIn: !!authUser });
+  const menuCtx = { editMode, fullscreen: fullscreenSupported(), signedIn: !!authUser };
+  const pinned = pinnedTopMenuItems({ ...menuCtx, compact });
+  const groups = visibleTopMenu(menuCtx)
+    .map((g) => ({ ...g, items: g.items.filter((id) => !pinned.includes(id)) }))
+    .filter((g) => g.items.length > 0);
+
+  // More of the scrolling row past its end edge (left in RTL) → a fade hints at it.
+  const [moreHidden, setMoreHidden] = useState(false);
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const check = () => setMoreHidden(el.scrollWidth - el.clientWidth - Math.abs(el.scrollLeft) > 4);
+    check();
+    el.addEventListener('scroll', check, { passive: true });
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('scroll', check);
+      ro.disconnect();
+    };
+  }, [compact, editMode]);
 
   const render = (id: TopMenuItemId): ReactNode => {
     const common = { compact };
@@ -313,7 +333,7 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
       dir="rtl"
       className="absolute inset-x-0 z-[44] border-b border-slate-700/80 bg-slate-800 text-slate-200 shadow-md shadow-black/30"
       style={{
-        top: TABBAR_H,
+        top: tabBarHeight(compact),
         height: topMenuHeight(compact),
         paddingLeft: 'env(safe-area-inset-left, 0px)',
         paddingRight: 'env(safe-area-inset-right, 0px)',
@@ -331,6 +351,8 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
           e.target.value = '';
         }}
       />
+      <div className="flex h-full">
+      <div className="relative h-full min-w-0 flex-1">
       <div
         ref={row}
         role="toolbar"
@@ -346,6 +368,21 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
             {g.id === 'view' && !compact && i < groups.length - 1 && <Divider />}
           </div>
         ))}
+      </div>
+      {moreHidden && (
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-slate-800 to-transparent" aria-hidden="true" data-testid="menu-more-fade" />
+      )}
+      </div>
+      {pinned.length > 0 && (
+        <div
+          className="flex h-full shrink-0 items-center gap-0.5 border-s border-slate-700/80 bg-slate-800 px-1"
+          role="group"
+          aria-label="פעולות עיקריות"
+          data-testid="menu-pinned"
+        >
+          {pinned.map(render)}
+        </div>
+      )}
       </div>
       <SaveAsToast />
     </header>
