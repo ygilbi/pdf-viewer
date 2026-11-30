@@ -38,3 +38,11 @@
   prefer packages older than 30 days, and say why it is needed.
 - Before finishing a turn that changed files, run the project's test/lint command.
 - Every new import must be declared in the manifest (package.json / requirements).
+
+# Usage-efficiency rules (apply to every project)
+- Plan with Opus, implement with Sonnet (`opusplan`); don't downgrade quality-critical reasoning.
+- Output: no greetings/summaries; minimal diffs, never reprint whole files or logs.
+- Bash: pipe through `grep`/`head -n 20`/`tail`; use Read with offset/limit, Grep before Read.
+- Don't re-read files already in context or re-verify after Edit.
+- Parallelize independent tool calls; don't spawn subagents unless asked.
+- Load only needed MCP tools; keep unused connectors disconnected (each adds schema tokens per turn).
