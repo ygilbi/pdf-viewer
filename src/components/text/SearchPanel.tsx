@@ -148,7 +148,7 @@ export default function SearchPanelBody() {
               if (e.key === 'Escape') s.setOpen(false);
             }}
           />
-          <button type="submit" data-testid="search-go" className="h-8 rounded bg-sky-700 px-3 text-xs text-white hover:bg-sky-600">
+          <button type="submit" data-testid="search-go" className="h-8 rounded bg-sky-700 px-3 text-xs text-slate-950 hover:bg-sky-600">
             חפש
           </button>
         </form>

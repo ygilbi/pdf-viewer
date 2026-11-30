@@ -76,7 +76,7 @@ export function DriveOverlay() {
             <div className="text-sm font-semibold">פתיחת קובץ מ-Google Drive</div>
             <div className="text-xs text-slate-400">כדי לטעון את הקובץ יש לאשר ל-PDF Viewer גישה לקבצים שנפתחים בו מ-Google Drive.</div>
             <div className="flex gap-2">
-              <button type="button" onClick={() => retry?.()} className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300" data-testid="drive-continue">
+              <button type="button" onClick={() => retry?.()} className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300" data-testid="drive-continue">
                 המשך ל-Google Drive
               </button>
               <button type="button" onClick={cancel} className="rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-300 hover:text-white">
@@ -91,7 +91,7 @@ export function DriveOverlay() {
             <div className="text-xs text-slate-300" data-testid="drive-error">{message}</div>
             <div className="flex gap-2">
               {retry && (
-                <button type="button" onClick={() => retry()} className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600">
+                <button type="button" onClick={() => retry()} className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-600">
                   נסה שוב
                 </button>
               )}

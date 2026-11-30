@@ -143,7 +143,7 @@ export function TextEditEditor({ m, isNew }: { m: AreaMeasurement; isNew: boolea
         onMouseDown={(e) => e.preventDefault()}
         onClick={save}
         data-testid="text-edit-save"
-        className="rounded bg-sky-700 px-2 py-0.5 text-[12px] font-medium text-white hover:bg-sky-700"
+        className="rounded bg-sky-700 px-2 py-0.5 text-[12px] font-medium text-slate-950 hover:bg-sky-700"
       >
         שמור
       </button>
@@ -393,7 +393,7 @@ function LinkEditor({ m }: { m: AreaMeasurement }) {
             disabled={!valid}
             onClick={save}
             data-testid="link-save"
-            className="rounded bg-sky-700 px-2 py-0.5 text-[12px] font-medium text-white hover:bg-sky-700 disabled:opacity-40"
+            className="rounded bg-sky-700 px-2 py-0.5 text-[12px] font-medium text-slate-950 hover:bg-sky-700 disabled:opacity-40"
           >
             שמור
           </button>
@@ -504,7 +504,7 @@ function TextEditor({ m }: { m: AreaMeasurement }) {
             type="button"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => finish(true)}
-            className="rounded bg-sky-700 px-2 py-0.5 text-[12px] font-medium text-white hover:bg-sky-700"
+            className="rounded bg-sky-700 px-2 py-0.5 text-[12px] font-medium text-slate-950 hover:bg-sky-700"
           >
             שמור
           </button>

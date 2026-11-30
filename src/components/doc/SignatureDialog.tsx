@@ -196,7 +196,7 @@ function PadButtons({ onUse, onClear, disabled }: { onUse: () => void; onClear?:
         type="button"
         disabled={disabled}
         onClick={onUse}
-        className="rounded-md bg-sky-700 px-3 py-1 text-[13px] font-medium text-white hover:bg-sky-700 disabled:opacity-40"
+        className="rounded-md bg-sky-700 px-3 py-1 text-[13px] font-medium text-slate-950 hover:bg-sky-700 disabled:opacity-40"
         data-testid="signature-use"
       >
         שמור והצב

@@ -247,7 +247,7 @@ const Thumb = memo(function Thumb({
         )}
         {count > 0 && (
           <span
-            className="absolute end-1 top-1 min-w-[1.25rem] rounded-full bg-sky-700 px-1 text-center text-[10px] font-semibold leading-5 text-white shadow"
+            className="absolute end-1 top-1 min-w-[1.25rem] rounded-full bg-sky-700 px-1 text-center text-[10px] font-semibold leading-5 text-slate-950 shadow"
             title={`${count} מדידות בדף`}
           >
             {count}

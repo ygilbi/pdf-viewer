@@ -119,7 +119,7 @@ export function FloatingChrome() {
       >
         {full && (
           <span
-            className="flex h-8 items-center gap-1 rounded-full bg-sky-700/90 px-2 text-xs text-white"
+            className="flex h-8 items-center gap-1 rounded-full bg-sky-700 px-2 text-xs text-slate-950"
             title={`${t.label} (${t.shortcut})`}
             data-testid="pill-tool"
           >
@@ -181,7 +181,7 @@ export function FloatingChrome() {
         >
           <IconList />
           {measurementCount > 0 && (
-            <span className="absolute -right-1 -top-1 min-w-[1rem] rounded-full bg-sky-700 px-1 text-center text-[9px] leading-4 text-white">
+            <span className="absolute -right-1 -top-1 min-w-[1rem] rounded-full bg-sky-700 px-1 text-center text-[9px] leading-4 text-slate-950">
               {measurementCount}
             </span>
           )}

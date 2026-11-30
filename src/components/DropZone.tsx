@@ -86,7 +86,7 @@ export default function DropZone({ onFiles }: Props) {
           type="button"
           onClick={openDemo}
           disabled={demoLoading}
-          className="min-h-11 rounded-lg bg-sky-700 px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-black/30 transition-colors hover:bg-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:cursor-wait disabled:opacity-60"
+          className="min-h-11 rounded-lg bg-sky-700 px-5 py-2 text-sm font-semibold text-slate-950 shadow-lg shadow-black/30 transition-colors hover:bg-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:cursor-wait disabled:opacity-60"
         >
           {demoLoading ? 'טוען קובץ דוגמה…' : 'נסה עם קובץ לדוגמה'}
         </button>

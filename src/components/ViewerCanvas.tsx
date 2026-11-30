@@ -1984,7 +1984,7 @@ function CalibrationPrompt({ p1, p2 }: { p1: Point; p2: Point }) {
           aria-invalid={error || undefined}
           aria-describedby={error ? 'calib-err' : undefined}
         />
-        <button type="submit" className="rounded bg-blue-600 px-2 py-0.5 font-medium text-white hover:bg-blue-700">
+        <button type="submit" className="rounded bg-sky-700 px-2 py-0.5 font-semibold text-slate-950 hover:bg-sky-600">
           אישור
         </button>
         <button type="button" onClick={cancel} className="rounded px-2 py-0.5 text-neutral-600 hover:bg-neutral-100">

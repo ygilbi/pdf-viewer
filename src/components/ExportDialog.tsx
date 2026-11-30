@@ -724,7 +724,7 @@ function ExportDialogBody() {
                 onClick={doExport}
                 disabled={running || !selectedCount || (range !== null && !range.ok)}
                 data-testid="export-run"
-                className="h-9 rounded-lg bg-sky-700 px-6 text-sm font-semibold text-white shadow-lg shadow-sky-900/40 hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-40"
+                className="h-9 rounded-lg bg-sky-700 px-6 text-sm font-semibold text-slate-950 shadow-lg shadow-sky-900/40 hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 ייצא {DESTS.find((d) => d.id === dest)?.label}
               </button>

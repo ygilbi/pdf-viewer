@@ -206,7 +206,7 @@ function DefaultAppDialog() {
                   href={WINDOWS_DEFAULT_APPS_URI}
                   data-testid="open-default-apps"
                   onClick={() => setSettingsOpened(true)}
-                  className="inline-flex w-max items-center gap-2 rounded-md bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+                  className="inline-flex w-max items-center gap-2 rounded-md bg-sky-700 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
                 >
                   פתח את הגדרות „אפליקציות ברירת מחדל”
                   <span aria-hidden="true">↗</span>
@@ -243,7 +243,7 @@ function DefaultAppDialog() {
                       PDF Viewer
                     </div>
                     <div className="mt-1.5 flex justify-end" dir="ltr">
-                      <span className="rounded bg-sky-700 px-2 py-0.5 text-[9px] text-white">Set default</span>
+                      <span className="rounded bg-sky-700 px-2 py-0.5 text-[9px] text-slate-950">Set default</span>
                     </div>
                   </MockSettings>
                 </Step>
@@ -290,7 +290,7 @@ function DefaultAppDialog() {
                 <Step n={1} text={<>ב‑Finder: לחיצה ימנית (Control+לחיצה) על קובץ PDF ← <b>קבל מידע</b> (<span dir="ltr">⌘I</span>)</>}>
                   <MockMac>
                     <div className="rounded bg-white/90 px-1.5 py-0.5 text-[10px] text-slate-500" dir="ltr">Open</div>
-                    <div className="mt-0.5 rounded bg-sky-700 px-1.5 py-0.5 text-[10px] text-white" dir="ltr">Get Info</div>
+                    <div className="mt-0.5 rounded bg-sky-700 px-1.5 py-0.5 text-[10px] text-slate-950" dir="ltr">Get Info</div>
                   </MockMac>
                 </Step>
                 <Step n={2} text={<>תחת <b>פתח באמצעות</b> בחר <b>PDF Viewer</b></>}>
@@ -515,7 +515,7 @@ function DesktopDefaultDialog({ auto }: { auto: boolean }) {
                   setPhase('guide');
                   openSettings();
                 }}
-                className={`${btn} bg-sky-700 text-white hover:bg-sky-600`}
+                className={`${btn} bg-sky-700 text-slate-950 hover:bg-sky-600`}
               >
                 הגדר
               </button>
@@ -553,7 +553,7 @@ function DesktopDefaultDialog({ auto }: { auto: boolean }) {
                 <Step n={2} text={<>לחץ <b>„הגדר ברירת מחדל”</b></>}>
                   <MockSettings>
                     <div className="flex h-6 items-center justify-end" dir="ltr">
-                      <span className="rounded bg-sky-700 px-2 py-0.5 text-[9px] text-white">Set default</span>
+                      <span className="rounded bg-sky-700 px-2 py-0.5 text-[9px] text-slate-950">Set default</span>
                     </div>
                   </MockSettings>
                 </Step>
@@ -566,7 +566,7 @@ function DesktopDefaultDialog({ auto }: { auto: boolean }) {
               </p>
             </div>
             <div className="flex justify-end gap-2 border-t border-slate-700 bg-slate-900/40 px-5 py-3">
-              <button type="button" data-testid="default-app-finished" onClick={close} className={`${btn} bg-sky-700 text-white hover:bg-sky-600`}>
+              <button type="button" data-testid="default-app-finished" onClick={close} className={`${btn} bg-sky-700 text-slate-950 hover:bg-sky-600`}>
                 סיימתי
               </button>
             </div>
@@ -599,7 +599,7 @@ function InstallFirst() {
         <button
           type="button"
           onClick={() => void promptInstall()}
-          className="rounded-md bg-sky-700 px-3 py-1 text-sm font-medium text-white hover:bg-sky-600"
+          className="rounded-md bg-sky-700 px-3 py-1 text-sm font-medium text-slate-950 hover:bg-sky-600"
         >
           התקן כאפליקציה
         </button>
@@ -612,7 +612,7 @@ function Step({ n, text, children }: { n: number; text: ReactNode; children: Rea
   return (
     <li className="flex flex-col gap-2 rounded-lg border border-slate-700 bg-slate-900/50 p-2.5">
       <div className="flex items-start gap-2 text-sm">
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-700 text-xs font-bold text-white">{n}</span>
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-700 text-xs font-bold text-slate-950">{n}</span>
         <span className="min-w-0">{text}</span>
       </div>
       <div aria-hidden="true" className="mt-auto">

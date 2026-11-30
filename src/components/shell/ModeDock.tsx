@@ -146,7 +146,7 @@ function DockButton({
       className={
         'relative flex shrink-0 items-center justify-center rounded-xl transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ' +
         (compact ? 'h-12 min-w-[3.75rem] flex-col gap-0.5 px-1.5 text-[11px] ' : 'h-10 gap-2 px-3 text-[13px] ') +
-        (active ? 'bg-sky-700 text-white shadow-inner' : 'text-slate-200 hover:bg-slate-700/80 hover:text-white')
+        (active ? 'bg-sky-700 text-slate-950 shadow-inner' : 'text-slate-200 hover:bg-slate-700/80 hover:text-white')
       }
     >
       <span className="shrink-0">{t.icon}</span>
@@ -254,7 +254,7 @@ function AreaSplit({ compact }: { compact: boolean }) {
               className={
                 'flex items-center gap-2 rounded-lg px-2 text-[13px] ' +
                 (compact ? 'h-11 ' : 'h-9 ') +
-                (tool === t.id ? 'bg-sky-700 text-white' : 'text-slate-200 hover:bg-slate-700')
+                (tool === t.id ? 'bg-sky-700 text-slate-950' : 'text-slate-200 hover:bg-slate-700')
               }
             >
               <span className="shrink-0">{t.icon}</span>

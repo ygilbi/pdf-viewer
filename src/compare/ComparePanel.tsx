@@ -129,7 +129,7 @@ export function CompareDialog() {
       onChange={(e) => onChange(e.target.value)}
       data-testid={testId}
       dir="auto"
-      className="h-10 w-full rounded-md border border-slate-600 bg-slate-900 px-2 text-base text-slate-100 focus:border-pink-500 focus:outline-none sm:text-sm"
+      className="h-10 w-full rounded-md border border-slate-600 bg-slate-900 px-2 text-base text-slate-100 focus:border-sky-500 focus:outline-none sm:text-sm"
     >
       <option value="" disabled>
         בחר קובץ…
@@ -152,12 +152,12 @@ export function CompareDialog() {
         aria-label="השוואת גרסאות"
         dir="rtl"
         data-testid="compare-dialog"
-        className="w-full max-w-md rounded-xl border border-pink-500/40 bg-slate-800 p-4 text-slate-100 shadow-2xl shadow-pink-900/30"
+        className="w-full max-w-md rounded-xl border border-sky-500/40 bg-slate-800 p-4 text-slate-100 shadow-2xl shadow-sky-900/30"
         // Viewer / tool shortcuts must not fire while typing or choosing here (Escape / Tab: see above).
         onKeyDown={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-center gap-2">
-          <span className="text-pink-400">
+          <span className="text-sky-400">
             <IconCompare />
           </span>
           <h2 className="flex-1 text-base font-bold">השוואת גרסאות</h2>
@@ -176,11 +176,11 @@ export function CompareDialog() {
           type="button"
           data-testid="compare-pick-old"
           onClick={() => fileInput.current?.click()}
-          className="mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-pink-500/60 bg-pink-950/30 text-xs font-semibold text-pink-200 hover:border-pink-400 hover:bg-pink-900/40"
+          className="mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-sky-500/60 bg-sky-950/30 text-xs font-semibold text-sky-200 hover:border-sky-400 hover:bg-sky-900/40"
         >
           {waitingFor ? (
             <>
-              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-pink-300/40 border-t-pink-300" aria-hidden="true" />
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-sky-300/40 border-t-sky-300" aria-hidden="true" />
               פותח את <span dir="auto">{waitingFor}</span>…
             </>
           ) : (
@@ -208,7 +208,7 @@ export function CompareDialog() {
             data-testid="compare-run"
             disabled={!canRun}
             onClick={() => oldId && newId && void runCompare(oldId, newId)}
-            className="h-10 flex-1 rounded-md bg-gradient-to-l from-pink-600 to-fuchsia-600 text-sm font-bold text-white shadow-lg shadow-pink-900/40 hover:from-pink-500 hover:to-fuchsia-500 disabled:cursor-not-allowed disabled:opacity-40"
+            className="h-10 flex-1 rounded-md bg-sky-700 text-sm font-bold text-white shadow-lg shadow-sky-900/40 hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-40"
           >
             השווה
           </button>
@@ -277,36 +277,36 @@ export function CompareBar() {
     setPage(otherDoc.pageOffset + Math.min(Math.max(1, otherLocal ?? (local || 1)), otherDoc.numPages));
   };
   const btn =
-    'flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full px-2 text-xs font-semibold text-pink-100 hover:bg-pink-500/25 disabled:opacity-35 disabled:hover:bg-transparent';
+    'flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full px-2 text-xs font-semibold text-sky-100 hover:bg-sky-500/25 disabled:opacity-35 disabled:hover:bg-transparent';
 
   return (
     <div className="absolute left-1/2 top-14 z-30 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 flex-col items-center gap-1.5" dir="rtl">
       <div
         data-testid="compare-bar"
         data-status={status}
-        className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-pink-500/60 bg-slate-900/90 p-1 text-pink-50 shadow-[0_0_18px_rgba(255,42,149,0.45)] backdrop-blur [scrollbar-width:none]"
+        className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-sky-500/60 bg-slate-900/90 p-1 text-sky-50 shadow-[0_0_18px_rgba(242,183,5,0.45)] backdrop-blur [scrollbar-width:none]"
       >
         {!compact && (
-          <span className="flex shrink-0 items-center gap-1 ps-2 text-pink-300">
+          <span className="flex shrink-0 items-center gap-1 ps-2 text-sky-300">
             <IconCompare size={16} />
           </span>
         )}
         {status === 'running' && (
           <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap px-1 text-xs" data-testid="compare-progress">
-            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-pink-300/40 border-t-pink-300" aria-hidden="true" />
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-sky-300/40 border-t-sky-300" aria-hidden="true" />
             {phase === 'match' ? (compact ? 'מתאים ' : 'מתאים דפים ') : compact ? '' : 'משווה דף '}
             {Math.min(progress.done + 1, progress.total)}/{progress.total}
           </span>
         )}
         {status === 'error' && <span className="shrink-0 whitespace-nowrap px-1 text-xs text-red-300">ההשוואה נכשלה</span>}
         {onCompared && here != null && (
-          <span className="shrink-0 whitespace-nowrap rounded-full bg-pink-600/80 px-2.5 py-1 text-xs font-bold text-white" data-testid="compare-here">
+          <span className="shrink-0 whitespace-nowrap rounded-full bg-sky-600/80 px-2.5 py-1 text-xs font-bold text-slate-950" data-testid="compare-here">
             {activeId === newId ? 'חדשה' : 'קודמת'} · {compact ? '' : `דף ${local}: `}
             {here === 0 ? 'ללא שינויים' : here === 1 ? 'שינוי אחד' : `${here} שינויים`}
           </span>
         )}
         {status === 'done' && !compact && (
-          <span className="shrink-0 whitespace-nowrap px-1.5 text-xs text-pink-200" data-testid="compare-total">
+          <span className="shrink-0 whitespace-nowrap px-1.5 text-xs text-sky-200" data-testid="compare-total">
             סה״כ {totals.changes} שינויים ב-{totals.pages} דפים
           </span>
         )}
@@ -338,7 +338,7 @@ export function CompareBar() {
         </button>
         <button
           type="button"
-          className={btn + (panelOpen ? ' bg-pink-500/30' : '')}
+          className={btn + (panelOpen ? ' bg-sky-500/30' : '')}
           onClick={() => useCompare.setState({ panelOpen: !panelOpen })}
           aria-expanded={panelOpen}
           aria-label="פרטי השוואה"
@@ -395,7 +395,7 @@ function VersionsRow({ compact, oldName, newName }: { compact: boolean; oldName:
   };
   const tog = (on: boolean) =>
     'flex h-9 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition-colors ' +
-    (on ? 'border-pink-400 bg-pink-600/80 text-white' : 'border-slate-600 bg-slate-800 text-slate-300 hover:bg-slate-700');
+    (on ? 'border-sky-400 bg-sky-600/80 text-slate-950' : 'border-slate-600 bg-slate-800 text-slate-300 hover:bg-slate-700');
   return (
     <div
       dir="rtl"
@@ -535,7 +535,7 @@ function CompareDetails({ totals, done }: { totals: CompareTotals; done: boolean
   };
 
   const seg = (on: boolean) =>
-    'h-8 flex-1 rounded-md px-2 text-xs font-semibold transition-colors ' + (on ? 'bg-pink-600 text-white shadow' : 'text-slate-300 hover:bg-slate-700');
+    'h-8 flex-1 rounded-md px-2 text-xs font-semibold transition-colors ' + (on ? 'bg-sky-600 text-white shadow' : 'text-slate-300 hover:bg-slate-700');
   const chip = (on: boolean) =>
     'flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors ' +
     (on ? 'border-slate-500 bg-slate-800 text-white' : 'border-slate-700 bg-transparent text-slate-400 line-through');
@@ -543,9 +543,9 @@ function CompareDetails({ totals, done }: { totals: CompareTotals; done: boolean
   return (
     <div
       data-testid="compare-panel"
-      className="w-[min(22rem,calc(100vw-1rem))] rounded-xl border border-pink-500/50 bg-slate-900/95 p-2.5 text-slate-100 shadow-[0_0_18px_rgba(255,42,149,0.35)] backdrop-blur"
+      className="w-[min(22rem,calc(100vw-1rem))] rounded-xl border border-sky-500/50 bg-slate-900/95 p-2.5 text-slate-100 shadow-[0_0_18px_rgba(242,183,5,0.35)] backdrop-blur"
     >
-      <div className="mb-2 text-center text-xs font-semibold text-pink-200" data-testid="compare-panel-total">
+      <div className="mb-2 text-center text-xs font-semibold text-sky-200" data-testid="compare-panel-total">
         {done ? `סה״כ ${totals.changes} שינויים ב-${totals.pages} דפים` : 'ההשוואה עדיין רצה…'}
       </div>
       <div className="flex gap-1 rounded-lg bg-slate-800 p-0.5" role="radiogroup" aria-label="אופן הצגה">
@@ -561,7 +561,7 @@ function CompareDetails({ totals, done }: { totals: CompareTotals; done: boolean
       </div>
       {mode !== 'marker' && (
         <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-slate-300">
-          <input type="checkbox" checked={regionsOn} onChange={(e) => useCompare.setState({ regionsOn: e.target.checked })} className="accent-pink-500" data-testid="compare-regions-on" />
+          <input type="checkbox" checked={regionsOn} onChange={(e) => useCompare.setState({ regionsOn: e.target.checked })} className="accent-sky-500" data-testid="compare-regions-on" />
           סמן גם את אזורי השינוי במסגרת
         </label>
       )}
@@ -596,7 +596,7 @@ function CompareDetails({ totals, done }: { totals: CompareTotals; done: boolean
                 data-testid="compare-list-item"
                 className={
                   'flex w-full items-center gap-2 border-b border-slate-800 px-2.5 py-1.5 text-start text-xs last:border-b-0 hover:bg-slate-800 ' +
-                  (sel ? 'bg-pink-950/60' : it.global === currentPage ? 'bg-slate-800/50' : '')
+                  (sel ? 'bg-sky-950/60' : it.global === currentPage ? 'bg-slate-800/50' : '')
                 }
               >
                 <span className={'h-2.5 w-2.5 shrink-0 rounded-full ' + KIND_DOT[it.kind]} />

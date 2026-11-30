@@ -177,7 +177,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
         <button
           type="button"
           onClick={() => openExportDialog('pdf')}
-          className="whitespace-nowrap rounded bg-sky-700 px-2 py-0.5 font-semibold text-white hover:bg-sky-600"
+          className="whitespace-nowrap rounded bg-sky-700 px-2 py-0.5 font-semibold text-slate-950 hover:bg-sky-600"
         >
           ייצוא
         </button>
