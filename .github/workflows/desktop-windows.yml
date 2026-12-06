@@ -84,11 +84,30 @@ jobs:
           path: desktop/release/PDF-Viewer-Setup-*.exe
           if-no-files-found: error
 
-      - name: Smoke test (install, registry, launch, uninstall)
+      # The in-app update manager (desktop/shellUpdater.cjs) installs releases with `/S --updated`;
+      # the smoke test rolls back to the latest published release and updates forward again.
+      - name: Download the latest published installer (rollback target)
+        id: previous
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p desktop/test/previous
+          tag=$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name 2>/dev/null || true)
+          if [ -n "$tag" ] && gh release download "$tag" -R "${{ github.repository }}" -p 'PDF-Viewer-Setup-*.exe' -D desktop/test/previous; then
+            f=$(ls desktop/test/previous/PDF-Viewer-Setup-*.exe | head -1)
+            echo "installer=$f" >> "$GITHUB_OUTPUT"
+            echo "Rollback target: $tag ($f)"
+          else
+            echo "::warning::no published installer to roll back to; the rollback check is skipped"
+          fi
+
+      - name: Smoke test (install, registry, launch, rollback + update, uninstall)
         shell: pwsh
         run: >-
           ./desktop/test/smoke.ps1
           -Installer "desktop/release/PDF-Viewer-Setup-${{ steps.version.outputs.version }}.exe"
+          -PreviousInstaller "${{ steps.previous.outputs.installer }}"
           -Pdf "public/demo-facade.pdf"
           -OutDir "desktop/test/out"
 
@@ -108,6 +127,23 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: desktop/release-notes
+
+      # "מה חדש" for the in-app update manager: /api/desktop/update reads the text between the
+      # whats-new markers of the release body. Every released version needs its notes file.
+      - name: Read release notes
+        id: notes
+        shell: bash
+        run: |
+          f="desktop/release-notes/${{ needs.build-win.outputs.version }}.md"
+          if [ ! -s "$f" ]; then
+            echo "::error file=$f::missing release notes for ${{ needs.build-win.outputs.version }} (shown in the app's update manager)"
+            exit 1
+          fi
+          { echo 'text<<PDFV_NOTES_EOF'; cat "$f"; echo; echo 'PDFV_NOTES_EOF'; } >> "$GITHUB_OUTPUT"
+
       - uses: actions/download-artifact@v4
         with:
           name: PDF-Viewer-Setup-${{ needs.build-win.outputs.version }}
@@ -125,6 +161,11 @@ jobs:
           body: |
             ## PDF Viewer ${{ needs.build-win.outputs.version }} ל-Windows
 
+            ### מה חדש
+            <!-- whats-new -->
+            ${{ steps.notes.outputs.text }}
+            <!-- /whats-new -->
+
             ### התקנה
             1. הורידו את הקובץ `PDF-Viewer-Setup-${{ needs.build-win.outputs.version }}.exe` מהרשימה למטה (Assets).
             2. הפעילו אותו בלחיצה כפולה. ההתקנה היא למשתמש הנוכחי בלבד ואינה דורשת הרשאות מנהל.
@@ -139,6 +180,9 @@ jobs:
             - בהפעלה הראשונה התוכנה שואלת **פעם אחת בלבד**: "להפוך את PDF Viewer לתוכנת ברירת המחדל לקובצי PDF?" — **כן, הגדר** פותח את עמוד ההגדרות של PDF Viewer (בוחרים PDF Viewer עבור `.pdf` ← **הגדר ברירת מחדל**); **לא, תודה** — לא נשאל שוב. (Windows לא מאפשרת לאף תוכנה להפוך את עצמה לברירת המחדל לבד.)
             - אפשר תמיד לחזור לזה מהתפריט העליון ← **הגדר כברירת מחדל ל‑PDF**.
             - דרך חלופית: לחיצה ימנית על קובץ PDF ← **פתח באמצעות** ← **בחר אפליקציה אחרת** ← **PDF Viewer** ← **תמיד**.
+
+            ### עדכונים
+            מגרסה 0.4.0 התוכנה בודקת עדכונים בכל פתיחה ומתקינה גרסה חדשה רק אחרי אישור (⚙ **הגדרות התוכנה**). שם אפשר גם לחזור לגרסה הקודמת.
 
             ### הסרה
             הגדרות ← אפליקציות ← אפליקציות מותקנות ← **PDF Viewer** ← הסר התקנה. ההסרה מוחקת גם את רישומי סוג הקובץ.

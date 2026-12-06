@@ -11,6 +11,10 @@
      Then launches it again with PDF_VIEWER_CAPTURE: the one-time "make PDF Viewer the
      default?" dialog must be showing (first run), and %APPDATA%\PDF Viewer\prefs.json
      must not exist yet (it is written only when the user answers).
+  4c. Update / rollback (when -PreviousInstaller is given, e.g. the latest published release):
+     installs the previous version over this one exactly as the in-app update manager does
+     (`/S --updated`, desktop/shellUpdater.cjs), asserts the installed version went back and the
+     .pdf registrations survived; then installs this version again the same way and asserts it is back.
   5. Kills the app, runs the uninstaller silently and asserts the keys are removed.
   Prints a summary table (also to $env:GITHUB_STEP_SUMMARY) and exits 1 on any failure.
 
@@ -24,6 +28,7 @@ param(
   [string]$Installer = '',
   [string]$Pdf = '',
   [string]$OutDir = '',
+  [string]$PreviousInstaller = '',
   [int]$LaunchWaitSeconds = 10,
   [int]$TimeoutSeconds = 120
 )
@@ -95,6 +100,27 @@ function Get-UninstallEntry {
     if ($dn -eq $ProductName -or $dn -like "$ProductName *") { return $k }
   }
   return $null
+}
+
+function Get-InstalledVersion {
+  $e = Get-UninstallEntry
+  if ($e) { return [string]$e.GetValue('DisplayVersion') }
+  return ''
+}
+
+function Version-FromInstaller {
+  param([string]$Path)
+  if ((Split-Path -Leaf $Path) -match 'PDF-Viewer-Setup-(\d+\.\d+\.\d+)\.exe$') { return $Matches[1] }
+  return ''
+}
+
+function Install-AsUpdate {
+  # The update manager's command line, minus --force-run (no app window in CI).
+  param([string]$Path)
+  $p = Start-Process -FilePath $Path -ArgumentList '/S', '--updated' -PassThru
+  $null = $p.Handle
+  $p.WaitForExit()
+  return $p.ExitCode
 }
 
 function Wait-Until {
@@ -285,6 +311,30 @@ try {
     }
   } else {
     Add-Result 'Launch app' 'FAIL' 'skipped: exe missing'
+  }
+
+  # ---- 4c. update / rollback, the way the in-app update manager runs the installer
+  if ($PreviousInstaller) {
+    $cur = Version-FromInstaller $Installer
+    $prev = Version-FromInstaller $PreviousInstaller
+    if (-not (Test-Path -LiteralPath $PreviousInstaller)) {
+      Add-Result 'Rollback to the previous version' 'FAIL' "missing $PreviousInstaller"
+    } elseif (-not $prev -or -not $cur -or $prev -eq $cur) {
+      Add-Result 'Rollback to the previous version' 'WARN' "skipped: previous '$prev', this '$cur'"
+    } else {
+      Stop-App
+      $code = Install-AsUpdate $PreviousInstaller
+      $back = Wait-Until { (Get-InstalledVersion) -eq $prev } $TimeoutSeconds
+      [void](Assert-True "Rollback: $cur -> $prev (/S --updated)" $back ("exit code {0}, installed {1}" -f $code, (Get-InstalledVersion)))
+      [void](Assert-True 'Rollback kept the .pdf registration' ($null -ne (Get-RegValue $OpenWithKey $ProgId)) $OpenWithKey)
+      $code = Install-AsUpdate (Resolve-Path -LiteralPath $Installer).Path
+      $fwd = Wait-Until { (Get-InstalledVersion) -eq $cur } $TimeoutSeconds
+      [void](Assert-True "Update: $prev -> $cur (/S --updated)" $fwd ("exit code {0}, installed {1}" -f $code, (Get-InstalledVersion)))
+      $icon2 = Get-RegValue $DefaultIconKey ''
+      [void](Assert-True 'Update kept the file icon registration' ($null -ne $icon2 -and $icon2 -like '*file-pdf.ico*') "$icon2")
+      [void](Assert-True 'Update kept Capabilities\FileAssociations .pdf' ((Get-RegValue $FileAssocKey '.pdf') -eq $ProgId) $FileAssocKey)
+      Stop-App
+    }
   }
 
   # ---- 5. silent uninstall

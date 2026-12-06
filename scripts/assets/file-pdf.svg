@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<style>
+.s{display:none}
+.rim{stroke-width:6px}
+@media (max-width:40px){.d{display:none}.s{display:inline}.rim{stroke-width:12px}}
+
+</style>
+<path d="M54 20H160L212 72V226A10 10 0 0 1 202 236H54A10 10 0 0 1 44 226V30A10 10 0 0 1 54 20Z" fill="#22252A"/><path class="rim" d="M54 20H160L212 72V226A10 10 0 0 1 202 236H54A10 10 0 0 1 44 226V30A10 10 0 0 1 54 20Z" fill="none" stroke="#5A6068" stroke-linejoin="round"/><path d="M160 20V62A10 10 0 0 0 170 72H212Z" fill="#3A3F46"/><path class="rim" d="M160 20V62A10 10 0 0 0 170 72H212Z" fill="none" stroke="#5A6068" stroke-linejoin="round"/><g class="d" fill="#A9A59C" opacity=".7">
+<rect x="70" y="50" width="80" height="10" rx="5"/><rect x="70" y="76" width="118" height="10" rx="5"/>
+<rect x="172" y="104" width="16" height="10" rx="5"/><rect x="172" y="130" width="16" height="10" rx="5"/></g>
+
+<g class="d"><rect x="22" y="98" width="140" height="140" rx="26" fill="#E0A800" stroke="#17191C" stroke-width="8"/>
+<path fill-rule="evenodd" fill="#17191C" d="M54 120H100A32 32 0 0 1 100 184H80V220H54ZM80 146H100A6 6 0 0 1 100 158H80Z"/></g>
+<g class="s"><rect x="14" y="82" width="160" height="160" rx="30" fill="#E0A800" stroke="#17191C" stroke-width="12"/>
+<path fill-rule="evenodd" fill="#17191C" d="M46 100H102A40 40 0 0 1 102 180H80V224H46ZM80 134H102A6 6 0 0 1 102 146H80Z"/></g>
+</svg>

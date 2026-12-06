@@ -15,7 +15,7 @@ Outputs (public/icons/):
   apple-touch-icon.png (180)          full-bleed (iOS rounds it itself)
   favicon.ico (16/32/48), favicon-32.png
   file-pdf-{32,48,256,512}.png, file-pdf.ico
-                                      dark-blue sheet with folded corner + bold white "P"
+                                      graphite page + tape-yellow badge with a graphite "P"
                                       (manifest file_handlers icons / Windows .pdf file-type icon)
   logo-mark-white.png / @2x           white line-art mark only (no "PDF" caption, no tagline),
                                       for the dark start / login / download pages
@@ -194,60 +194,92 @@ def icon_maskable(m: np.ndarray, size: int) -> Image.Image:
     return img
 
 
-FILE_NAVY = (16, 38, 86)      # .pdf file icon: dark blue sheet …
-FILE_FOLD = (64, 98, 168)     # … lighter folded corner
-FILE_EDGE = (9, 22, 52)       # … dark hairline so it reads on dark Explorer themes too
+# .pdf file icon "תג אפליקציה" (owner's pick 2026-12-06, option 10 of 10, design "גרפיט וסרט מדידה"):
+# graphite page with a folded corner and faint text lines, a tape-yellow rounded badge at the
+# bottom left carrying a graphite "P". Geometry in a 256-unit box (scripts/assets/file-pdf.svg is the
+# same drawing as SVG). At 40 px and below the text lines go, the badge and P grow, the rim thickens.
+FILE_PAGE = (34, 37, 42)      # graphite-800
+FILE_FOLD = (58, 63, 70)      # graphite-700
+FILE_RIM = (90, 96, 104)
+FILE_LINES = (169, 165, 156)  # graphite-400, at 70%
+FILE_BADGE = (224, 168, 0)    # tape yellow
+FILE_INK = (23, 25, 28)       # graphite-900
+FILE_UNITS = 256
+FILE_SS = 1024                # drawing size before the downscale
 
 
-def p_glyph(w: int, h: int) -> Image.Image:
-    """Solid rounded "P" (stem + bowl with counter) as an L mask of w×h, drawn supersampled."""
-    k = 8
-    W, H = w * k, h * k
-    m = Image.new("L", (W, H), 0)
-    d = ImageDraw.Draw(m)
-    sw, bh, r = W * 0.40, H * 0.62, W * 0.14
-    d.rounded_rectangle([0, 0, W, bh], radius=min(bh / 2, W * 0.5), fill=255)   # bowl
-    d.rounded_rectangle([0, 0, sw, H], radius=r, fill=255)                       # stem
-    d.rounded_rectangle([0, 0, W * 0.6, bh], radius=r, fill=255)                 # square-ish top-left
-    t = W * 0.17 * 0.95
-    ch = bh - 2 * t
-    d.rounded_rectangle([sw - W * 0.02, t, W - W * 0.17, t + ch], radius=ch / 2, fill=0)  # counter
-    return m.resize((w, h), Image.LANCZOS)
+def _shape(fn) -> np.ndarray:
+    """A boolean mask (FILE_SS²) drawn by fn(draw, k) in 256-unit coordinates (k = px per unit)."""
+    im = Image.new("L", (FILE_SS, FILE_SS), 0)
+    fn(ImageDraw.Draw(im), FILE_SS / FILE_UNITS)
+    return np.asarray(im) > 127
+
+
+def _disc_filter(mask: np.ndarray, r: int, grow: bool) -> np.ndarray:
+    im = Image.fromarray((mask * 255).astype(np.uint8))
+    im = im.filter(ImageFilter.MaxFilter(2 * r + 1) if grow else ImageFilter.MinFilter(2 * r + 1))
+    return np.asarray(im) > 127
 
 
 def file_icon(size: int) -> Image.Image:
-    """.pdf file-type icon: dark-blue page with a folded top-right corner and a bold white "P".
+    small = size <= 40
+    k = FILE_SS / FILE_UNITS
+    rim = 12 if small else 6                       # stroke width, units (centred on the edge)
 
-    A solid letter instead of the line-art mark: it stays crisp from 16 px up and makes PDF files
-    stand out in Explorer at every view size.
-    """
-    big = size * SS
-    img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    w = big * 0.76
-    x0 = (big - w) / 2
-    x1 = x0 + w
-    y0, y1 = big * 0.04, big * 0.96
-    fold = w * 0.28
-    lw = max(SS, round(big / 64))
-    page = [(x0, y0), (x1 - fold, y0), (x1, y0 + fold), (x1, y1), (x0, y1)]
-    shadow = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-    ImageDraw.Draw(shadow).polygon([(x + big * 0.012, y + big * 0.02) for x, y in page], fill=(0, 0, 0, 80))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(big * 0.012))
-    img.alpha_composite(shadow)
-    d.polygon(page, fill=FILE_NAVY + (255,))
-    d.line(page + [page[0]], fill=FILE_EDGE + (255,), width=lw, joint="curve")
-    flap = [(x1 - fold, y0), (x1 - fold, y0 + fold), (x1, y0 + fold)]
-    d.polygon(flap, fill=FILE_FOLD + (255,))
-    d.line(flap + [flap[0]], fill=FILE_EDGE + (255,), width=lw, joint="curve")
-    img = img.resize((size, size), Image.LANCZOS)
-    s = size / big
-    gh = round(size * 0.50)
-    gw = round(gh * 0.74)
-    cx = (x0 + x1) / 2 * s - size * 0.02
-    cy = (y0 + fold * 0.6 + y1) / 2 * s
-    img.alpha_composite(colored(p_glyph(gw, gh), (255, 255, 255)), (round(cx - gw / 2), round(cy - gh / 2)))
-    return img
+    def page(d, k):
+        d.rounded_rectangle([44 * k, 20 * k, 212 * k, 236 * k], radius=10 * k, fill=255)
+        d.polygon([(160 * k, 20 * k - 1), (213 * k, 20 * k - 1), (213 * k, 72 * k)], fill=0)
+        d.polygon([(160 * k, 20 * k), (212 * k, 72 * k), (160 * k, 72 * k)], fill=255)
+
+    def fold(d, k):
+        d.polygon([(160 * k, 20 * k), (212 * k, 72 * k), (170 * k, 72 * k), (160 * k, 62 * k)], fill=255)
+        d.pieslice([160 * k, 52 * k, 180 * k, 72 * k], 90, 180, fill=255)
+
+    pm, fm = _shape(page), _shape(fold)
+    r = max(1, round(rim / 2 * k))
+    rgba = np.zeros((FILE_SS, FILE_SS, 4), np.uint8)
+
+    def paint(mask, rgb, a=255):
+        rgba[mask] = rgb + (a,)
+
+    outline = (_disc_filter(pm, r, True) & ~_disc_filter(pm, r, False)) | (_disc_filter(fm, r, True) & ~_disc_filter(fm, r, False) & _disc_filter(pm, r, True))
+    paint(pm, FILE_PAGE)
+    paint(fm & pm, FILE_FOLD)
+    if not small:
+        lines = _shape(lambda d, k: [d.rounded_rectangle([x * k, y * k, (x + w) * k, (y + 10) * k], radius=5 * k, fill=255)
+                                      for x, y, w in ((70, 50, 80), (70, 76, 118), (172, 104, 16), (172, 130, 16))])
+        a = 0.7
+        rgba[lines & pm, :3] = (np.array(FILE_PAGE) * (1 - a) + np.array(FILE_LINES) * a).astype(np.uint8)
+    paint(outline, FILE_RIM)
+
+    if small:
+        box, rad, sw = (14, 82, 174, 242), 30, 12
+        P = dict(x=46, y=100, xr=102, yb=180, r=40, stem=80, bottom=224, hole=(134, 146), hr=6)
+    else:
+        box, rad, sw = (22, 98, 162, 238), 26, 8
+        P = dict(x=54, y=120, xr=100, yb=184, r=32, stem=80, bottom=220, hole=(146, 158), hr=6)
+    bx0, by0, bx1, by1 = box
+    badge_out = _shape(lambda d, k: d.rounded_rectangle([(bx0 - sw / 2) * k, (by0 - sw / 2) * k, (bx1 + sw / 2) * k, (by1 + sw / 2) * k], radius=(rad + sw / 2) * k, fill=255))
+    badge_in = _shape(lambda d, k: d.rounded_rectangle([(bx0 + sw / 2) * k, (by0 + sw / 2) * k, (bx1 - sw / 2) * k, (by1 - sw / 2) * k], radius=(rad - sw / 2) * k, fill=255))
+    paint(badge_out, FILE_INK)
+    paint(badge_in, FILE_BADGE)
+
+    def p_outer(d, k):
+        cy = (P["y"] + P["yb"]) / 2
+        d.rectangle([P["x"] * k, P["y"] * k, P["xr"] * k, P["yb"] * k], fill=255)
+        d.ellipse([(P["xr"] - P["r"]) * k, (cy - P["r"]) * k, (P["xr"] + P["r"]) * k, (cy + P["r"]) * k], fill=255)
+        d.rectangle([P["x"] * k, P["yb"] * k, P["stem"] * k, P["bottom"] * k], fill=255)
+
+    def p_hole(d, k):
+        h0, h1 = P["hole"]
+        cy = (h0 + h1) / 2
+        d.rectangle([P["stem"] * k, h0 * k, P["xr"] * k, h1 * k], fill=255)
+        d.ellipse([(P["xr"] - P["hr"]) * k, (cy - P["hr"]) * k, (P["xr"] + P["hr"]) * k, (cy + P["hr"]) * k], fill=255)
+
+    paint(_shape(p_outer) & ~_shape(p_hole), FILE_INK)
+    img = Image.fromarray(rgba, "RGBA")
+    # premultiplied downscale: no dark fringes on transparent edges
+    return img.resize((size, size), Image.LANCZOS, reducing_gap=3.0)
 
 
 def _largest_component(mask: np.ndarray) -> np.ndarray:
