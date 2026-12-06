@@ -18,6 +18,9 @@
 ; answer in %APPDATA%\PDF Viewer\prefs.json (main.cjs). CI greps this file to
 ; make sure no shell-execute step comes back here.
 
+; The installer window (graphite pages, Hebrew): Hebrew text lives in a UTF-8 file of its own.
+!include /CHARSET=UTF8 "installer-ui.nsh"
+
 !define PDFV_PROGID "PDFViewer.Document"
 !define PDFV_EXE "PDFViewer.exe"
 !define PDFV_REGNAME "PDF Viewer"

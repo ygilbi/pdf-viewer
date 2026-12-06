@@ -16,6 +16,9 @@
      (`/S --updated`, desktop/shellUpdater.cjs), asserts the installed version went back and the
      .pdf registrations survived; then installs this version again the same way and asserts it is back.
   5. Kills the app, runs the uninstaller silently and asserts the keys are removed.
+  6. The installer window: a normal (non-silent) run, pressing its buttons like a person would:
+     welcome -> install -> finish, with screenshots installer-1-welcome / -2-progress / -3-finish.png;
+     asserts the finish page starts the app, then uninstalls silently again.
   Prints a summary table (also to $env:GITHUB_STEP_SUMMARY) and exits 1 on any failure.
 
   Compatible with Windows PowerShell 5.1 and PowerShell 7+. ASCII only on purpose.
@@ -164,6 +167,82 @@ function Save-Screenshot {
   } finally {
     $g.Dispose()
     $bmp.Dispose()
+  }
+}
+
+# Win32 helpers for the interactive walkthrough (press the wizard's buttons without focus / SendKeys).
+function Initialize-Win32 {
+  if (-not ('Pdfv.Win32' -as [type])) {
+    Add-Type -Namespace 'Pdfv' -Name 'Win32' -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern System.IntPtr GetDlgItem(System.IntPtr hDlg, int id);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern System.IntPtr SendMessage(System.IntPtr hWnd, int msg, System.IntPtr w, System.IntPtr l);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr hWnd, int msg, System.IntPtr w, System.IntPtr l);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr hWnd);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool IsWindowEnabled(System.IntPtr hWnd);
+'@
+  }
+}
+
+# Clicks a button of the NSIS wizard (1 = Next / Install / Finish, 2 = Cancel).
+function Press-WizardButton {
+  param([System.IntPtr]$Window, [int]$Id)
+  $btn = [Pdfv.Win32]::GetDlgItem($Window, $Id)
+  if ($btn -eq [System.IntPtr]::Zero) { return $false }
+  [void][Pdfv.Win32]::PostMessage($btn, 0x00F5, [System.IntPtr]::Zero, [System.IntPtr]::Zero)  # BM_CLICK
+  return $true
+}
+
+# 6. A normal double-click install: welcome -> install -> finish (with "run PDF Viewer" ticked),
+# screenshots of each page in $OutDir\installer-*.png, then a silent uninstall again.
+function Test-InstallerWindow {
+  Initialize-Win32
+  Stop-App
+  $p = Start-Process -FilePath $Installer -PassThru
+  $null = $p.Handle
+  # The wizard window (not NSIS's "verifying installer" box): it has the Next button (id 1).
+  $hasWindow = Wait-Until {
+    $p.Refresh()
+    ($p.MainWindowHandle -ne [System.IntPtr]::Zero) -and ([Pdfv.Win32]::GetDlgItem($p.MainWindowHandle, 1) -ne [System.IntPtr]::Zero)
+  } 60
+  if (-not (Assert-True 'Installer window opens (interactive run)' $hasWindow ("pid {0}" -f $p.Id))) {
+    $p | Stop-Process -Force -ErrorAction SilentlyContinue
+    return
+  }
+  $hwnd = $p.MainWindowHandle
+  [void][Pdfv.Win32]::SetForegroundWindow($hwnd)
+  Start-Sleep -Seconds 2
+  Save-Screenshot (Join-Path $OutDir 'installer-1-welcome.png')
+  Add-Result 'Installer page: welcome' 'PASS' 'installer-1-welcome.png'
+  [void](Press-WizardButton $hwnd 1)
+  Start-Sleep -Milliseconds 1500
+  Save-Screenshot (Join-Path $OutDir 'installer-2-progress.png')
+  $installed = Wait-Until { $null -ne (Get-UninstallEntry) } $TimeoutSeconds
+  [void](Assert-True 'Interactive install registered the app' $installed (Get-InstalledVersion))
+  # The finish page: Next turns back on once the files are in.
+  $nextBtn = [Pdfv.Win32]::GetDlgItem($hwnd, 1)
+  [void](Wait-Until { [Pdfv.Win32]::IsWindowEnabled($nextBtn) } 60)
+  Start-Sleep -Seconds 2
+  Save-Screenshot (Join-Path $OutDir 'installer-3-finish.png')
+  Add-Result 'Installer page: finish' 'PASS' 'installer-3-finish.png'
+  [void](Press-WizardButton $hwnd 1)
+  $closed = Wait-Until { $p.HasExited } 30
+  [void](Assert-True 'Finish closes the installer' $closed ("exit code {0}" -f $(if ($p.HasExited) { $p.ExitCode } else { 'running' })))
+  $ran = Wait-Until { [bool](Get-Process -Name 'PDFViewer' -ErrorAction SilentlyContinue) } 30
+  [void](Assert-True 'Finish page runs PDF Viewer (checkbox ticked by default)' $ran '')
+  Start-Sleep -Seconds 3
+  Stop-App
+  $e = Get-UninstallEntry
+  if ($e) {
+    $dir = ([string]$e.GetValue('InstallLocation')).Trim('"')
+    Add-Result 'Interactive install dir' 'PASS' $dir
+    $cmd = [string]$e.GetValue('QuietUninstallString')
+    if (-not $cmd) { $cmd = ([string]$e.GetValue('UninstallString')) + ' /S' }
+    $parts = Split-CommandLine $cmd
+    $u = Start-Process -FilePath $parts[0] -ArgumentList $parts[1] -PassThru
+    $null = $u.Handle
+    $u.WaitForExit()
+    $gone = Wait-Until { $null -eq (Get-UninstallEntry) } $TimeoutSeconds
+    [void](Assert-True 'Uninstall after the interactive install' $gone $cmd)
   }
 }
 
@@ -357,6 +436,9 @@ try {
   } else {
     Add-Result 'Uninstall command found' 'FAIL' 'no QuietUninstallString / UninstallString'
   }
+
+  # ---- 6. the installer window (interactive install, what a person sees)
+  Test-InstallerWindow
 } catch {
   Add-Result 'Smoke test aborted' 'FAIL' $_.Exception.Message
 } finally {
