@@ -18,7 +18,8 @@
   5. Kills the app, runs the uninstaller silently and asserts the keys are removed.
   6. The installer window: a normal (non-silent) run, pressing its buttons like a person would:
      welcome -> install -> finish, with screenshots installer-1-welcome / -2-progress / -3-finish.png;
-     asserts the finish page starts the app, then uninstalls silently again.
+     asserts the finish page starts the app, then uninstalls silently again. The screen is
+     recorded meanwhile (installer-demo-frames.zip, also base64 in the log) for a demo video.
   Prints a summary table (also to $env:GITHUB_STEP_SUMMARY) and exits 1 on any failure.
 
   Compatible with Windows PowerShell 5.1 and PowerShell 7+. ASCII only on purpose.
@@ -192,11 +193,61 @@ function Press-WizardButton {
   return $true
 }
 
+# Screen recorder for the installer demo: a background job saves a JPEG of the screen 4 times a
+# second into $Dir until $Dir\stop exists. Frames end up in the smoke-screenshot artifact
+# (installer-demo-frames.zip) and, base64 between PDFV-DEMO markers, in the job log.
+function Start-ScreenRecorder {
+  param([string]$Dir)
+  Remove-Item -LiteralPath $Dir -Recurse -Force -ErrorAction SilentlyContinue
+  New-Item -ItemType Directory -Force -Path $Dir | Out-Null
+  return Start-Job -ArgumentList $Dir -ScriptBlock {
+    param($Dir)
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+    $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+    $enc = New-Object System.Drawing.Imaging.EncoderParameters 1
+    $enc.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 72L
+    $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+    $i = 0
+    while (-not (Test-Path -LiteralPath (Join-Path $Dir 'stop')) -and $i -lt 600) {
+      $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+      $g = [System.Drawing.Graphics]::FromImage($bmp)
+      try {
+        $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+        $bmp.Save((Join-Path $Dir ('f{0:D4}.jpg' -f $i)), $codec, $enc)
+      } catch { } finally { $g.Dispose(); $bmp.Dispose() }
+      $i++
+      Start-Sleep -Milliseconds 250
+    }
+  }
+}
+
+function Stop-ScreenRecorder {
+  param($Job, [string]$Dir)
+  New-Item -ItemType File -Force -Path (Join-Path $Dir 'stop') | Out-Null
+  [void](Wait-Job $Job -Timeout 20)
+  Remove-Job $Job -Force -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath (Join-Path $Dir 'stop') -Force -ErrorAction SilentlyContinue
+  $frames = @(Get-ChildItem -LiteralPath $Dir -Filter 'f*.jpg')
+  if ($frames.Count -eq 0) { Add-Result 'Installer demo recording' 'WARN' 'no frames'; return }
+  $zip = Join-Path $OutDir 'installer-demo-frames.zip'
+  Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+  Compress-Archive -Path (Join-Path $Dir 'f*.jpg') -DestinationPath $zip
+  $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($zip))
+  Write-Host 'PDFV-DEMO-BEGIN'
+  for ($o = 0; $o -lt $b64.Length; $o += 4000) { Write-Host ('PDFV-DEMO ' + $b64.Substring($o, [Math]::Min(4000, $b64.Length - $o))) }
+  Write-Host 'PDFV-DEMO-END'
+  Add-Result 'Installer demo recording' 'PASS' ("{0} frames, {1:N0} KB" -f $frames.Count, ((Get-Item $zip).Length / 1KB))
+}
+
 # 6. A normal double-click install: welcome -> install -> finish (with "run PDF Viewer" ticked),
 # screenshots of each page in $OutDir\installer-*.png, then a silent uninstall again.
 function Test-InstallerWindow {
   Initialize-Win32
   Stop-App
+  $recDir = Join-Path $env:TEMP 'pdfv-installer-demo'
+  $rec = Start-ScreenRecorder $recDir
+  Start-Sleep -Seconds 1
   $p = Start-Process -FilePath $Installer -PassThru
   $null = $p.Handle
   # The wizard window (not NSIS's "verifying installer" box): it has the Next button (id 1).
@@ -206,11 +257,12 @@ function Test-InstallerWindow {
   } 60
   if (-not (Assert-True 'Installer window opens (interactive run)' $hasWindow ("pid {0}" -f $p.Id))) {
     $p | Stop-Process -Force -ErrorAction SilentlyContinue
+    Stop-ScreenRecorder $rec $recDir
     return
   }
   $hwnd = $p.MainWindowHandle
   [void][Pdfv.Win32]::SetForegroundWindow($hwnd)
-  Start-Sleep -Seconds 2
+  Start-Sleep -Seconds 3
   Save-Screenshot (Join-Path $OutDir 'installer-1-welcome.png')
   Add-Result 'Installer page: welcome' 'PASS' 'installer-1-welcome.png'
   [void](Press-WizardButton $hwnd 1)
@@ -221,7 +273,7 @@ function Test-InstallerWindow {
   # The finish page: Next turns back on once the files are in.
   $nextBtn = [Pdfv.Win32]::GetDlgItem($hwnd, 1)
   [void](Wait-Until { [Pdfv.Win32]::IsWindowEnabled($nextBtn) } 60)
-  Start-Sleep -Seconds 2
+  Start-Sleep -Seconds 3
   Save-Screenshot (Join-Path $OutDir 'installer-3-finish.png')
   Add-Result 'Installer page: finish' 'PASS' 'installer-3-finish.png'
   [void](Press-WizardButton $hwnd 1)
@@ -229,7 +281,8 @@ function Test-InstallerWindow {
   [void](Assert-True 'Finish closes the installer' $closed ("exit code {0}" -f $(if ($p.HasExited) { $p.ExitCode } else { 'running' })))
   $ran = Wait-Until { [bool](Get-Process -Name 'PDFViewer' -ErrorAction SilentlyContinue) } 30
   [void](Assert-True 'Finish page runs PDF Viewer (checkbox ticked by default)' $ran '')
-  Start-Sleep -Seconds 3
+  Start-Sleep -Seconds 6
+  Stop-ScreenRecorder $rec $recDir
   Stop-App
   $e = Get-UninstallEntry
   if ($e) {
