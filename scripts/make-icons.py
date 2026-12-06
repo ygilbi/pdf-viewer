@@ -10,10 +10,10 @@ paper). The paper texture is removed by turning darkness into a soft alpha
 mark stays legible.
 
 Outputs (public/icons/):
-  icon-192.png, icon-512.png          purpose "any": black mark on off-white rounded tile
-  maskable-192.png, maskable-512.png  full-bleed off-white, mark inside the 80% safe zone
-  apple-touch-icon.png (180)          full-bleed (iOS rounds it itself)
-  favicon.ico (16/32/48), favicon-32.png
+  icon-192.png, icon-512.png          purpose "any": the P file icon (below), transparent
+  maskable-192.png, maskable-512.png  P file icon on a full-bleed graphite tile, inside the safe zone
+  apple-touch-icon.png (180)          same, opaque (iOS rounds it itself)
+  favicon.ico (16/32/48), favicon-32.png   the P file icon's small variant
   file-pdf-{32,48,256,512}.png, file-pdf.ico
                                       graphite page + tape-yellow badge with a graphite "P"
                                       (manifest file_handlers icons / Windows .pdf file-type icon)
@@ -30,13 +30,9 @@ SRC = ROOT / "scripts" / "assets" / "logo-source.jpg"
 OUT = ROOT / "public" / "icons"
 
 INK = (17, 17, 17)
-PAPER = (250, 248, 243)       # off-white tile / page
-EDGE = (205, 200, 190)        # hairline around the tile so it reads on light taskbars
 SS = 4                        # supersampling for shapes
 
 # Regions in source-crop coordinates (scripts/assets/logo-source.jpg, 1080x845).
-WORDMARK_BOX = (320, 570, 1080, 845)   # "PDF" text + tagline (not part of the line-art mark)
-TAGLINE_TOP = 775                      # tagline row
 SMUDGE_BOX = (960, 765, 1050, 835)     # pen smudge across "IO" in the tagline
 
 
@@ -65,14 +61,6 @@ def load_alpha() -> np.ndarray:
 def bbox_crop(a: np.ndarray) -> np.ndarray:
     ys, xs = np.nonzero(a > 0.1)
     return a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-
-
-def mark_alpha(a: np.ndarray) -> np.ndarray:
-    m = a.copy()
-    x0, y0, x1, y1 = WORDMARK_BOX
-    m[y0:y1, x0:x1] = 0
-    m[TAGLINE_TOP:, :] = 0
-    return bbox_crop(m)
 
 
 def wordmark_alpha(a: np.ndarray) -> np.ndarray:
@@ -155,43 +143,35 @@ def colored(a: Image.Image, rgb) -> Image.Image:
     return layer
 
 
-def place(canvas: Image.Image, alpha: np.ndarray, box, rgb=INK, stroke=None) -> None:
-    """Fit the mark into box=(x0,y0,x1,y1), centred."""
-    x0, y0, x1, y1 = box
-    bw, bh = x1 - x0, y1 - y0
-    h, w = alpha.shape
-    s = min(bw / w, bh / h)
-    tw = max(1, round(w * s))
-    a = render(alpha, tw, stroke if stroke is not None else stroke_for(canvas.width))
-    lay = colored(a, rgb)
-    canvas.alpha_composite(lay, (round(x0 + (bw - lay.width) / 2), round(y0 + (bh - lay.height) / 2)))
+# ---------------------------------------------------------------- app icons
+# Since 2026-12-06 (owner: "בכל מקום") the app icon is the .pdf file icon below, everywhere: PWA
+# (any + maskable), apple-touch-icon, favicons and, through desktop/scripts/make-icons.py, the
+# desktop app. Opaque tiles (maskable, iOS) put it on graphite-900. The line-art logo stays the
+# page logo (logo-mark-white*.png).
+APP_TILE = (23, 25, 28)       # graphite-900
 
 
-# ---------------------------------------------------------------- shapes
-
-def rounded_tile(size: int, radius: float, fill, edge=None, inset: float = 0) -> Image.Image:
-    big = size * SS
-    img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    i = inset * SS
-    d.rounded_rectangle([i, i, big - 1 - i, big - 1 - i], radius=radius * SS, fill=fill,
-                        outline=edge, width=max(SS, round(size / 128 * SS)) if edge else 0)
-    return img.resize((size, size), Image.LANCZOS)
+def icon_any(size: int) -> Image.Image:
+    return file_icon(size)
 
 
-def icon_any(m: np.ndarray, size: int) -> Image.Image:
-    inset = size * 0.04 if size >= 64 else 0
-    img = rounded_tile(size, size * 0.2, PAPER + (255,), EDGE + (255,) if size >= 32 else None, inset)
-    pad = size * (0.15 if size >= 64 else 0.06)
-    place(img, m, (pad, pad, size - pad, size - pad))
-    return img
+def _on_tile(size: int, frac: float) -> Image.Image:
+    """The file icon, cropped to its drawing and centred on an opaque graphite tile."""
+    tile = Image.new("RGBA", (size, size), APP_TILE + (255,))
+    mark = file_icon(round(size * frac * 1.12))
+    mark = mark.crop(mark.getbbox())
+    s = size * frac / max(mark.size)
+    mark = mark.resize((max(1, round(mark.width * s)), max(1, round(mark.height * s))), Image.LANCZOS)
+    tile.alpha_composite(mark, ((size - mark.width) // 2, (size - mark.height) // 2))
+    return tile
 
 
-def icon_maskable(m: np.ndarray, size: int) -> Image.Image:
-    img = Image.new("RGBA", (size, size), PAPER + (255,))
-    pad = size * 0.2  # mark inside the central 60% (safe zone is the 80% circle)
-    place(img, m, (pad, pad, size - pad, size - pad))
-    return img
+def icon_maskable(size: int) -> Image.Image:
+    return _on_tile(size, 0.56)  # inside the 80% safe-zone circle
+
+
+def apple_touch_icon(size: int = 180) -> Image.Image:
+    return _on_tile(size, 0.72).convert("RGB")  # iOS rounds the corners itself
 
 
 # .pdf file icon "תג אפליקציה" (owner's pick 2026-12-06, option 10 of 10, design "גרפיט וסרט מדידה"):
@@ -336,17 +316,14 @@ def wordmark_white(w_alpha: np.ndarray, width: int) -> Image.Image:
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     a = load_alpha()
-    m = mark_alpha(a)
     wm = wordmark_alpha(a)
 
     for s in (192, 512):
-        icon_any(m, s).save(OUT / f"icon-{s}.png", optimize=True)
-        icon_maskable(m, s).save(OUT / f"maskable-{s}.png", optimize=True)
-    apple = Image.new("RGBA", (180, 180), PAPER + (255,))
-    place(apple, m, (180 * 0.14, 180 * 0.14, 180 * 0.86, 180 * 0.86))
-    apple.convert("RGB").save(OUT / "apple-touch-icon.png", optimize=True)
+        icon_any(s).save(OUT / f"icon-{s}.png", optimize=True)
+        icon_maskable(s).save(OUT / f"maskable-{s}.png", optimize=True)
+    apple_touch_icon().save(OUT / "apple-touch-icon.png", optimize=True)
 
-    fav = {s: icon_any(m, s) for s in (16, 32, 48)}
+    fav = {s: icon_any(s) for s in (16, 32, 48)}
     fav[32].save(OUT / "favicon-32.png", optimize=True)
     fav[48].save(OUT / "favicon.ico", format="ICO", sizes=[(16, 16), (32, 32), (48, 48)],
                  append_images=[fav[16], fav[32]])

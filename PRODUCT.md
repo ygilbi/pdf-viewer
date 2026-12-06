@@ -52,7 +52,8 @@ Success: a quantity takeoff that goes straight into a quote, and works on a phon
 ## Brand Commitments
 
 - **Names:** ALOO is the quoting app. The product belongs to גלבוע ייעוץ אלומיניום (Gilboa Aluminium Consulting).
-- **Logo:** the existing "Professional Document Solutions" PDF logo is kept as is.
+- **Logo:** the existing "Professional Document Solutions" line-art PDF logo is kept as the logo on the app's pages.
+- **App icon (owner, 2026-12-06: "בכל מקום"):** the "P" icon is used everywhere an icon appears: phone home screen, PWA, browser tab, the desktop app, and .pdf files on the computer. It is a graphite page with a tape-yellow badge and a graphite P (`scripts/make-icons.py`).
 
 ## Evidence on Hand
 
