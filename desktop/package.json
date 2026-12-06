@@ -1,7 +1,7 @@
 {
   "name": "pdf-viewer",
   "productName": "PDF Viewer",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "PDF Viewer",
   "author": "ygilbi",
@@ -11,7 +11,8 @@
     "build:web": "node scripts/build-web.cjs",
     "start": "electron .",
     "build:win": "electron-builder --win nsis --x64 --publish never",
-    "dist": "npm run build:web && npm run build:win"
+    "dist": "npm run build:web && npm run build:win",
+    "build:mac": "electron-builder --mac zip dmg --x64 --arm64 --publish never"
   },
   "devDependencies": {
     "electron": "44.10.0",
@@ -30,6 +31,7 @@
       "main.cjs",
       "preload.cjs",
       "updater.cjs",
+      "shellUpdater.cjs",
       "build/icon.ico",
       "build/icon.png",
       "web-dist/**/*",
@@ -51,7 +53,8 @@
         "description": "PDF Document",
         "icon": "file-pdf.ico",
         "role": "Viewer",
-        "mimeType": "application/pdf"
+        "mimeType": "application/pdf",
+        "rank": "Default"
       }
     ],
     "win": {
@@ -65,6 +68,24 @@
       ],
       "icon": "build/icon.ico",
       "legalTrademarks": "PDF Viewer"
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.icns",
+      "identity": null,
+      "hardenedRuntime": false,
+      "target": [
+        "zip",
+        "dmg"
+      ],
+      "artifactName": "PDF-Viewer-${version}-mac-${arch}.${ext}",
+      "extendInfo": {
+        "NSHumanReadableCopyright": "Copyright (c) ygilbi"
+      }
+    },
+    "dmg": {
+      "title": "PDF Viewer ${version}",
+      "artifactName": "PDF-Viewer-${version}-mac-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": true,
@@ -80,6 +101,7 @@
       "deleteAppDataOnUninstall": false,
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico"
-    }
+    },
+    "afterSign": "scripts/adhoc-sign.cjs"
   }
 }

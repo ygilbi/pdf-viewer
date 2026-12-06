@@ -29,6 +29,7 @@ import * as inviteStatus from './_routes/auth/invite-status.js';
 import * as googleStart from './_routes/auth/google/start.js';
 import * as googleCallback from './_routes/auth/google/callback.js';
 import * as diagReport from './_routes/diag/report.js';
+import * as desktopUpdate from './_routes/desktop/update.js';
 
 type Handler = (req: Request) => Response | Promise<Response>;
 type RouteModule = Partial<Record<'GET' | 'POST', Handler>>;
@@ -58,6 +59,7 @@ export const ROUTES: Record<string, RouteModule> = {
   'auth/google/start': googleStart,
   'auth/google/callback': googleCallback,
   'diag/report': diagReport,
+  'desktop/update': desktopUpdate,
 };
 
 /** Route name from the rewrite's __route param, or from the path itself (/api/<route>). */

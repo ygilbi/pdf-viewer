@@ -8,6 +8,8 @@ Usage: python3 desktop/scripts/make-icons.py      (needs Pillow)
                               scripts/make-icons.py renders with thickened strokes; the
                               larger frames are downscaled from icon-512.png)
   desktop/build/file-pdf.ico  .pdf file-type icon (copied from public/icons/file-pdf.ico)
+  desktop/build/icon.icns     macOS app icon (from icon-512.png)
+  desktop/build/file-pdf.icns macOS .pdf document icon (from file-pdf-512.png)
 
 Re-run after `python3 scripts/make-icons.py` changes the logo.
 """
@@ -36,6 +38,9 @@ def main() -> None:
     largest = frames[-1]
     largest.save(OUT / "icon.ico", format="ICO", sizes=[(n, n) for n in SIZES], append_images=frames[:-1])
     shutil.copyfile(ICONS / "file-pdf.ico", OUT / "file-pdf.ico")
+    # macOS (electron-builder maps fileAssociations' file-pdf.ico to file-pdf.icns on mac)
+    big.save(OUT / "icon.icns", format="ICNS")
+    Image.open(ICONS / "file-pdf-512.png").convert("RGBA").save(OUT / "file-pdf.icns", format="ICNS")
     # Linux / `electron .` window icon
     big.resize((256, 256), Image.LANCZOS).save(OUT / "icon.png")
     print("wrote", OUT / "icon.ico", Image.open(OUT / "icon.ico").info["sizes"])

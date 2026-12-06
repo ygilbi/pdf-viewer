@@ -22,6 +22,7 @@ export type TopMenuItemId =
   | 'thumbs'
   | 'items'
   | 'fullscreen'
+  | 'appSettings'
   | 'user'
   | 'logout';
 
@@ -43,7 +44,8 @@ export const TOP_MENU_GROUPS: readonly TopMenuGroup[] = [
   // Category of NEW measurements: no other control sets it, so it stays here — edit mode only.
   { id: 'category', label: 'קטגוריה', items: ['category'] },
   { id: 'view', label: 'תצוגה', items: ['thumbs', 'items', 'fullscreen'] },
-  { id: 'user', label: 'משתמש', items: ['user', 'logout'] },
+  // appSettings: the desktop app's "הגדרות התוכנה" (update manager + default PDF app) — desktop app only.
+  { id: 'user', label: 'משתמש', items: ['appSettings', 'user', 'logout'] },
 ];
 
 export interface TopMenuContext {
@@ -52,6 +54,8 @@ export interface TopMenuContext {
   fullscreen: boolean;
   /** A signed-in user (the web build's auth gate); the desktop app / dev may have none. */
   signedIn: boolean;
+  /** Running inside the desktop app (Electron); the web / PWA has no program settings. */
+  desktop?: boolean;
 }
 
 /** Edit-mode-only entries: the items table panel and the category of new measurements. */
@@ -62,6 +66,7 @@ export function isTopMenuItemVisible(id: TopMenuItemId, ctx: TopMenuContext): bo
   if (EDIT_ONLY.has(id) && !itemsTableAvailable(ctx)) return false;
   if (id === 'fullscreen') return ctx.fullscreen;
   if (id === 'user' || id === 'logout') return ctx.signedIn;
+  if (id === 'appSettings') return !!ctx.desktop;
   return true;
 }
 

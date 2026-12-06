@@ -13,6 +13,18 @@ let readySent = false;
 let held = [];
 /** @type {Set<(state: unknown) => void>} */
 const updateListeners = new Set();
+/** @type {Set<(state: unknown) => void>} */
+const shellListeners = new Set();
+
+ipcRenderer.on('pdf:shell-update-state', (_e, state) => {
+  for (const cb of shellListeners) {
+    try {
+      cb(state);
+    } catch (err) {
+      console.error('[desktop] onShellUpdateState listener failed', err);
+    }
+  }
+});
 
 ipcRenderer.on('pdf:update-ready', (_e, state) => {
   for (const cb of updateListeners) {
@@ -84,6 +96,20 @@ contextBridge.exposeInMainWorld('pdfDesktop', {
   saveAsChoose: (suggestedName) => ipcRenderer.invoke('pdf:save-as-choose', String(suggestedName || '')),
   /** Writes the PDF bytes to the path chosen with saveAsChoose (one write per token). */
   saveAsWrite: (token, bytes) => ipcRenderer.invoke('pdf:save-as-write', String(token), bytes),
+  /** Program (installer) updates, since 0.4.0: {current, latest, previous, checking, download, installing, error, ...}. */
+  getShellUpdateState: () => ipcRenderer.invoke('pdf:shell-update-state'),
+  /** Asks the update feed now. → {status: 'available' | 'up-to-date' | 'error' | ..., state}. */
+  checkShellUpdate: () => ipcRenderer.invoke('pdf:shell-update-check'),
+  /** Downloads + verifies that version's installer, starts it and quits (newer, or the rollback version). */
+  installShellUpdate: (version) => ipcRenderer.invoke('pdf:shell-update-install', String(version)),
+  /** Program update state changes (check, download progress, install). Returns unsubscribe. */
+  onShellUpdateState(cb) {
+    if (typeof cb !== 'function') return () => {};
+    shellListeners.add(cb);
+    return () => {
+      shellListeners.delete(cb);
+    };
+  },
   /** Called when a new build was downloaded. Returns unsubscribe. */
   onUpdateReady(cb) {
     if (typeof cb !== 'function') return () => {};

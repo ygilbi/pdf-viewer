@@ -1,5 +1,5 @@
 /**
- * PDF Viewer — Electron main process (Windows desktop app).
+ * PDF Viewer — Electron main process (desktop app: Windows, and macOS since 0.4.0).
  *
  * - Serves the built web app (desktop/web-dist) from the privileged scheme
  *   app://pdf-viewer/ (module workers, fetch, IndexedDB and dynamic imports all
@@ -20,17 +20,23 @@
  *   downloads a new web build into userData/web/<buildId>/ and serves it after a window
  *   reload / the next launch. Changes to THIS file / preload.cjs still need a new installer.
  *   PDF_VIEWER_UPDATE_URL overrides the site; PDF_VIEWER_NO_AUTO_UPDATE=1 (and smoke-test
- *   captures) disable the automatic checks.
+ *   captures) disable the automatic checks. Since 0.4.0 the first check runs on every launch
+ *   (owner, 2026-12-06: "בכל פתיחת התוכנה").
+ * - Program updates (shellUpdater.cjs, since 0.4.0): on every launch the app asks the site's
+ *   /api/desktop/update feed for a newer installer; the renderer's update manager shows it and
+ *   installs only after the user says so (also "חזור לגרסה הקודמת"). Windows: the verified NSIS
+ *   installer runs silently as an update and restarts the app; macOS: the .app bundle is swapped.
  */
 'use strict';
 
 const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net, protocol, screen, shell } = require('electron');
-const { execFile } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createUpdater, RECHECK_EVERY_MS } = require('./updater.cjs');
+const { createShellUpdater, windowsInstallCommand, macInstallScript } = require('./shellUpdater.cjs');
 
 const SCHEME = 'app';
 const HOST = 'pdf-viewer';
@@ -44,6 +50,9 @@ const MAX_PDF_BYTES = 2 * 1024 * 1024 * 1024; // refuse absurd sizes instead of 
 const UPDATE_BASE_URL = (process.env.PDF_VIEWER_UPDATE_URL || 'https://pdf-viewer-lemon.vercel.app').replace(/\/+$/, '');
 /** First automatic update check after startup (the weekly rule decides whether it hits the network). */
 const FIRST_UPDATE_CHECK_MS = 20 * 1000;
+/** Program update check after startup (every launch); short, so the question comes early. */
+const FIRST_SHELL_CHECK_MS = 6 * 1000;
+const UPDATE_REPO = 'ygilbi/pdf-viewer';
 
 app.setName('PDF Viewer');
 if (process.platform === 'win32') app.setAppUserModelId('com.ygilbi.pdfviewer');
@@ -125,7 +134,7 @@ app.on('second-instance', (_e, argv, workingDirectory) => {
   focusWindow();
 });
 
-// macOS Finder "Open with" (not a shipping target, but harmless)
+// macOS Finder: double-click / "Open with" (may arrive before the window exists: queued)
 app.on('open-file', (e, p) => {
   e.preventDefault();
   queueFiles([p]);
@@ -263,10 +272,116 @@ async function runUpdateCheck(force) {
   }
 }
 
+function autoUpdatesOff() {
+  return !!process.env.PDF_VIEWER_CAPTURE || process.env.PDF_VIEWER_NO_AUTO_UPDATE === '1';
+}
+
 function scheduleUpdateChecks() {
-  if (!updater || process.env.PDF_VIEWER_CAPTURE || process.env.PDF_VIEWER_NO_AUTO_UPDATE === '1') return;
-  setTimeout(() => void runUpdateCheck(false), FIRST_UPDATE_CHECK_MS);
+  if (!updater || autoUpdatesOff()) return;
+  // Every launch checks (forced past the weekly rule); while running, the weekly rule still applies.
+  setTimeout(() => void runUpdateCheck(true), FIRST_UPDATE_CHECK_MS);
   setInterval(() => void runUpdateCheck(false), RECHECK_EVERY_MS);
+}
+
+// ---------------------------------------------------------------- program updates (installer)
+
+/** @type {ReturnType<typeof createShellUpdater> | null} */
+let shellUpdater = null;
+/** Set while an install hands over to the installer: the state the renderer shows. */
+let installing = null;
+
+function shellState() {
+  const s = shellUpdater ? shellUpdater.state() : { current: app.getVersion(), supported: false };
+  return { ...s, installing, packaged: app.isPackaged };
+}
+
+function sendShellState() {
+  if (win && !win.isDestroyed()) win.webContents.send('pdf:shell-update-state', shellState());
+}
+
+function initShellUpdater() {
+  try {
+    shellUpdater = createShellUpdater({
+      userDataDir: app.getPath('userData'),
+      currentVersion: app.getVersion(),
+      platform: process.platform,
+      arch: process.arch,
+      feedUrl: `${UPDATE_BASE_URL}/api/desktop/update`,
+      repo: UPDATE_REPO,
+      fetch: (url, init) => net.fetch(url, init),
+      log: (...a) => {
+        if (process.env.PDF_VIEWER_DEBUG) console.log(...a);
+      },
+    });
+    shellUpdater.subscribe(sendShellState);
+  } catch (err) {
+    console.error('[desktop] program updater unavailable', err);
+    shellUpdater = null;
+  }
+}
+
+function scheduleShellCheck() {
+  if (!shellUpdater || autoUpdatesOff() || !app.isPackaged) return;
+  setTimeout(() => void shellUpdater.check(), FIRST_SHELL_CHECK_MS);
+}
+
+/** The running .app bundle (macOS), or null. */
+function macAppBundle() {
+  const p = path.resolve(app.getPath('exe'), '..', '..', '..');
+  return p.endsWith('.app') ? p : null;
+}
+
+function runFile(cmd, args) {
+  return new Promise((resolve, reject) => {
+    execFile(cmd, args, { timeout: 5 * 60 * 1000 }, (err) => (err ? reject(err) : resolve()));
+  });
+}
+
+/** Starts the verified installer and quits. → {status:'installing'} or {status:'error', error}. */
+async function installShellUpdate(version) {
+  if (!shellUpdater) return { status: 'error', error: 'updater unavailable' };
+  if (!app.isPackaged) return { status: 'error', error: 'not an installed app (development run)' };
+  if (installing) return { status: 'busy' };
+  let mac = null;
+  if (process.platform === 'darwin') {
+    const bundle = macAppBundle();
+    if (!bundle) return { status: 'error', error: 'app bundle not found' };
+    if (bundle.includes('/AppTranslocation/')) return { status: 'error', code: 'mac-translocated', error: 'move the app to Applications first' };
+    try {
+      fs.accessSync(path.dirname(bundle), fs.constants.W_OK);
+    } catch {
+      return { status: 'error', code: 'mac-no-write', error: 'no write permission for the app folder' };
+    }
+    mac = bundle;
+  }
+  const d = await shellUpdater.download(String(version));
+  if (d.status !== 'ready') return d;
+  installing = { version: d.version };
+  sendShellState();
+  try {
+    if (process.platform === 'win32') {
+      const { command, args } = windowsInstallCommand(d.file);
+      spawn(command, args, { detached: true, stdio: 'ignore' }).unref();
+    } else if (mac) {
+      const work = path.join(app.getPath('temp'), `pdf-viewer-update-${crypto.randomUUID()}`);
+      fs.mkdirSync(work, { recursive: true });
+      await runFile('/usr/bin/ditto', ['-x', '-k', d.file, work]);
+      const newApp = fs.readdirSync(work).find((n) => n.endsWith('.app'));
+      if (!newApp) throw new Error('the update does not contain an app');
+      const script = path.join(work, 'install.sh');
+      fs.writeFileSync(script, macInstallScript({ pid: process.pid, appPath: mac, newApp: path.join(work, newApp), workDir: work }), { mode: 0o700 });
+      spawn('/bin/sh', [script], { detached: true, stdio: 'ignore' }).unref();
+    } else {
+      throw new Error('unsupported platform');
+    }
+  } catch (err) {
+    installing = null;
+    sendShellState();
+    return { status: 'error', error: String((err && err.message) || err) };
+  }
+  // Reply first, then quit; the installer (Windows) also closes a still-running app by itself.
+  setTimeout(() => app.quit(), 400);
+  return { status: 'installing', version: d.version };
 }
 
 // ---------------------------------------------------------------- app:// protocol
@@ -500,6 +615,21 @@ ipcMain.handle('pdf:open-with-system', async (e, name, bytes) => {
   if (err) throw new Error(err);
 });
 
+ipcMain.handle('pdf:shell-update-state', (e) => {
+  if (!fromApp(e)) throw new Error('not allowed');
+  return shellState();
+});
+ipcMain.handle('pdf:shell-update-check', async (e) => {
+  if (!fromApp(e)) throw new Error('not allowed');
+  if (!shellUpdater) return { status: 'error', error: 'updater unavailable', state: shellState() };
+  const r = await shellUpdater.check();
+  return { ...r, state: shellState() };
+});
+ipcMain.handle('pdf:shell-update-install', (e, version) => {
+  if (!fromApp(e)) throw new Error('not allowed');
+  return installShellUpdate(version);
+});
+
 ipcMain.handle('pdf:open-default-apps', async () => {
   if (process.platform !== 'win32') return;
   await shell.openExternal(DEFAULT_APPS_URI);
@@ -551,14 +681,19 @@ function captureForTest(out) {
 
 // ---------------------------------------------------------------- lifecycle
 
-Menu.setApplicationMenu(null);
+// Windows: no menu bar. macOS: the standard app / edit / window menus (⌘Q, ⌘C / ⌘V in fields).
+Menu.setApplicationMenu(
+  process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null,
+);
 nativeTheme.themeSource = 'dark';
 
 app.whenReady().then(() => {
   initUpdater();
+  initShellUpdater();
   registerProtocol();
   createWindow();
   scheduleUpdateChecks();
+  scheduleShellCheck();
   if (process.env.PDF_VIEWER_CAPTURE) captureForTest(process.env.PDF_VIEWER_CAPTURE);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

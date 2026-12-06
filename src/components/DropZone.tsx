@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { IconFilePdf } from './ui/icons';
 import { DriveOpenButton } from '../drive/DriveUi';
 import { UpdateCheckButton } from '../pwa/UpdateToast';
+import { AppSettingsLink } from '../desktop/AppSettingsDialog';
 import { VersionTag } from '../pwa/VersionTag';
 
 interface Props {
@@ -108,7 +109,10 @@ export default function DropZone({ onFiles }: Props) {
         }}
       />
       <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-0.5 text-[11px] text-slate-400">
-        <UpdateCheckButton />
+        <div className="flex items-center gap-2">
+          <UpdateCheckButton />
+          <AppSettingsLink />
+        </div>
         <VersionTag />
       </div>
     </div>

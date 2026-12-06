@@ -48,6 +48,57 @@ export interface PdfDesktopApi {
   saveAsWrite?(token: string, bytes: ArrayBuffer): Promise<void>;
   /** Opens an exported file (xlsx / csv / pdf) with its Windows program (written to a temp folder). Optional: newer installers only. */
   openWithSystem?(name: string, bytes: ArrayBuffer): Promise<void>;
+  /**
+   * Program (installer) updates — desktop/shellUpdater.cjs. Optional: absent before 0.4.0
+   * (those installers need the new installer once, by hand).
+   */
+  getShellUpdateState?(): Promise<ShellUpdateState>;
+  checkShellUpdate?(): Promise<ShellUpdateCheck>;
+  /** Downloads + verifies that version's installer, runs it and quits the app (newer or rollback). */
+  installShellUpdate?(version: string): Promise<ShellInstallResult>;
+  onShellUpdateState?(cb: (state: ShellUpdateState) => void): () => void;
+}
+
+export interface ShellRelease {
+  version: string;
+  /** Hebrew "what's new" lines ("- …"), may be empty. */
+  notes: string;
+  publishedAt: string | null;
+  asset: { name: string; size: number };
+}
+
+export interface ShellUpdateState {
+  /** Installed program version. */
+  current: string;
+  /** This OS has installers (Windows / macOS). */
+  supported: boolean;
+  /** Installed app (false when run from source). */
+  packaged?: boolean;
+  checking?: boolean;
+  /** ms epoch of the last successful check, or null. */
+  lastCheck?: number | null;
+  error?: string | null;
+  /** Newest release above `current`, or null. */
+  latest?: ShellRelease | null;
+  /** Newest release below `current` (the rollback target), or null. */
+  previous?: ShellRelease | null;
+  download?: { version: string; received: number; total: number } | null;
+  /** The installer was started; the app is about to quit. */
+  installing?: { version: string } | null;
+}
+
+export interface ShellUpdateCheck {
+  status: 'available' | 'up-to-date' | 'error' | 'busy' | 'unsupported';
+  error?: string;
+  state: ShellUpdateState;
+}
+
+export interface ShellInstallResult {
+  status: 'installing' | 'busy' | 'error' | 'ready';
+  version?: string;
+  /** mac-translocated: run from the Downloads/dmg — move to Applications first; mac-no-write: no permission. */
+  code?: 'mac-translocated' | 'mac-no-write';
+  error?: string;
 }
 
 export interface DesktopSaveTarget {

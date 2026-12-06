@@ -40,3 +40,12 @@ describe('pinned top-bar entries (phones)', () => {
     expect(pinnedTopMenuItems({ ...base, editMode: true, compact: false })).toEqual([]);
   });
 });
+
+describe('desktop app settings entry', () => {
+  it('shows "הגדרות התוכנה" only inside the desktop app, signed in or not', () => {
+    expect(ids(view)).not.toContain('appSettings');
+    expect(visibleTopMenu({ ...view, desktop: true }).flatMap((g) => g.items)).toContain('appSettings');
+    const out = visibleTopMenu({ ...view, signedIn: false, desktop: true });
+    expect(out.find((g) => g.id === 'user')?.items).toEqual(['appSettings']);
+  });
+});
