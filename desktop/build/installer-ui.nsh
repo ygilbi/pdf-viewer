@@ -66,12 +66,17 @@
 ; Inserted right before the progress page: style that page.
 !macro customPageAfterChangeDir
   !define MUI_PAGE_HEADER_TEXT "מתקין את PDF Viewer"
-  !define MUI_PAGE_HEADER_SUBTEXT "מעתיק את קובצי התוכנה ורושם אותה כתוכנה שפותחת קובצי PDF."
+  !define MUI_PAGE_HEADER_SUBTEXT "מעתיק קבצים ורושם את התוכנה."
   !define MUI_PAGE_CUSTOMFUNCTION_SHOW pdfvInstFilesShow
   !define MUI_INSTFILESPAGE_FINISHHEADER_TEXT "ההתקנה הסתיימה"
   !define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT " "
 
   Function pdfvInstFilesShow
+    ; Only the progress and Cancel here: no greyed-out Back / Next, no branding line.
+    ShowWindow $mui.Button.Back ${SW_HIDE}
+    ShowWindow $mui.Button.Next ${SW_HIDE}
+    ShowWindow $mui.Branding.Text ${SW_HIDE}
+    ShowWindow $mui.Line.Standard ${SW_HIDE}
     FindWindow $0 "#32770" "" $HWNDPARENT
     SetCtlColors $0 "${PDFV_FG}" "${PDFV_BG}"
     GetDlgItem $1 $0 1006   ; status line
@@ -96,6 +101,7 @@
   !insertmacro MUI_PAGE_FINISH
 
   Function pdfvFinishShow
+    ShowWindow $mui.Button.Next ${SW_SHOW}   ; hidden on the progress page; Back stays hidden
     SendMessage $mui.FinishPage.Title ${WM_SETFONT} $pdfvTitleFont 1
     SendMessage $mui.FinishPage.Text ${WM_SETFONT} $pdfvTextFont 1
     SendMessage $mui.FinishPage.Run ${WM_SETFONT} $pdfvTextFont 1
