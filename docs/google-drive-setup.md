@@ -126,6 +126,17 @@ APIs & Services ← **Google Workspace Marketplace SDK** ← **Manage** ← **Ap
 - אחרי ההתקנה: ב-Drive ← לחיצה ימנית על PDF ← **פתיחה באמצעות** ← **PDF Viewer**. בפעם הראשונה Google מבקש אישור גישה לקובץ.
 - מנהלי Google Workspace יכולים להתקין לכל הארגון מה-Marketplace (Admin install).
 
+### שלב 10 — PDF Viewer כאפליקציית ברירת המחדל ל-PDF ב-Drive
+
+אחרי ההתקנה (שלב 9), בכל חשבון שרוצה ש-PDF ייפתחו ב-PDF Viewer:
+
+1. ב-Drive (דפדפן במחשב) ← ⚙ **הגדרות** (Settings) ← **ניהול אפליקציות** (Manage apps).
+2. ליד **PDF Viewer** סמנו **„שימוש כברירת מחדל”** (Use by default).
+
+מה זה משנה: PDF Viewer מוצע ראשון ב-„פתיחה באמצעות” ובראש חלון התצוגה המקדימה של Drive.
+**מגבלה של Drive:** לחיצה כפולה על קובץ ב-Drive תמיד פותחת קודם את התצוגה המקדימה של Google — גם עם אפליקציית ברירת מחדל; משם „פתיחה באמצעות ← PDF Viewer” (לחיצה אחת).
+מקור: https://support.google.com/drive/answer/2500820
+
 ## פתרון בעיות
 
 | מה רואים | מה לעשות |
