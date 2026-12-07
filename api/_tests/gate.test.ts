@@ -136,6 +136,12 @@ describe('middleware.ts', () => {
     for (const p of ['/privacy', '/privacy.html', '/terms', '/terms.html']) expect(shouldGate(p)).toBe(false);
     expect(shouldGate('/drive/open')).toBe(true);
   });
+  it('keeps the public homepage /about open (Google OAuth branding verification needs a homepage without login)', () => {
+    for (const p of ['/about', '/about.html']) expect(shouldGate(p)).toBe(false);
+    const re = new RegExp(`^${String(middlewareConfig.matcher[3]).replace('/(', '(')}$`);
+    expect(re.test('about')).toBe(false);
+    expect(shouldGate('/')).toBe(true);
+  });
   it('declares a matcher for the app HTML only', () => {
     expect(middlewareConfig.matcher).toContain('/');
     expect(middlewareConfig.matcher).toContain('/index.html');

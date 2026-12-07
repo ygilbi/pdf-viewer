@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Advanced PDF</title>
+<meta name="description" content="Advanced PDF: צפייה, מדידה וכתב כמויות בתוכניות PDF, וגם מיזוג, פיצול, סידור ודחיסה של קובצי PDF." />
+<meta name="theme-color" content="#17191C" />
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png?v=2" />
+<link rel="canonical" href="https://pdf-viewer-lemon.vercel.app/about" />
+<style>
+  :root { color-scheme: light dark; --bg: #ffffff; --fg: #0f172a; --muted: #475569; --line: #e2e8f0; --card: #f8fafc; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #17191C; --fg: #e2e8f0; --muted: #94a3b8; --line: #2a2d33; --card: #1f2227; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+  main { max-width: 46rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  header { display: flex; align-items: center; gap: .9rem; margin-bottom: 1rem; }
+  header img { width: 56px; height: 56px; border-radius: 12px; }
+  h1 { font-size: 2rem; margin: 0; } h2 { font-size: 1.15rem; margin: 1.8rem 0 .4rem; }
+  .muted { color: var(--muted); } ul { padding-inline-start: 1.2rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1.4rem 0; }
+  .btn { display: inline-block; padding: .6rem 1.1rem; border-radius: .6rem; text-decoration: none; font-weight: 600; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+  .btn.primary { background: #facc15; color: #17191C; border-color: #facc15; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 2.5rem 0; }
+  section[lang="en"] { direction: ltr; text-align: left; } a { color: #0284c7; }
+  footer { margin-top: 2.5rem; font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+<section lang="he">
+<header>
+  <img src="/icons/icon-192.png" alt="" width="56" height="56" />
+  <h1>Advanced PDF</h1>
+</header>
+<p>Advanced PDF היא אפליקציה לצפייה ועבודה עם תוכניות וקובצי PDF, לאנשי מקצוע בבנייה, אדריכלות ואלומיניום. היא פועלת בדפדפן, כאפליקציה מותקנת (PWA) וכתוכנה ל-Windows.</p>
+<div class="actions">
+  <a class="btn primary" href="/login">כניסה לאפליקציה</a>
+  <a class="btn" href="/download">הורדה ל-Windows</a>
+</div>
+<h2>מה אפשר לעשות</h2>
+<ul>
+  <li>צפייה מהירה בקובצי PDF גדולים (חזיתות, חתכים, תוכניות).</li>
+  <li>כיול קנה מידה, מדידת אורכים ושטחים (כולל ניכוי פתחים) וספירת פריטים.</li>
+  <li>טבלת פריטים ומחירים, וייצוא ל-PDF, ל-Excel ול-CSV.</li>
+  <li>כלי PDF: מיזוג קבצים, פיצול וחילוץ עמודים, סיבוב/מחיקה/סידור עמודים ודחיסה.</li>
+  <li>פתיחת קובצי PDF מ-Google Drive („פתיחה באמצעות” או „פתח מ-Google Drive”).</li>
+</ul>
+<h2>פרטיות</h2>
+<p>הקבצים נפתחים ומעובדים במכשיר שלך בלבד ואינם מועלים לשרת. הכניסה עם Google משמשת רק לזיהוי החשבון (אימייל ושם). ההרשאה ל-Google Drive היא <code>drive.file</code>: גישה רק לקבצים שבחרת לפתוח באפליקציה. פרטים מלאים ב<a href="/privacy">מדיניות הפרטיות</a>.</p>
+</section>
+<hr />
+<section lang="en">
+<h1>Advanced PDF</h1>
+<p>Advanced PDF is an app for viewing and working with PDF drawings and documents, made for construction, architecture and aluminium professionals. It runs in the browser, as an installable web app (PWA) and as a Windows program.</p>
+<div class="actions">
+  <a class="btn primary" href="/login">Open the app</a>
+  <a class="btn" href="/download">Download for Windows</a>
+</div>
+<h2>What it does</h2>
+<ul>
+  <li>Fast viewing of large PDF drawings (elevations, sections, plans).</li>
+  <li>Scale calibration, length and area measurement (with openings deducted) and item counts.</li>
+  <li>Items and price tables, exported to PDF, Excel and CSV.</li>
+  <li>PDF tools: merge files, split and extract pages, rotate / delete / reorder pages, compress.</li>
+  <li>Open PDF files from Google Drive ("Open with" or "Open from Google Drive").</li>
+</ul>
+<h2>Privacy</h2>
+<p>Files are opened and processed on your device only and are never uploaded to our server. Google sign-in is used only to identify your account (email and name). Google Drive access uses the <code>drive.file</code> scope: only files you choose to open with the app. See the <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms of Use</a>.</p>
+</section>
+<footer class="muted">
+  Advanced PDF · <a href="/privacy">מדיניות פרטיות / Privacy Policy</a> · <a href="/terms">תנאי שימוש / Terms of Use</a>
+</footer>
+</main>
+</body>
+</html>
