@@ -7,7 +7,7 @@ import { decideGate, restUserLoader } from './api/_lib/gate.js';
 export const config = {
   // "/", "/index.html", "/welcome.html" and extension-less paths outside the public ones (this includes
   // "/welcome"). decideGate re-checks (shouldGate). Other dotted paths (/login.html, /download.html, files) stay public.
-  matcher: ['/', '/index.html', '/welcome.html', '/((?!api/|assets/|icons/|tools/|login|download|privacy|terms|about|google[0-9a-f]{16}$)[^.]*)'],
+  matcher: ['/', '/index.html', '/welcome.html', '/((?!api/|assets/|icons/|tools/|login|download|privacy|terms|about)[^.]*)'],
 };
 
 export default async function middleware(request: Request): Promise<Response | undefined> {
