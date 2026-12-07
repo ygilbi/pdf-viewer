@@ -17,13 +17,14 @@ interface TokenResponse {
   error_description?: string;
 }
 interface TokenClient {
-  requestAccessToken(o?: { prompt?: string; hint?: string }): void;
+  requestAccessToken(o?: { prompt?: string; login_hint?: string }): void;
 }
 interface GoogleOAuth2 {
   initTokenClient(c: {
     client_id: string;
     scope: string;
-    hint?: string;
+    /** Google account (email or ID-token sub): when it matches, account selection is skipped. */
+    login_hint?: string;
     prompt?: string;
     callback(r: TokenResponse): void;
     error_callback?(e: { type?: string; message?: string }): void;
@@ -117,7 +118,7 @@ export async function getDriveToken(o: TokenOpts): Promise<string> {
     const client = oauth2.initTokenClient({
       client_id: o.clientId,
       scope: DRIVE_SCOPE,
-      ...(o.hint ? { hint: o.hint } : {}),
+      ...(o.hint ? { login_hint: o.hint } : {}),
       prompt: o.prompt ?? '',
       callback: (r) => {
         if (!r.access_token) {
@@ -133,7 +134,7 @@ export async function getDriveToken(o: TokenOpts): Promise<string> {
         else reject(new DriveError('token_denied'));
       },
     });
-    client.requestAccessToken({ prompt: o.prompt ?? '', ...(o.hint ? { hint: o.hint } : {}) });
+    client.requestAccessToken({ prompt: o.prompt ?? '', ...(o.hint ? { login_hint: o.hint } : {}) });
   });
 }
 

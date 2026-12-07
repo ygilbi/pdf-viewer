@@ -154,3 +154,41 @@ describe('overallPercent', () => {
     expect(overallPercent({ current: 1, count: 1, name: null, loaded: 10, total: null })).toBeNull();
   });
 });
+
+describe('getDriveToken', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  it('passes the account as login_hint (the GIS name), so Google skips the account chooser', async () => {
+    const { getDriveToken, clearDriveToken } = await import('./google');
+    clearDriveToken();
+    const init = vi.fn();
+    const request = vi.fn();
+    vi.stubGlobal('document', {
+      createElement: () => ({}) as Record<string, unknown>,
+      head: { appendChild: (s: { onload?: () => void }) => queueMicrotask(() => s.onload?.()) },
+    });
+    vi.stubGlobal('window', {
+      google: {
+        accounts: {
+          oauth2: {
+            initTokenClient: (c: { callback(r: { access_token: string; expires_in: number }): void }) => {
+              init(c);
+              return {
+                requestAccessToken: (o: unknown) => {
+                  request(o);
+                  c.callback({ access_token: 'tok', expires_in: 3600 });
+                },
+              };
+            },
+          },
+        },
+      },
+    });
+    await expect(getDriveToken({ clientId: 'cid', hint: '1234567890' })).resolves.toBe('tok');
+    expect(init.mock.calls[0][0]).toMatchObject({ login_hint: '1234567890', prompt: '' });
+    expect(init.mock.calls[0][0]).not.toHaveProperty('hint');
+    expect(request.mock.calls[0][0]).toMatchObject({ login_hint: '1234567890', prompt: '' });
+    clearDriveToken();
+  });
+});
