@@ -11,7 +11,7 @@ import { useFileLaunch } from './pwa/fileHandling';
 import { DefaultAppPrompt } from './pwa/DefaultAppPrompt';
 import { UpdateToast } from './pwa/UpdateToast';
 import { AppSettings } from './desktop/AppSettingsDialog';
-import { PdfToolsDialog } from './tools/PdfToolsDialog';
+import { PdfToolsDialog, openPdfTools } from './tools/PdfToolsDialog';
 import { useFileQueue } from './state/fileQueue';
 import { useDesktopFileOpen } from './desktop/bridge';
 import { useAuthGate } from './auth/session';
@@ -172,6 +172,14 @@ function Workspace() {
   useDesktopFileOpen(addFiles);
   // Google Drive "Open with → Advanced PDF" (/drive/open?state=…): downloaded in the browser, then opened like a local file.
   useDriveLaunch(addFiles);
+  // App shortcut (manifest "shortcuts", long-press on the icon): ?tools opens the PDF tools window.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('tools')) return;
+    url.searchParams.delete('tools');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    openPdfTools();
+  }, []);
 
   // Window-wide drag & drop: adds the dropped PDFs to the workspace (opens them when empty).
   const [dragging, setDragging] = useState(false);

@@ -2,33 +2,131 @@
   "id": "./",
   "name": "Advanced PDF",
   "short_name": "Advanced PDF",
-  "description": "מציג תוכניות PDF ומדידת שטחי חזיתות אלומיניום",
+  "description": "צפייה בתוכניות PDF כבדות, כיול קנה מידה ומדידת שטחים, אורכים וכמויות, עם כלי PDF: מיזוג, פיצול, סידור עמודים ודחיסה.",
   "lang": "he",
   "dir": "rtl",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["window-controls-overlay", "standalone"],
-  "theme_color": "#0f172a",
-  "background_color": "#0f172a",
-  "categories": ["productivity", "utilities", "business"],
+  "display_override": [
+    "window-controls-overlay",
+    "standalone"
+  ],
+  "theme_color": "#17191C",
+  "background_color": "#17191C",
+  "categories": [
+    "productivity",
+    "utilities",
+    "business"
+  ],
+  "prefer_related_applications": false,
   "icons": [
-    { "src": "icons/icon-192.png?v=2", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/maskable-192.png?v=2", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/maskable-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/favicon-32.png?v=2", "sizes": "32x32", "type": "image/png", "purpose": "any" }
+    {
+      "src": "icons/icon-192.png?v=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png?v=2",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-192.png?v=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/maskable-512.png?v=2",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/favicon-32.png?v=2",
+      "sizes": "32x32",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "screenshots/wide-viewer.jpg",
+      "sizes": "1280x800",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "תוכנית חזית פתוחה לצפייה ולמדידה"
+    },
+    {
+      "src": "screenshots/wide-tools.jpg",
+      "sizes": "1280x800",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "כלי PDF: סידור עמודים"
+    },
+    {
+      "src": "screenshots/narrow-viewer.jpg",
+      "sizes": "824x1830",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "תוכנית פתוחה בטלפון"
+    },
+    {
+      "src": "screenshots/narrow-start.jpg",
+      "sizes": "824x1830",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "מסך הפתיחה"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "כלי PDF",
+      "short_name": "כלי PDF",
+      "description": "מיזוג, פיצול, סידור עמודים ודחיסה",
+      "url": "./?tools",
+      "icons": [
+        {
+          "src": "icons/icon-192.png?v=2",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ],
   "file_handlers": [
     {
       "action": "./",
       "name": "PDF",
-      "accept": { "application/pdf": [".pdf"] },
+      "accept": {
+        "application/pdf": [
+          ".pdf"
+        ]
+      },
       "icons": [
-        { "src": "icons/file-pdf-32.png?v=2", "sizes": "32x32", "type": "image/png" },
-        { "src": "icons/file-pdf-48.png?v=2", "sizes": "48x48", "type": "image/png" },
-        { "src": "icons/file-pdf-256.png?v=2", "sizes": "256x256", "type": "image/png" },
-        { "src": "icons/file-pdf-512.png?v=2", "sizes": "512x512", "type": "image/png" }
+        {
+          "src": "icons/file-pdf-32.png?v=2",
+          "sizes": "32x32",
+          "type": "image/png"
+        },
+        {
+          "src": "icons/file-pdf-48.png?v=2",
+          "sizes": "48x48",
+          "type": "image/png"
+        },
+        {
+          "src": "icons/file-pdf-256.png?v=2",
+          "sizes": "256x256",
+          "type": "image/png"
+        },
+        {
+          "src": "icons/file-pdf-512.png?v=2",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
       ],
       "launch_type": "single-client"
     }

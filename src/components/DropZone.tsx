@@ -49,6 +49,7 @@ export default function DropZone({ onFiles }: Props) {
             width={560}
             height={363}
             draggable={false}
+            fetchPriority="high"
             className="h-auto w-40 sm:w-52"
           />
           <figcaption className="mt-1.5 text-center text-[10px] font-medium uppercase tracking-[0.18em] text-slate-300 sm:text-[11px]" aria-hidden="true">

@@ -43,7 +43,7 @@ const HOST = 'pdf-viewer';
 const ORIGIN = `${SCHEME}://${HOST}`;
 const PROG_ID = 'PDFViewer.Document';
 const DEFAULT_APPS_URI = 'ms-settings:defaultapps?registeredAppUser=Advanced%20PDF';
-const BG = '#0f172a';
+const BG = '#17191C'; // graphite-900, = manifest background_color
 const WEB_ROOT = path.join(__dirname, 'web-dist');
 const ICON = path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 const MAX_PDF_BYTES = 2 * 1024 * 1024 * 1024; // refuse absurd sizes instead of crashing on readFile
@@ -70,15 +70,25 @@ migrateUserData();
  */
 function migrateUserData() {
   const LEGACY_NAME = 'PDF Viewer';
+  const MARKER = '.migrated-from-pdf-viewer';
   // Caches and downloaded installers are not worth copying (rebuilt / re-downloaded on demand).
   const SKIP = new Set(['Cache', 'Code Cache', 'GPUCache', 'DawnCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'GrShaderCache', 'ShaderCache', 'Crashpad', 'shell-updates', 'logs']);
+  // Electron/Chromium may create the new folder before this runs (Crashpad, lock files), so an
+  // existing folder holding only these does not count as "already has data".
+  const TRIVIAL = new Set([...SKIP, 'SingletonLock', 'SingletonCookie', 'SingletonSocket', 'lockfile']);
   let oldDir = '';
   let newDir = '';
   try {
     newDir = app.getPath('userData');
     oldDir = path.join(app.getPath('appData'), LEGACY_NAME);
-    if (path.resolve(oldDir) === path.resolve(newDir) || fs.existsSync(newDir) || !fs.existsSync(oldDir)) return;
+    if (path.resolve(oldDir) === path.resolve(newDir) || !fs.existsSync(oldDir)) return;
     const tmp = `${newDir}.migrating`;
+    const interrupted = fs.existsSync(tmp);
+    if (fs.existsSync(newDir)) {
+      const entries = fs.readdirSync(newDir);
+      if (entries.includes(MARKER)) return;
+      if (!interrupted && entries.some((e) => !TRIVIAL.has(e))) return; // already in use: keep its data
+    }
     fs.rmSync(tmp, { recursive: true, force: true });
     fs.cpSync(oldDir, tmp, {
       recursive: true,
@@ -87,7 +97,20 @@ function migrateUserData() {
         return !rel || !SKIP.has(rel.split(path.sep)[0]);
       },
     });
-    fs.renameSync(tmp, newDir); // the new folder appears only once the copy is complete
+    fs.writeFileSync(path.join(tmp, MARKER), `${new Date().toISOString()}\n`);
+    if (!fs.existsSync(newDir)) {
+      fs.renameSync(tmp, newDir); // the new folder appears only once the copy is complete
+    } else {
+      // The folder exists but holds no data yet: move the copied entries in, the marker last.
+      for (const e of fs.readdirSync(tmp)) {
+        if (e === MARKER) continue;
+        const dest = path.join(newDir, e);
+        fs.rmSync(dest, { recursive: true, force: true });
+        fs.renameSync(path.join(tmp, e), dest);
+      }
+      fs.renameSync(path.join(tmp, MARKER), path.join(newDir, MARKER));
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
     console.log(`[rename] copied ${oldDir} → ${newDir}`);
   } catch (e) {
     console.error('[rename] userData migration failed, using the old folder', e);

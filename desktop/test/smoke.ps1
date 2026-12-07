@@ -421,7 +421,8 @@ try {
     [void](Assert-True 'App process alive after launch' $alive ("started pid {0}" -f $app.Id))
     if ($migrationTest) {
       $copied = Wait-Until { Test-Path -LiteralPath (Join-Path $NewDir $probeName) } 20
-      [void](Assert-True 'Data folder migration (PDF Viewer -> Advanced PDF)' $copied (Join-Path $NewDir $probeName))
+      $listing = if (Test-Path -LiteralPath $NewDir) { (Get-ChildItem -LiteralPath $NewDir -Force -Name) -join ', ' } else { '(no folder)' }
+      [void](Assert-True 'Data folder migration (PDF Viewer -> Advanced PDF)' $copied ("{0} | contents: {1}" -f (Join-Path $NewDir $probeName), $listing))
       [void](Assert-True 'Old data folder kept (rollback still finds it)' (Test-Path -LiteralPath (Join-Path $LegacyDir $probeName)) $LegacyDir)
     }
     $titles = (Get-Process -Name 'PDFViewer' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } |

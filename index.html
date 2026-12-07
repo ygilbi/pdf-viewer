@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Advanced PDF</title>
     <meta name="description" content="מציג תוכניות PDF ומדידת שטחי חזיתות אלומיניום" />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#17191C" />
     <meta name="application-name" content="Advanced PDF" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Advanced PDF" />
@@ -17,7 +17,9 @@
     <script type="module" src="/src/pwa/register.ts"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Raleway:wght@400&display=swap&text=PROFESSIONALDOCUMENTSLUI%20" />
+    <!-- the tagline font must not block the first paint (Lighthouse: render-blocking) -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Raleway:wght@400&display=swap&text=PROFESSIONALDOCUMENTSLUI%20" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Raleway:wght@400&display=swap&text=PROFESSIONALDOCUMENTSLUI%20" /></noscript>
   </head>
   <body class="bg-slate-900 text-slate-100">
     <div id="root"></div>

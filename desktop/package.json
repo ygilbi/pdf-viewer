@@ -37,6 +37,7 @@
       "web-dist/**/*",
       "!web-dist/sw.js",
       "!web-dist/tools/**",
+      "!web-dist/screenshots/**",
       "package.json"
     ],
     "extraResources": [
