@@ -26,7 +26,7 @@ export async function GET(req: Request): Promise<Response> {
   const headers: Record<string, string> = {
     Accept: 'application/vnd.github+json',
     'X-GitHub-Api-Version': '2022-11-28',
-    'User-Agent': 'pdf-viewer-desktop-update-feed',
+    'User-Agent': 'advanced-pdf-desktop-update-feed',
   };
   if (token) headers.Authorization = `Bearer ${token}`;
 

@@ -37,7 +37,7 @@ export function detectBrowser(nav: NavigatorLike | undefined): Browser {
 export const INSTALL_STEPS: Record<Browser, string> = {
   ios: 'ב-Safari: הקש/י על כפתור השיתוף (ריבוע עם חץ למעלה) ← "הוסף למסך הבית".',
   android: 'בתפריט ⋮ של הדפדפן בחר/י "התקנת אפליקציה" או "הוספה למסך הבית".',
-  'chromium-desktop': 'ב-Chrome / Edge: לחץ/י על סמל ההתקנה בצד שורת הכתובת (מסך עם חץ) ← "התקן". אפשר גם מתפריט ⋮ ← "התקנת PDF Viewer".',
+  'chromium-desktop': 'ב-Chrome / Edge: לחץ/י על סמל ההתקנה בצד שורת הכתובת (מסך עם חץ) ← "התקן". אפשר גם מתפריט ⋮ ← "התקנת Advanced PDF".',
   'firefox-desktop': 'Firefox אינו מתקין אפליקציות אתר במחשב. פתח/י את הדף הזה ב-Chrome או ב-Edge כדי להתקין.',
   'safari-mac': 'ב-Safari: תפריט "קובץ" ← "הוסף ל-Dock".',
   other: 'פתח/י את הדף ב-Chrome או ב-Edge ובחר/י "התקן" ליד שורת הכתובת.',
@@ -48,13 +48,13 @@ export function defaultAppSteps(os: Os): string[] | null {
   if (os === 'windows')
     return [
       'פתח/י את הגדרות Windows ← אפליקציות ← אפליקציות ברירת מחדל.',
-      'חפש/י ‎.pdf‎ ובחר/י PDF Viewer.',
-      'או: לחיצה ימנית על קובץ PDF ← "פתח באמצעות" ← "בחר אפליקציה אחרת" ← PDF Viewer ← "תמיד".',
+      'חפש/י ‎.pdf‎ ובחר/י Advanced PDF.',
+      'או: לחיצה ימנית על קובץ PDF ← "פתח באמצעות" ← "בחר אפליקציה אחרת" ← Advanced PDF ← "תמיד".',
     ];
   if (os === 'mac')
     return [
       'ב-Finder: לחיצה ימנית על קובץ PDF ← "הצג מידע" (Get Info).',
-      'תחת "פתח באמצעות" בחר/י PDF Viewer.',
+      'תחת "פתח באמצעות" בחר/י Advanced PDF.',
       'לחץ/י "שנה הכל…" (Change All) ואשר/י.',
     ];
   return null;

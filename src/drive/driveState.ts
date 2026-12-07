@@ -2,7 +2,7 @@
  * Google Drive "Open with" launch: Drive opens the app's Open URL
  * (`/drive/open?state=<url-encoded JSON>`) with
  *   {"ids":["FILE_ID",…],"action":"open","userId":"…","resourceKeys":{"FILE_ID":"KEY"}}
- * or, for "New → PDF Viewer", {"action":"create","folderId":"…","userId":"…"}.
+ * or, for "New → Advanced PDF", {"action":"create","folderId":"…","userId":"…"}.
  * https://developers.google.com/drive/api/guides/integrate-open
  */
 

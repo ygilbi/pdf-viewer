@@ -103,7 +103,7 @@ export function checkErrorText(): string {
 }
 
 export function installErrorText(r: Pick<ShellInstallResult, 'code' | 'error'>): string {
-  if (r.code === 'mac-translocated') return 'כדי לעדכן, גרור קודם את PDF Viewer לתיקיית „יישומים” (Applications) ופתח אותה משם.';
+  if (r.code === 'mac-translocated') return 'כדי לעדכן, גרור קודם את Advanced PDF לתיקיית „יישומים” (Applications) ופתח אותה משם.';
   if (r.code === 'mac-no-write') return 'אין הרשאה לעדכן את התוכנה בתיקייה שבה היא נמצאת. העבר אותה לתיקיית „יישומים” של המשתמש ונסה שוב.';
   if (/SHA-256|larger than expected|incomplete/i.test(r.error ?? '')) return 'הקובץ שהורד לא עבר את בדיקת התקינות, ולכן לא הותקן. נסה שוב.';
   return 'ההתקנה לא הצליחה. נסה שוב, או הורד את הגרסה מהאתר.';

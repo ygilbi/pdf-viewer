@@ -290,7 +290,7 @@ describe('GET /api/auth/google/callback', () => {
     expect(mailer.sent).toHaveLength(1);
     const m = mailer.sent[0];
     expect(m.to).toBe(OWNER);
-    expect(m.subject).toBe('דנה כהן נרשם/ה בהצלחה ל-PDF Viewer (Google)');
+    expect(m.subject).toBe('דנה כהן נרשם/ה בהצלחה ל-Advanced PDF (Google)');
     expect(m.html).toContain('נרשם/ה בהצלחה (Google)');
     expect(linkTo(m.html, '/api/revoke?t=')).toContain(`${ORIGIN}/api/revoke?t=`);
 
@@ -311,7 +311,7 @@ describe('GET /api/auth/google/callback', () => {
     expect(u).toMatchObject({ status: 'pending', name: 'Dana Cohen', email: EMAIL, requestedAt: nowS(), googleSub: '1234567890' });
     const owner = mailer.sent.filter((m) => m.to === OWNER);
     expect(owner).toHaveLength(1);
-    expect(owner[0].subject).toBe('בקשת גישה ל-PDF Viewer: Dana Cohen (Google)');
+    expect(owner[0].subject).toBe('בקשת גישה ל-Advanced PDF: Dana Cohen (Google)');
     expect(owner[0].html).toContain('כתובת המייל אומתה על ידי Google');
     expect(owner[0].replyTo).toBe(EMAIL);
     // The approve link works like a form request.

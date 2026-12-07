@@ -36,7 +36,7 @@ export const STORAGE_KEY = 'pdf-viewer:default-app:v1';
 export const REMIND_LATER_MS = 24 * 60 * 60 * 1000;
 /**
  * Cold file launches after which we stop asking. One is not enough: "Open
- * with → PDF Viewer" (without "Always") is also a cold file launch.
+ * with → Advanced PDF" (without "Always") is also a cold file launch.
  */
 export const LIKELY_DEFAULT_LAUNCHES = 2;
 /** A launch with files this soon after navigation start is the launch that opened the window. */
@@ -115,8 +115,8 @@ export function shouldAutoPrompt({ os, standalone, launchedWithFile, state, now 
 // ---------------------------------------------------------------- desktop app (Electron, Windows)
 
 /**
- * Desktop app: on EVERY start, while PDF Viewer is not the default PDF app, a popup asks
- * "להגדיר את PDF Viewer כתוכנה שפותחת קובצי PDF?" (הגדר / לא עכשיו). The last answer is still
+ * Desktop app: on EVERY start, while Advanced PDF is not the default PDF app, a popup asks
+ * "להגדיר את Advanced PDF כתוכנה שפותחת קובצי PDF?" (הגדר / לא עכשיו). The last answer is still
  * recorded in the desktop shell's userData/prefs.json (pref key below) for diagnostics, but it
  * no longer suppresses the question — only "already the default" does.
  */
@@ -151,14 +151,14 @@ export function parseDesktopRecord(v: unknown): DesktopPromptRecord | null {
 }
 
 export type DesktopStartupAction =
-  /** PDF Viewer already opens PDF files: say nothing. */
+  /** Advanced PDF already opens PDF files: say nothing. */
   | 'skip'
   /** Show the popup. */
   | 'ask';
 
 /**
  * Startup decision (desktop app, Windows). `isDefault` comes from the registry (the .pdf
- * UserChoice / UserChoiceLatest ProgId): true = PDF Viewer, false = another app, null = no user
+ * UserChoice / UserChoiceLatest ProgId): true = Advanced PDF, false = another app, null = no user
  * choice at all (Windows then falls back to its built-in default, i.e. not us) or the query
  * failed — asked as well, since we cannot tell that we are the default.
  */
@@ -220,5 +220,5 @@ export function saveState(state: PromptState): void {
 
 /** Windows Settings › Apps › Default apps. Chrome/Edge ask "Open Settings?" first. */
 export const WINDOWS_DEFAULT_APPS_URI = 'ms-settings:defaultapps';
-/** Desktop app: Settings › Apps › Default apps › PDF Viewer (registered by the installer under RegisteredApplications). */
-export const WINDOWS_APP_DEFAULTS_URI = 'ms-settings:defaultapps?registeredAppUser=PDF%20Viewer';
+/** Desktop app: Settings › Apps › Default apps › Advanced PDF (registered by the installer under RegisteredApplications). */
+export const WINDOWS_APP_DEFAULTS_URI = 'ms-settings:defaultapps?registeredAppUser=Advanced%20PDF';

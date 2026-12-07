@@ -167,7 +167,7 @@ function emailShell(title: string, inner: string): string {
 <tr><td dir="rtl" style="padding:28px;text-align:right;${FONT};font-size:16px;line-height:1.6;color:#1f2328">
 ${inner}
 </td></tr></table>
-<p style="${FONT};font-size:12px;color:#8a929c;margin:16px 0 0">PDF Viewer</p>
+<p style="${FONT};font-size:12px;color:#8a929c;margin:16px 0 0">Advanced PDF</p>
 </td></tr></table>
 </body></html>`;
 }
@@ -193,7 +193,7 @@ export function ownerRequestEmail(d: {
 }): Rendered {
   const html = emailShell(
     'בקשת גישה חדשה',
-    `<h1 style="font-size:20px;margin:0 0 12px">בקשת גישה חדשה ל-PDF Viewer</h1>
+    `<h1 style="font-size:20px;margin:0 0 12px">בקשת גישה חדשה ל-Advanced PDF</h1>
 <p style="margin:0 0 12px">התקבלה בקשת גישה לאפליקציה ולהורדת תוכנת ההתקנה ל-Windows:</p>
 <table role="presentation" cellpadding="0" cellspacing="0" dir="rtl" style="margin:0 0 20px;${FONT};font-size:15px">
 ${row('שם', esc(d.name))}
@@ -209,7 +209,7 @@ ${d.via === 'google' ? row('אימות', 'נשלח דרך „כניסה עם Goo
 <p style="margin:20px 0 0;font-size:13px;color:#5b6470">לחיצה על כפתור פותחת דף אישור — הפעולה מתבצעת רק לאחר לחיצה נוספת בדף. הקישורים תקפים ל-14 ימים. לאחר האישור יקבל/ת המבקש/ת קישור הרשמה חד-פעמי.</p>`,
   );
   const text = [
-    'בקשת גישה חדשה ל-PDF Viewer',
+    'בקשת גישה חדשה ל-Advanced PDF',
     '',
     `שם: ${d.name}`,
     `אימייל: ${d.email}`,
@@ -225,21 +225,21 @@ ${d.via === 'google' ? row('אימות', 'נשלח דרך „כניסה עם Goo
   ]
     .filter((l, i, a) => l !== '' || a[i - 1] !== '')
     .join('\n');
-  return { subject: `בקשת גישה ל-PDF Viewer: ${d.name}${d.via === 'google' ? ' (Google)' : ''}`, html, text };
+  return { subject: `בקשת גישה ל-Advanced PDF: ${d.name}${d.via === 'google' ? ' (Google)' : ''}`, html, text };
 }
 
 /** Sent to an address typed into a public form, so it deliberately contains no user-supplied text. */
 export function requesterAckEmail(): Rendered {
   return {
-    subject: 'בקשת הגישה ל-PDF Viewer התקבלה',
+    subject: 'בקשת הגישה ל-Advanced PDF התקבלה',
     html: emailShell(
       'הבקשה התקבלה',
       `<h1 style="font-size:20px;margin:0 0 12px">הבקשה התקבלה וממתינה לאישור</h1>
-<p style="margin:0 0 12px">תודה על הפנייה. לאחר אישור הבקשה יישלח אליכם מייל עם קישור חד-פעמי להרשמה ל-PDF Viewer.</p>
+<p style="margin:0 0 12px">תודה על הפנייה. לאחר אישור הבקשה יישלח אליכם מייל עם קישור חד-פעמי להרשמה ל-Advanced PDF.</p>
 <p style="margin:0;font-size:13px;color:#5b6470">אם לא אתם ביקשתם — אפשר להתעלם מהודעה זו.</p>`,
     ),
     text:
-      'הבקשה התקבלה וממתינה לאישור.\n\nלאחר אישור הבקשה יישלח אליכם מייל עם קישור חד-פעמי להרשמה ל-PDF Viewer.\n\nאם לא אתם ביקשתם — אפשר להתעלם מהודעה זו.',
+      'הבקשה התקבלה וממתינה לאישור.\n\nלאחר אישור הבקשה יישלח אליכם מייל עם קישור חד-פעמי להרשמה ל-Advanced PDF.\n\nאם לא אתם ביקשתם — אפשר להתעלם מהודעה זו.',
   };
 }
 
@@ -248,12 +248,12 @@ export function inviteEmail(d: { name: string; inviteUrl: string; hours: number 
   const html = emailShell(
     'הגישה אושרה',
     `<h1 style="font-size:20px;margin:0 0 12px">שלום ${esc(d.name)},</h1>
-<p style="margin:0 0 12px">הגישה שלך ל-PDF Viewer אושרה. נשאר צעד אחד: להשלים את ההרשמה.</p>
-<p style="margin:0 0 20px">${button(d.inviteUrl, 'הרשמה ל-PDF Viewer', '#2563eb')}</p>
+<p style="margin:0 0 12px">הגישה שלך ל-Advanced PDF אושרה. נשאר צעד אחד: להשלים את ההרשמה.</p>
+<p style="margin:0 0 20px">${button(d.inviteUrl, 'הרשמה ל-Advanced PDF', '#2563eb')}</p>
 <p style="margin:0 0 12px">אפשר להירשם עם <strong>טביעת אצבע</strong> / <strong>זיהוי פנים (Face ID)</strong> / <strong>Windows Hello</strong>, או להמשיך עם <strong>קוד במייל</strong>.</p>
 <h2 style="font-size:17px;margin:0 0 8px">מה יקרה?</h2>
 <ol style="margin:0 0 16px;padding-right:20px;padding-left:0">
-<li style="margin-bottom:6px">הקישור יפתח את דף ההרשמה של PDF Viewer.</li>
+<li style="margin-bottom:6px">הקישור יפתח את דף ההרשמה של Advanced PDF.</li>
 <li style="margin-bottom:6px">אם במכשיר יש חיישן טביעת אצבע / זיהוי פנים / Windows Hello — אפשר ליצור מפתח גישה (Passkey) שנשמר במכשיר בלבד, ולהיכנס בהמשך בלי סיסמה. אפשר גם לסרוק קוד QR עם הטלפון.</li>
 <li style="margin-bottom:6px">אין חיישן כזה? בוחרים <strong>המשך עם קוד במייל</strong>. בכניסות הבאות מזינים את כתובת המייל ומקבלים קוד חד-פעמי בן 6 ספרות.</li>
 </ol>
@@ -262,7 +262,7 @@ export function inviteEmail(d: { name: string; inviteUrl: string; hours: number 
   const text = [
     `שלום ${d.name},`,
     '',
-    'הגישה שלך ל-PDF Viewer אושרה. נשאר צעד אחד: להשלים את ההרשמה.',
+    'הגישה שלך ל-Advanced PDF אושרה. נשאר צעד אחד: להשלים את ההרשמה.',
     '',
     `להרשמה: ${d.inviteUrl}`,
     '',
@@ -270,17 +270,17 @@ export function inviteEmail(d: { name: string; inviteUrl: string; hours: number 
     '',
     `הקישור חד-פעמי, תקף ל-${d.hours} שעות ומיועד לך בלבד.`,
   ].join('\n');
-  return { subject: 'הגישה שלך ל-PDF Viewer אושרה', html, text };
+  return { subject: 'הגישה שלך ל-Advanced PDF אושרה', html, text };
 }
 
 /** Sent to the owner when someone completes passkey registration; carries the revoke link. */
 export function ownerRegisteredEmail(d: { name: string; email: string; revokeUrl: string; method?: 'passkey' | 'email' | 'google' }): Rendered {
   const how =
     d.method === 'email'
-      ? 'המשתמש/ת נרשם/ה עם קוד במייל (בלי מפתח גישה) ויכול/ה כעת להיכנס ל-PDF Viewer עם קוד חד-פעמי שנשלח למייל, ולהוריד את תוכנת ההתקנה.'
+      ? 'המשתמש/ת נרשם/ה עם קוד במייל (בלי מפתח גישה) ויכול/ה כעת להיכנס ל-Advanced PDF עם קוד חד-פעמי שנשלח למייל, ולהוריד את תוכנת ההתקנה.'
       : d.method === 'google'
-        ? 'המשתמש/ת נרשם/ה עם חשבון Google (כתובת המייל אומתה על ידי Google) ויכול/ה כעת להיכנס ל-PDF Viewer עם Google או עם קוד במייל, ולהוריד את תוכנת ההתקנה.'
-        : 'המשתמש/ת השלים/ה רישום מפתח גישה ויכול/ה כעת להיכנס ל-PDF Viewer ולהוריד את תוכנת ההתקנה.';
+        ? 'המשתמש/ת נרשם/ה עם חשבון Google (כתובת המייל אומתה על ידי Google) ויכול/ה כעת להיכנס ל-Advanced PDF עם Google או עם קוד במייל, ולהוריד את תוכנת ההתקנה.'
+        : 'המשתמש/ת השלים/ה רישום מפתח גישה ויכול/ה כעת להיכנס ל-Advanced PDF ולהוריד את תוכנת ההתקנה.';
   const suffix = d.method === 'google' ? ' (Google)' : '';
   const html = emailShell(
     'הרשמה הושלמה',
@@ -294,7 +294,7 @@ ${row('אימייל', `<span dir="ltr">${esc(d.email)}</span>`)}
 <p style="margin:0;font-size:13px;color:#5b6470">שמרו את המייל הזה: הכפתור פותח דף אישור, והגישה תבוטל רק לאחר לחיצה נוספת. הקישור תקף לשנה.</p>`,
   );
   const text = [
-    `${d.name} נרשם/ה בהצלחה ל-PDF Viewer${suffix}`,
+    `${d.name} נרשם/ה בהצלחה ל-Advanced PDF${suffix}`,
     '',
     how,
     '',
@@ -305,18 +305,18 @@ ${row('אימייל', `<span dir="ltr">${esc(d.email)}</span>`)}
     '',
     'הקישור פותח דף אישור; הגישה תבוטל רק לאחר לחיצה נוספת. תקף לשנה.',
   ].join('\n');
-  return { subject: `${d.name} נרשם/ה בהצלחה ל-PDF Viewer${suffix}`, html, text };
+  return { subject: `${d.name} נרשם/ה בהצלחה ל-Advanced PDF${suffix}`, html, text };
 }
 
 export function denyEmail(d: { name: string }): Rendered {
   return {
-    subject: 'בקשת הגישה ל-PDF Viewer',
+    subject: 'בקשת הגישה ל-Advanced PDF',
     html: emailShell(
       'בקשת הגישה',
       `<h1 style="font-size:20px;margin:0 0 12px">שלום ${esc(d.name)},</h1>
-<p style="margin:0">תודה על ההתעניינות ב-PDF Viewer. לצערנו לא נוכל לאשר את בקשת הגישה בשלב זה.</p>`,
+<p style="margin:0">תודה על ההתעניינות ב-Advanced PDF. לצערנו לא נוכל לאשר את בקשת הגישה בשלב זה.</p>`,
     ),
-    text: `שלום ${d.name},\n\nתודה על ההתעניינות ב-PDF Viewer. לצערנו לא נוכל לאשר את בקשת הגישה בשלב זה.`,
+    text: `שלום ${d.name},\n\nתודה על ההתעניינות ב-Advanced PDF. לצערנו לא נוכל לאשר את בקשת הגישה בשלב זה.`,
   };
 }
 
@@ -324,18 +324,18 @@ export function denyEmail(d: { name: string }): Rendered {
 export function loginCodeEmail(d: { code: string; minutes: number }): Rendered {
   const html = emailShell(
     'קוד הכניסה שלך',
-    `<h1 style="font-size:20px;margin:0 0 12px">קוד הכניסה שלך ל-PDF Viewer</h1>
+    `<h1 style="font-size:20px;margin:0 0 12px">קוד הכניסה שלך ל-Advanced PDF</h1>
 <p style="margin:0 0 16px">הזינו את הקוד בדף הכניסה:</p>
 <p dir="ltr" style="margin:0 0 16px;text-align:center"><span style="display:inline-block;font-family:'Courier New',Consolas,Menlo,monospace;font-size:34px;font-weight:bold;letter-spacing:8px;background:#f4f5f7;border:1px solid #d9dde3;border-radius:8px;padding:12px 20px;color:#1f2328">${esc(d.code)}</span></p>
 <p style="margin:0 0 12px">הקוד תקף ל-${esc(d.minutes)} דקות וניתן להשתמש בו פעם אחת.</p>
 <p style="margin:0;font-size:13px;color:#5b6470">אם לא ביקשת — התעלם מהודעה זו. אל תעבירו את הקוד לאף אחד.</p>`,
   );
   const text = [
-    `קוד הכניסה שלך ל-PDF Viewer: ${d.code}`,
+    `קוד הכניסה שלך ל-Advanced PDF: ${d.code}`,
     '',
     `הקוד תקף ל-${d.minutes} דקות וניתן להשתמש בו פעם אחת.`,
     '',
     'אם לא ביקשת — התעלם מהודעה זו.',
   ].join('\n');
-  return { subject: `קוד הכניסה שלך ל-PDF Viewer: ${d.code}`, html, text };
+  return { subject: `קוד הכניסה שלך ל-Advanced PDF: ${d.code}`, html, text };
 }

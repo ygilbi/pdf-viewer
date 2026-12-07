@@ -1,5 +1,5 @@
 /**
- * PDF Viewer — Electron main process (desktop app: Windows, and macOS since 0.4.0).
+ * Advanced PDF — Electron main process (desktop app: Windows, and macOS since 0.4.0).
  *
  * - Serves the built web app (desktop/web-dist) from the privileged scheme
  *   app://pdf-viewer/ (module workers, fetch, IndexedDB and dynamic imports all
@@ -11,7 +11,7 @@
  *   hash-protects UserChoice, no app may set it); the Settings deep link opens
  *   THIS app's page in Settings › Apps › Default apps.
  * - Small persistent preferences (userData/prefs.json, allow-listed keys) for the
- *   one-time "make PDF Viewer the default?" question: the renderer's localStorage
+ *   one-time "make Advanced PDF the default?" question: the renderer's localStorage
  *   is per-origin and can be cleared, this file survives (also uninstall +
  *   reinstall: deleteAppDataOnUninstall is false, so it is asked once per Windows user).
  *
@@ -42,7 +42,7 @@ const SCHEME = 'app';
 const HOST = 'pdf-viewer';
 const ORIGIN = `${SCHEME}://${HOST}`;
 const PROG_ID = 'PDFViewer.Document';
-const DEFAULT_APPS_URI = 'ms-settings:defaultapps?registeredAppUser=PDF%20Viewer';
+const DEFAULT_APPS_URI = 'ms-settings:defaultapps?registeredAppUser=Advanced%20PDF';
 const BG = '#0f172a';
 const WEB_ROOT = path.join(__dirname, 'web-dist');
 const ICON = path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
@@ -54,8 +54,50 @@ const FIRST_UPDATE_CHECK_MS = 20 * 1000;
 const FIRST_SHELL_CHECK_MS = 6 * 1000;
 const UPDATE_REPO = 'ygilbi/pdf-viewer';
 
-app.setName('PDF Viewer');
+app.setName('Advanced PDF');
+// Internal ids stay (renaming them would break existing installs): the app id / AppUserModelID
+// (updates, taskbar pins), the app:// origin (its IndexedDB holds the saved measurements), the
+// PDFViewer.Document ProgID (the user's default-app choice) and the exe name.
 if (process.platform === 'win32') app.setAppUserModelId('com.ygilbi.pdfviewer');
+migrateUserData();
+
+/**
+ * 0.5.0 renamed the app "PDF Viewer" → "Advanced PDF", which moves userData
+ * (%APPDATA%\PDF Viewer → %APPDATA%\Advanced PDF). On the first start after the update, copy the
+ * old folder (measurements in IndexedDB, prefs.json, web updates) before Chromium opens anything.
+ * A copy, not a move: rolling back to an older version still finds its data. If the copy fails,
+ * keep using the old folder.
+ */
+function migrateUserData() {
+  const LEGACY_NAME = 'PDF Viewer';
+  // Caches and downloaded installers are not worth copying (rebuilt / re-downloaded on demand).
+  const SKIP = new Set(['Cache', 'Code Cache', 'GPUCache', 'DawnCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'GrShaderCache', 'ShaderCache', 'Crashpad', 'shell-updates', 'logs']);
+  let oldDir = '';
+  let newDir = '';
+  try {
+    newDir = app.getPath('userData');
+    oldDir = path.join(app.getPath('appData'), LEGACY_NAME);
+    if (path.resolve(oldDir) === path.resolve(newDir) || fs.existsSync(newDir) || !fs.existsSync(oldDir)) return;
+    const tmp = `${newDir}.migrating`;
+    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.cpSync(oldDir, tmp, {
+      recursive: true,
+      filter: (src) => {
+        const rel = path.relative(oldDir, src);
+        return !rel || !SKIP.has(rel.split(path.sep)[0]);
+      },
+    });
+    fs.renameSync(tmp, newDir); // the new folder appears only once the copy is complete
+    console.log(`[rename] copied ${oldDir} → ${newDir}`);
+  } catch (e) {
+    console.error('[rename] userData migration failed, using the old folder', e);
+    try {
+      if (oldDir && fs.existsSync(oldDir)) app.setPath('userData', oldDir);
+    } catch {
+      /* keep the default */
+    }
+  }
+}
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -363,7 +405,7 @@ async function installShellUpdate(version) {
       const { command, args } = windowsInstallCommand(d.file);
       spawn(command, args, { detached: true, stdio: 'ignore' }).unref();
     } else if (mac) {
-      const work = path.join(app.getPath('temp'), `pdf-viewer-update-${crypto.randomUUID()}`);
+      const work = path.join(app.getPath('temp'), `advanced-pdf-update-${crypto.randomUUID()}`);
       fs.mkdirSync(work, { recursive: true });
       await runFile('/usr/bin/ditto', ['-x', '-k', d.file, work]);
       const newApp = fs.readdirSync(work).find((n) => n.endsWith('.app'));
@@ -435,7 +477,7 @@ function openExternalSafe(u) {
 function createWindow() {
   const st = loadWindowState();
   win = new BrowserWindow({
-    title: 'PDF Viewer',
+    title: 'Advanced PDF',
     icon: ICON,
     backgroundColor: BG,
     show: false,
@@ -607,7 +649,7 @@ ipcMain.handle('pdf:open-with-system', async (e, name, bytes) => {
   if (!/\.(xlsx|csv|pdf)$/i.test(base)) throw new Error('unsupported file type');
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   if (!u8.byteLength || u8.byteLength > MAX_PDF_BYTES) throw new Error('bad file size');
-  const dir = path.join(app.getPath('temp'), 'pdf-viewer-exports', crypto.randomUUID());
+  const dir = path.join(app.getPath('temp'), 'advanced-pdf-exports', crypto.randomUUID());
   await fs.promises.mkdir(dir, { recursive: true });
   const file = path.join(dir, base);
   await fs.promises.writeFile(file, u8);

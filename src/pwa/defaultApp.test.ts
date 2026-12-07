@@ -108,13 +108,13 @@ describe('parseState', () => {
   });
 });
 
-describe('desktop: ask on every start until PDF Viewer is the default', () => {
+describe('desktop: ask on every start until Advanced PDF is the default', () => {
   const now = Date.UTC(2026, 10, 2, 12, 0, 0);
   it('asks while another app (or nothing / unknown) is the default', () => {
     expect(desktopStartupAction(false)).toBe('ask');
     expect(desktopStartupAction(null)).toBe('ask');
   });
-  it('says nothing once PDF Viewer is the default', () => {
+  it('says nothing once Advanced PDF is the default', () => {
     expect(desktopStartupAction(true)).toBe('skip');
   });
   it('makes / parses the stored record', () => {

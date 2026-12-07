@@ -1,15 +1,15 @@
-# PDF Viewer ב-Google Drive — מדריך הגדרה (Google Workspace Marketplace)
+# Advanced PDF ב-Google Drive — מדריך הגדרה (Google Workspace Marketplace)
 
-אחרי ההגדרה: ב-Google Drive לוחצים לחיצה ימנית על קובץ PDF ← **פתיחה באמצעות** (Open with) ← **PDF Viewer**, והקובץ נפתח באפליקציה (https://pdf-viewer-lemon.vercel.app) עם כל כלי המדידה. בנוסף, באפליקציה עצמה מופיע כפתור **„פתח מ-Google Drive”** (מסך הפתיחה ותפריט ☰) לבחירת קבצים מ-Drive.
+אחרי ההגדרה: ב-Google Drive לוחצים לחיצה ימנית על קובץ PDF ← **פתיחה באמצעות** (Open with) ← **Advanced PDF**, והקובץ נפתח באפליקציה (https://pdf-viewer-lemon.vercel.app) עם כל כלי המדידה. בנוסף, באפליקציה עצמה מופיע כפתור **„פתח מ-Google Drive”** (מסך הפתיחה ותפריט ☰) לבחירת קבצים מ-Drive.
 
 ## מה אפשר ומה אי אפשר — בכנות
 
 | | |
 |---|---|
-| ✅ „פתיחה באמצעות ← PDF Viewer” לכל קובץ PDF ב-Drive | אחרי התקנת האפליקציה מה-Marketplace |
-| ✅ PDF Viewer בראש רשימת „פתיחה באמצעות” של קובצי PDF | Drive מציג קודם את האפליקציות שהגדירו את PDF כ-**Default MIME type** (כך מוגדר כאן) |
+| ✅ „פתיחה באמצעות ← Advanced PDF” לכל קובץ PDF ב-Drive | אחרי התקנת האפליקציה מה-Marketplace |
+| ✅ Advanced PDF בראש רשימת „פתיחה באמצעות” של קובצי PDF | Drive מציג קודם את האפליקציות שהגדירו את PDF כ-**Default MIME type** (כך מוגדר כאן) |
 | ✅ התקנה לכל הארגון | מנהל Google Workspace יכול להתקין לכל הדומיין (Admin console ← Apps ← Google Workspace Marketplace apps) |
-| ❌ להחליף את **התצוגה המקדימה** של Drive בלחיצה כפולה | לחיצה כפולה על PDF ב-Drive פותחת תמיד את התצוגה המקדימה של Google עצמה. **אף אפליקציה חיצונית לא יכולה לשנות את זה.** מתוך התצוגה המקדימה אפשר לבחור למעלה „פתיחה באמצעות ← PDF Viewer” |
+| ❌ להחליף את **התצוגה המקדימה** של Drive בלחיצה כפולה | לחיצה כפולה על PDF ב-Drive פותחת תמיד את התצוגה המקדימה של Google עצמה. **אף אפליקציה חיצונית לא יכולה לשנות את זה.** מתוך התצוגה המקדימה אפשר לבחור למעלה „פתיחה באמצעות ← Advanced PDF” |
 | ❌ „ברירת מחדל קבועה” במובן של Windows | אין ב-Drive הגדרת „פתח תמיד עם…” למשתמש; „Default” של Drive רק מקדם את האפליקציה לראש התפריט |
 
 הקבצים **לא עוברים דרך השרת שלנו**: הדפדפן מוריד אותם ישירות מ-Google (גם בגלל מגבלת 4.5MB לתגובה של פונקציות Vercel). ההרשאה היא `drive.file` בלבד — גישה רק לקבצים שהמשתמש פתח באפליקציה או בחר ב-Picker (הרשאה „לא רגישה”: לא דורשת אימות אבטחה של Google).
@@ -21,7 +21,7 @@
 3. האפליקציה מבקשת מ-Google אסימון `drive.file` (חלון קטן של Google; בפעם הראשונה — מסך הסכמה, אח״כ נסגר מיד). אם הדפדפן חוסם את החלון, מופיע כפתור **„המשך ל-Google Drive”**.
 4. הקובץ יורד בדפדפן עם התקדמות („טוען מ-Google Drive… 42%”) ונפתח כמו קובץ מקומי (כמה קבצים: הראשון נפתח והשאר מתווספים). המדידות נשמרות מקומית בדפדפן ומשוחזרות בפתיחה הבאה של אותו קובץ.
 5. הכתובת מתחלפת ל-`/` — רענון לא מוריד שוב.
-6. `action: "create"` (חדש ← PDF Viewer) — פשוט פותח את האפליקציה.
+6. `action: "create"` (חדש ← Advanced PDF) — פשוט פותח את האפליקציה.
 
 באפליקציית Windows (Electron) תכונות Drive מוסתרות — היא לא יעד של Drive.
 
@@ -42,7 +42,7 @@ APIs & Services ← **Library** ← הפעילו (Enable):
 ### שלב 2 — מסך ההסכמה (OAuth consent screen / Google Auth Platform)
 
 - **Data Access** (או Scopes) ← **Add or remove scopes** ← הוסיפו `https://www.googleapis.com/auth/drive.file` (מופיע כ-„See, edit, create, and delete only the specific Google Drive files you use with this app”). קיימים כבר: `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`.
-- **Branding**: שם `PDF Viewer`, לוגו (`public/icons/drive-128.png`), Application home page `https://pdf-viewer-lemon.vercel.app`, Privacy policy `https://pdf-viewer-lemon.vercel.app/privacy.html`, Terms of service `https://pdf-viewer-lemon.vercel.app/terms.html`, Authorized domain `pdf-viewer-lemon.vercel.app` (או `vercel.app`).
+- **Branding**: שם `Advanced PDF`, לוגו (`public/icons/drive-128.png`), Application home page `https://pdf-viewer-lemon.vercel.app`, Privacy policy `https://pdf-viewer-lemon.vercel.app/privacy.html`, Terms of service `https://pdf-viewer-lemon.vercel.app/terms.html`, Authorized domain `pdf-viewer-lemon.vercel.app` (או `vercel.app`).
 - **Audience**: User type **External**. כל עוד הסטטוס **Testing** — רק משתמשים שהוספתם ל-**Test users** יכולים לאשר; ל-Marketplace ציבורי צריך **In production** (בגלל ש-`drive.file` לא רגיש, המעבר ל-Production לא דורש אימות אבטחה; ייתכן שיתבקש אימות מותג — Brand verification — של הדומיין).
 
 ### שלב 3 — OAuth Client (קיים)
@@ -79,7 +79,7 @@ APIs & Services ← **Google Drive API** ← **Manage** ← לשונית **Drive
 
 | שדה | ערך |
 |---|---|
-| Application name | `PDF Viewer` |
+| Application name | `Advanced PDF` |
 | Short description | `צפייה ומדידה בתוכניות PDF` / `View and measure PDF drawings` |
 | Long description | `מציג תוכניות PDF לאדריכלות ואלומיניום: כיול קנה מידה, מדידת שטחים, אורכים וספירות, טבלת פריטים וייצוא ל-PDF/Excel. הקובץ נפתח בדפדפן בלבד.` |
 | Application icons | העלו מ-`public/icons/`: `drive-32.png`, `drive-48.png`, `drive-96.png`, `drive-128.png`, `drive-256.png` (וגם `drive-16.png` אם נדרש) |
@@ -107,9 +107,9 @@ APIs & Services ← **Google Workspace Marketplace SDK** ← **Manage** ← **Ap
 
 | שדה | ערך |
 |---|---|
-| App name | `PDF Viewer` |
+| App name | `Advanced PDF` |
 | Short description (עברית / English) | `צפייה ומדידה של תוכניות PDF ישירות מ-Google Drive.` / `View and measure PDF drawings straight from Google Drive.` |
-| Detailed description | עברית: `PDF Viewer פותח תוכניות PDF כבדות (חזיתות, חתכים, תוכניות) בדפדפן ומאפשר לכייל קנה מידה, למדוד שטחי חזית עם ניכוי פתחים, אורכים וספירת פריטים, לבנות טבלת פריטים ולייצא ל-PDF, Excel ו-CSV. לחצו לחיצה ימנית על PDF ב-Drive ← פתיחה באמצעות ← PDF Viewer. הקבצים מעובדים בדפדפן בלבד ואינם נשמרים בשרת.` English: `PDF Viewer opens heavy PDF drawings (elevations, sections, plans) in your browser: calibrate the scale, measure façade areas with openings deducted, lengths and item counts, build an items table and export to PDF, Excel and CSV. Right-click a PDF in Drive → Open with → PDF Viewer. Files are processed in your browser only and are never stored on our server.` |
+| Detailed description | עברית: `Advanced PDF פותח תוכניות PDF כבדות (חזיתות, חתכים, תוכניות) בדפדפן ומאפשר לכייל קנה מידה, למדוד שטחי חזית עם ניכוי פתחים, אורכים וספירת פריטים, לבנות טבלת פריטים ולייצא ל-PDF, Excel ו-CSV. לחצו לחיצה ימנית על PDF ב-Drive ← פתיחה באמצעות ← Advanced PDF. הקבצים מעובדים בדפדפן בלבד ואינם נשמרים בשרת.` English: `Advanced PDF opens heavy PDF drawings (elevations, sections, plans) in your browser: calibrate the scale, measure façade areas with openings deducted, lengths and item counts, build an items table and export to PDF, Excel and CSV. Right-click a PDF in Drive → Open with → Advanced PDF. Files are processed in your browser only and are never stored on our server.` |
 | Category | **Productivity** (או Business tools) |
 | Languages | Hebrew, English |
 | Icons | 128×128: `public/icons/drive-128.png`; 32×32: `public/icons/drive-32.png` |
@@ -123,25 +123,25 @@ APIs & Services ← **Google Workspace Marketplace SDK** ← **Manage** ← **Ap
 
 - **Publish** ← האפליקציה נשלחת לבדיקה של Google (בדרך כלל ימים עד כמה שבועות; Google עשויה לבקש תיקונים, למשל סרטון הדגמה או הבהרות במדיניות הפרטיות).
 - **עד האישור** — בדיקה עצמית: ב-consent screen במצב Testing הוסיפו את עצמכם כ-Test user; בעמוד ה-Store Listing של ה-SDK יש תצוגה מקדימה (**App URL / Preview**) עם כפתור **Install** — התקינו מהחשבון שלכם. (באפליקציה **Private** בדומיין Workspace — ההתקנה זמינה מיד לדומיין.)
-- אחרי ההתקנה: ב-Drive ← לחיצה ימנית על PDF ← **פתיחה באמצעות** ← **PDF Viewer**. בפעם הראשונה Google מבקש אישור גישה לקובץ.
+- אחרי ההתקנה: ב-Drive ← לחיצה ימנית על PDF ← **פתיחה באמצעות** ← **Advanced PDF**. בפעם הראשונה Google מבקש אישור גישה לקובץ.
 - מנהלי Google Workspace יכולים להתקין לכל הארגון מה-Marketplace (Admin install).
 
-### שלב 10 — PDF Viewer כאפליקציית ברירת המחדל ל-PDF ב-Drive
+### שלב 10 — Advanced PDF כאפליקציית ברירת המחדל ל-PDF ב-Drive
 
-אחרי ההתקנה (שלב 9), בכל חשבון שרוצה ש-PDF ייפתחו ב-PDF Viewer:
+אחרי ההתקנה (שלב 9), בכל חשבון שרוצה ש-PDF ייפתחו ב-Advanced PDF:
 
 1. ב-Drive (דפדפן במחשב) ← ⚙ **הגדרות** (Settings) ← **ניהול אפליקציות** (Manage apps).
-2. ליד **PDF Viewer** סמנו **„שימוש כברירת מחדל”** (Use by default).
+2. ליד **Advanced PDF** סמנו **„שימוש כברירת מחדל”** (Use by default).
 
-מה זה משנה: PDF Viewer מוצע ראשון ב-„פתיחה באמצעות” ובראש חלון התצוגה המקדימה של Drive.
-**מגבלה של Drive:** לחיצה כפולה על קובץ ב-Drive תמיד פותחת קודם את התצוגה המקדימה של Google — גם עם אפליקציית ברירת מחדל; משם „פתיחה באמצעות ← PDF Viewer” (לחיצה אחת).
+מה זה משנה: Advanced PDF מוצע ראשון ב-„פתיחה באמצעות” ובראש חלון התצוגה המקדימה של Drive.
+**מגבלה של Drive:** לחיצה כפולה על קובץ ב-Drive תמיד פותחת קודם את התצוגה המקדימה של Google — גם עם אפליקציית ברירת מחדל; משם „פתיחה באמצעות ← Advanced PDF” (לחיצה אחת).
 מקור: https://support.google.com/drive/answer/2500820
 
 ## פתרון בעיות
 
 | מה רואים | מה לעשות |
 |---|---|
-| PDF Viewer לא מופיע ב-„פתיחה באמצעות” | האפליקציה לא הותקנה בחשבון הזה (Marketplace ← Install), או שה-Drive UI integration לא נשמר / Default MIME type חסר. ייתכן עיכוב של כמה דקות אחרי ההתקנה |
+| Advanced PDF לא מופיע ב-„פתיחה באמצעות” | האפליקציה לא הותקנה בחשבון הזה (Marketplace ← Install), או שה-Drive UI integration לא נשמר / Default MIME type חסר. ייתכן עיכוב של כמה דקות אחרי ההתקנה |
 | „החיבור ל-Google Drive אינו מוגדר בשרת” | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` חסרים ← `/api/health` |
 | חלון Google: `redirect_uri_mismatch` / `origin_mismatch` | הוסיפו `https://pdf-viewer-lemon.vercel.app` ל-Authorized JavaScript origins (שלב 3) |
 | חלון Google: „This app is blocked” / `access_denied` לחשבון אחר | ה-consent screen במצב Testing — הוסיפו את המשתמש ל-Test users, או העבירו ל-In production |

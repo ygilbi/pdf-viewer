@@ -35,7 +35,7 @@ export function useDriveLaunch(deliver: DeliverFiles): void {
     const clearUrl = () => history.replaceState(history.state, '', `${import.meta.env.BASE_URL}`);
     const launch = parseDriveState(location.search);
     if (!launch || launch.action === 'create') {
-      clearUrl(); // "New → PDF Viewer" (nothing to create) or a malformed state: just the app
+      clearUrl(); // "New → Advanced PDF" (nothing to create) or a malformed state: just the app
       return;
     }
     void openFromDrive({ ids: launch.ids, resourceKeys: launch.resourceKeys, hint: launch.userId }, (f) => ref.current(f), clearUrl);
@@ -74,7 +74,7 @@ export function DriveOverlay() {
         {status === 'needs_click' && (
           <>
             <div className="text-sm font-semibold">פתיחת קובץ מ-Google Drive</div>
-            <div className="text-xs text-slate-400">כדי לטעון את הקובץ יש לאשר ל-PDF Viewer גישה לקבצים שנפתחים בו מ-Google Drive.</div>
+            <div className="text-xs text-slate-400">כדי לטעון את הקובץ יש לאשר ל-Advanced PDF גישה לקבצים שנפתחים בו מ-Google Drive.</div>
             <div className="flex gap-2">
               <button type="button" onClick={() => retry?.()} className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300" data-testid="drive-continue">
                 המשך ל-Google Drive

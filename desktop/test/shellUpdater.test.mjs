@@ -182,11 +182,11 @@ describe('shellUpdater: install commands', () => {
   });
 
   it('macOS script waits for the app, swaps the bundle (restoring it on failure) and quotes paths', () => {
-    const s = macInstallScript({ pid: 4242, appPath: "/Applications/PDF Viewer.app", newApp: "/tmp/x/PDF Viewer.app", workDir: "/tmp/x" });
+    const s = macInstallScript({ pid: 4242, appPath: "/Applications/Advanced PDF.app", newApp: "/tmp/x/Advanced PDF.app", workDir: "/tmp/x" });
     expect(s).toContain('PID=4242');
-    expect(s).toContain("mv '/Applications/PDF Viewer.app' '/Applications/PDF Viewer.app.old-");
-    expect(s).toContain("mv '/tmp/x/PDF Viewer.app' '/Applications/PDF Viewer.app'");
-    expect(s).toContain("open '/Applications/PDF Viewer.app'");
+    expect(s).toContain("mv '/Applications/Advanced PDF.app' '/Applications/Advanced PDF.app.old-");
+    expect(s).toContain("mv '/tmp/x/Advanced PDF.app' '/Applications/Advanced PDF.app'");
+    expect(s).toContain("open '/Applications/Advanced PDF.app'");
     expect(macInstallScript({ pid: 1, appPath: "/A/it's.app", newApp: '/n', workDir: '/w' })).toContain("'/A/it'\\''s.app'");
   });
 });

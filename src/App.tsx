@@ -170,7 +170,7 @@ function Workspace() {
   useFileLaunch(addFiles);
   // Windows desktop app (Electron): PDFs double-clicked in Explorer / passed on the command line.
   useDesktopFileOpen(addFiles);
-  // Google Drive "Open with → PDF Viewer" (/drive/open?state=…): downloaded in the browser, then opened like a local file.
+  // Google Drive "Open with → Advanced PDF" (/drive/open?state=…): downloaded in the browser, then opened like a local file.
   useDriveLaunch(addFiles);
 
   // Window-wide drag & drop: adds the dropped PDFs to the workspace (opens them when empty).

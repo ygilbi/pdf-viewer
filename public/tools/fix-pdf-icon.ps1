@@ -1,10 +1,10 @@
 <#
-  PDF Viewer - fix the icon of .pdf files in Windows Explorer.
+  Advanced PDF - fix the icon of .pdf files in Windows Explorer.
 
-  Chrome registers the installed PDF Viewer app as the .pdf handler, but Explorer
+  Chrome registers the installed Advanced PDF app as the .pdf handler, but Explorer
   can show a blank icon for .pdf files. This script:
-    1. finds the program that currently opens .pdf files (must be PDF Viewer),
-    2. saves the PDF Viewer file icon to %LOCALAPPDATA%\PDFViewer\file-pdf.ico,
+    1. finds the program that currently opens .pdf files (must be Advanced PDF),
+    2. saves the Advanced PDF file icon to %LOCALAPPDATA%\PDFViewer\file-pdf.ico,
     3. points that program's DefaultIcon at it (current user only, no admin),
     4. refreshes Explorer's icon cache.
   The previous value is backed up; run with -Undo to restore it.
@@ -17,14 +17,14 @@ $ErrorActionPreference = 'Stop'
 $ext = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pdf'
 $prog = (Get-ItemProperty "$ext\UserChoiceLatest" -ErrorAction SilentlyContinue).ProgId
 if (-not $prog) { $prog = (Get-ItemProperty "$ext\UserChoice" -ErrorAction SilentlyContinue).ProgId }
-if (-not $prog) { Write-Host 'No default app is set for .pdf. Set PDF Viewer as default first (right-click a PDF > Open with > PDF Viewer > Always).' -ForegroundColor Yellow; exit 1 }
+if (-not $prog) { Write-Host 'No default app is set for .pdf. Set Advanced PDF as default first (right-click a PDF > Open with > Advanced PDF > Always).' -ForegroundColor Yellow; exit 1 }
 
 $classKey = "Registry::HKEY_CURRENT_USER\Software\Classes\$prog"
 $openCmd  = (Get-ItemProperty "$classKey\shell\open\command" -ErrorAction SilentlyContinue).'(default)'
 Write-Host "ProgId:  $prog"
 Write-Host "Opens:   $openCmd"
 if ($openCmd -notmatch 'chrome_proxy\.exe|--app-id') {
-  Write-Host 'The default .pdf app is not an installed Chrome app (PDF Viewer). Nothing changed.' -ForegroundColor Yellow
+  Write-Host 'The default .pdf app is not an installed Chrome app (Advanced PDF). Nothing changed.' -ForegroundColor Yellow
   exit 1
 }
 

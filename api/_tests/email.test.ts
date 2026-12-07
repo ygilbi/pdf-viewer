@@ -74,7 +74,7 @@ async function registeredByEmail(email = EMAIL): Promise<CookieJar> {
 function lastCode(to = EMAIL): string {
   const m = [...mailer.sent].reverse().find((x) => x.to === to);
   if (!m) throw new Error('no code mail');
-  return m.text.match(/PDF Viewer: (\d{6})/)![1];
+  return m.text.match(/Advanced PDF: (\d{6})/)![1];
 }
 
 const start = (email = EMAIL) => emailStart(jsonPost('/api/auth/email/start', { email }));
@@ -136,7 +136,7 @@ describe('email code login', () => {
 
     const mail = mailer.sent.at(-1)!;
     expect(mail.to).toBe(EMAIL);
-    expect(mail.subject).toMatch(/^קוד הכניסה שלך ל-PDF Viewer: \d{6}$/);
+    expect(mail.subject).toMatch(/^קוד הכניסה שלך ל-Advanced PDF: \d{6}$/);
     expect(mail.html).toContain('dir="rtl"');
     expect(mail.html).toContain('monospace');
     expect(mail.html).toContain('10 דקות');

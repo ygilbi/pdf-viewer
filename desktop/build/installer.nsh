@@ -1,4 +1,4 @@
-; PDF Viewer - extra NSIS steps (electron-builder `nsis.include`). ASCII only on purpose.
+; Advanced PDF - extra NSIS steps (electron-builder `nsis.include`). ASCII only on purpose.
 ;
 ; electron-builder's own `fileAssociations` handling (macro registerFileAssociations,
 ; run just before customInstall) already wrote, under SHELL_CONTEXT (= HKCU, per-user):
@@ -14,8 +14,8 @@
 ;   - tell Explorer (SHCNE_ASSOCCHANGED) so .pdf files get the new icon at once.
 ; The per-user UserChoice is hash-protected by Windows; no installer may set it.
 ; The installer does NOT open Windows Settings. The app itself asks once, on its
-; first launch ("make PDF Viewer the default for PDF files?"), and remembers the
-; answer in %APPDATA%\PDF Viewer\prefs.json (main.cjs). CI greps this file to
+; first launch ("make Advanced PDF the default for PDF files?"), and remembers the
+; answer in %APPDATA%\Advanced PDF\prefs.json (main.cjs). CI greps this file to
 ; make sure no shell-execute step comes back here.
 
 ; The installer window (graphite pages, Hebrew): Hebrew text lives in a UTF-8 file of its own.
@@ -23,7 +23,9 @@
 
 !define PDFV_PROGID "PDFViewer.Document"
 !define PDFV_EXE "PDFViewer.exe"
-!define PDFV_REGNAME "PDF Viewer"
+!define PDFV_REGNAME "Advanced PDF"
+; Name used up to 0.4.x (the app was "PDF Viewer"): its Default-apps entry is removed on install.
+!define PDFV_OLD_REGNAME "PDF Viewer"
 !define PDFV_CAPS "Software\PDFViewer\Capabilities"
 !define PDFV_DESC "View PDF drawings and measure aluminium facade areas"
 
@@ -58,6 +60,7 @@
   WriteRegStr SHELL_CONTEXT "${PDFV_CAPS}\FileAssociations" ".pdf" "${PDFV_PROGID}"
   WriteRegStr SHELL_CONTEXT "${PDFV_CAPS}\MimeAssociations" "application/pdf" "${PDFV_PROGID}"
   WriteRegStr SHELL_CONTEXT "Software\RegisteredApplications" "${PDFV_REGNAME}" "${PDFV_CAPS}"
+  DeleteRegValue SHELL_CONTEXT "Software\RegisteredApplications" "${PDFV_OLD_REGNAME}"
 
   ; ---- `start PDFViewer` / Win+R
   WriteRegStr SHELL_CONTEXT "Software\Microsoft\Windows\CurrentVersion\App Paths\${PDFV_EXE}" "" "$appExe"
@@ -78,6 +81,7 @@
     ${EndIf}
     DeleteRegKey SHELL_CONTEXT "Software\Classes\Applications\${PDFV_EXE}"
     DeleteRegValue SHELL_CONTEXT "Software\RegisteredApplications" "${PDFV_REGNAME}"
+    DeleteRegValue SHELL_CONTEXT "Software\RegisteredApplications" "${PDFV_OLD_REGNAME}"
     DeleteRegKey SHELL_CONTEXT "Software\PDFViewer"
     DeleteRegKey SHELL_CONTEXT "Software\Microsoft\Windows\CurrentVersion\App Paths\${PDFV_EXE}"
     !insertmacro pdfvNotifyAssocChanged

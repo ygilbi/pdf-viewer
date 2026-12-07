@@ -338,13 +338,13 @@ function DefaultAppSection() {
       {mac ? (
         <ol className="list-decimal space-y-0.5 ps-5 text-sm text-slate-200" data-testid="app-default-pdf-mac">
           <li>ב-Finder, לחץ לחיצה ימנית על קובץ PDF כלשהו ← „הצג מידע” (Get Info).</li>
-          <li>תחת „פתח באמצעות” (Open with) בחר PDF Viewer.</li>
+          <li>תחת „פתח באמצעות” (Open with) בחר Advanced PDF.</li>
           <li>לחץ „שנה הכל…” (Change All) ← „המשך”.</li>
         </ol>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-slate-300">
-            {isDefault === true ? '✓ PDF Viewer היא תוכנת ה-PDF הראשית — קובצי PDF נפתחים כאן ומקבלים את הסמל שלה.' : 'כשהתוכנה מוגדרת כראשית, לחיצה כפולה על PDF פותחת אותו כאן וכל קובצי ה-PDF מקבלים את הסמל שלה.'}
+            {isDefault === true ? '✓ Advanced PDF היא תוכנת ה-PDF הראשית — קובצי PDF נפתחים כאן ומקבלים את הסמל שלה.' : 'כשהתוכנה מוגדרת כראשית, לחיצה כפולה על PDF פותחת אותו כאן וכל קובצי ה-PDF מקבלים את הסמל שלה.'}
           </p>
           <button
             type="button"

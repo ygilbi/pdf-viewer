@@ -159,7 +159,7 @@ export function loadConfig(needs: Need[], env: Env = process.env): Config {
       secure: secureRaw ? bool(env, 'SMTP_SECURE', true) : port === 465,
       user,
       pass,
-      from: str(env, 'MAIL_FROM') || `"PDF Viewer" <${user}>`,
+      from: str(env, 'MAIL_FROM') || `"Advanced PDF" <${user}>`,
     },
     kv: kv ?? { url: '', token: '' },
     google: googleFromEnv(env),

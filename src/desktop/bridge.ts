@@ -16,9 +16,9 @@ export interface PdfDesktopApi {
   readonly platform?: string;
   /** PDFs opened from Explorer / "Open with" / the command line. Returns unsubscribe. */
   onOpenFiles(cb: (files: DesktopOpenedFile[]) => void): () => void;
-  /** Settings › Apps › Default apps › PDF Viewer (Windows 10/11). */
+  /** Settings › Apps › Default apps › Advanced PDF (Windows 10/11). */
   openDefaultAppsSettings(): Promise<void>;
-  /** The user's .pdf choice is PDF Viewer (true), another app (false), or unknown (null). */
+  /** The user's .pdf choice is Advanced PDF (true), another app (false), or unknown (null). */
   isDefaultPdfApp(): Promise<boolean | null>;
   /**
    * Persistent preferences in the desktop app's userData/prefs.json (survive cleared

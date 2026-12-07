@@ -94,7 +94,7 @@ export function sendManualReport(): void {
 
 /** Plain-text report: a short readable summary followed by the full JSON (to paste into a chat). */
 export function reportText(r: DiagReport): string {
-  const lines = [`PDF Viewer diagnostic report (${r.kind}) ${new Date(r.createdAt).toISOString()}`, `build: ${r.build.buildId ?? '-'} ${r.build.asset ?? ''}`];
+  const lines = [`Advanced PDF diagnostic report (${r.kind}) ${new Date(r.createdAt).toISOString()}`, `build: ${r.build.buildId ?? '-'} ${r.build.asset ?? ''}`];
   lines.push(`device: ${r.device.userAgent} | ${r.device.screenW}x${r.device.screenH} @${r.device.dpr} | mem ${r.device.deviceMemory ?? '?'}GB`);
   for (const s of r.sessions) {
     lines.push('', `[${s.role}] ${s.sid} clean=${s.clean} errors=${s.errors} state=${JSON.stringify(s.state)}`);

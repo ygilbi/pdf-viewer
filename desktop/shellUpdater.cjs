@@ -93,7 +93,7 @@ function q(s) {
 
 /**
  * macOS: wait for the running app (pid) to exit, swap the bundle, open the new one. On a failed
- * swap the old bundle is put back and opened. `newApp` is the unzipped "PDF Viewer.app".
+ * swap the old bundle is put back and opened. `newApp` is the unzipped "Advanced PDF.app".
  */
 function macInstallScript({ pid, appPath, newApp, workDir }) {
   const old = `${appPath}.old-${process.pid}`;

@@ -81,7 +81,7 @@ describe('passkey registration', () => {
     const b = await json(res);
     expect(b.ok).toBe(true);
     expect(b.user).toEqual({ name: 'דנה כהן', email: EMAIL });
-    expect(b.options.rp).toEqual({ name: 'PDF Viewer', id: 'app.example.test' });
+    expect(b.options.rp).toEqual({ name: 'Advanced PDF', id: 'app.example.test' });
     expect(b.options.user.name).toBe(EMAIL);
     expect(b.options.attestation).toBe('none');
     expect(b.options.authenticatorSelection).toEqual({

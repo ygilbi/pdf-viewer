@@ -1,15 +1,15 @@
 <#
 .SYNOPSIS
-  Smoke test for the PDF Viewer NSIS installer (per-user install).
+  Smoke test for the Advanced PDF NSIS installer (per-user install; up to 0.4.x the app was "PDF Viewer").
 
 .DESCRIPTION
   1. Runs the installer silently (/S), waits for the uninstall registry entry and
      asserts the installer did not open Windows Settings.
-  2. Locates the install dir from HKCU\...\Uninstall\* (DisplayName "PDF Viewer*").
+  2. Locates the install dir from HKCU\...\Uninstall\* (DisplayName "Advanced PDF*", or "PDF Viewer*" for versions before the rename).
   3. Asserts PDFViewer.exe, the file-association registry keys, and the DefaultIcon .ico.
   4. Launches PDFViewer.exe with a PDF, checks the process and window title, takes a screenshot.
-     Then launches it again with PDF_VIEWER_CAPTURE: the one-time "make PDF Viewer the
-     default?" dialog must be showing (first run), and %APPDATA%\PDF Viewer\prefs.json
+     Then launches it again with PDF_VIEWER_CAPTURE: the one-time "make Advanced PDF the
+     default?" dialog must be showing (first run), and %APPDATA%\Advanced PDF\prefs.json
      must not exist yet (it is written only when the user answers).
   4c. Update / rollback (when -PreviousInstaller is given, e.g. the latest published release):
      installs the previous version over this one exactly as the in-app update manager does
@@ -42,7 +42,7 @@ Set-StrictMode -Version 2.0
 
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $Installer) {
-  $found = Get-ChildItem -Path (Join-Path $RepoRoot 'desktop\release') -Filter 'PDF-Viewer-Setup-*.exe' -ErrorAction SilentlyContinue |
+  $found = Get-ChildItem -Path (Join-Path $RepoRoot 'desktop\release\*') -Include 'Advanced-PDF-Setup-*.exe', 'PDF-Viewer-Setup-*.exe' -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
   if ($found) { $Installer = $found.FullName }
 }
@@ -50,7 +50,9 @@ if (-not $Pdf) { $Pdf = Join-Path $RepoRoot 'public\demo-facade.pdf' }
 if (-not $OutDir) { $OutDir = Join-Path $RepoRoot 'desktop\test\out' }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
-$ProductName = 'PDF Viewer'
+$ProductName = 'Advanced PDF'
+# The name before 0.5.0 (rollback target installs may still use it).
+$LegacyProductName = 'PDF Viewer'
 $ExeName = 'PDFViewer.exe'
 $ProgId = 'PDFViewer.Document'
 $UninstallRoot = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
@@ -62,8 +64,8 @@ $CapabilitiesKey = 'HKCU:\Software\PDFViewer\Capabilities'
 $FileAssocKey = "$CapabilitiesKey\FileAssociations"
 $RegisteredAppsKey = 'HKCU:\Software\RegisteredApplications'
 $CapabilitiesPath = 'Software\PDFViewer\Capabilities'
-# Electron userData (app name "PDF Viewer"): the one-time default-app answer lives here.
-$PrefsFile = Join-Path $env:APPDATA 'PDF Viewer\prefs.json'
+# Electron userData (app name "Advanced PDF"): the one-time default-app answer lives here.
+$PrefsFile = Join-Path $env:APPDATA 'Advanced PDF\prefs.json'
 $PrefsBackup = "$PrefsFile.smoke-bak"
 
 # ---------------------------------------------------------------- helpers
@@ -101,7 +103,7 @@ function Get-UninstallEntry {
   if (-not (Test-Path -LiteralPath $UninstallRoot)) { return $null }
   foreach ($k in Get-ChildItem -LiteralPath $UninstallRoot) {
     $dn = [string]$k.GetValue('DisplayName')
-    if ($dn -eq $ProductName -or $dn -like "$ProductName *") { return $k }
+    foreach ($n in @($ProductName, $LegacyProductName)) { if ($dn -eq $n -or $dn -like "$n *") { return $k } }
   }
   return $null
 }
@@ -114,7 +116,7 @@ function Get-InstalledVersion {
 
 function Version-FromInstaller {
   param([string]$Path)
-  if ((Split-Path -Leaf $Path) -match 'PDF-Viewer-Setup-(\d+\.\d+\.\d+)\.exe$') { return $Matches[1] }
+  if ((Split-Path -Leaf $Path) -match '(?:PDF-Viewer|Advanced-PDF)-Setup-(\d+\.\d+\.\d+)\.exe$') { return $Matches[1] }
   return ''
 }
 
@@ -240,7 +242,7 @@ function Stop-ScreenRecorder {
   Add-Result 'Installer demo recording' 'PASS' ("{0} frames, {1:N0} KB" -f $frames.Count, ((Get-Item $zip).Length / 1KB))
 }
 
-# 6. A normal double-click install: welcome -> install -> finish (with "run PDF Viewer" ticked),
+# 6. A normal double-click install: welcome -> install -> finish (with "run Advanced PDF" ticked),
 # screenshots of each page in $OutDir\installer-*.png, then a silent uninstall again.
 function Test-InstallerWindow {
   Initialize-Win32
@@ -280,7 +282,7 @@ function Test-InstallerWindow {
   $closed = Wait-Until { $p.HasExited } 30
   [void](Assert-True 'Finish closes the installer' $closed ("exit code {0}" -f $(if ($p.HasExited) { $p.ExitCode } else { 'running' })))
   $ran = Wait-Until { [bool](Get-Process -Name 'PDFViewer' -ErrorAction SilentlyContinue) } 30
-  [void](Assert-True 'Finish page runs PDF Viewer (checkbox ticked by default)' $ran '')
+  [void](Assert-True 'Finish page runs Advanced PDF (checkbox ticked by default)' $ran '')
   Start-Sleep -Seconds 6
   Stop-ScreenRecorder $rec $recDir
   Stop-App
@@ -326,16 +328,30 @@ function Write-Summary {
 
 # ---------------------------------------------------------------- run
 $exitCode = 0
+$migrationTest = $false
 try {
   # ---- 0. inputs
   if (-not (Assert-True 'Installer file exists' ($Installer -and (Test-Path -LiteralPath $Installer)) "$Installer")) { throw 'No installer' }
   $Installer = (Resolve-Path -LiteralPath $Installer).Path
   [void](Assert-True 'Test PDF exists' (Test-Path -LiteralPath $Pdf) "$Pdf")
-  if (Get-UninstallEntry) { Add-Result 'Clean machine before install' 'WARN' 'An existing PDF Viewer install was found' }
+  if (Get-UninstallEntry) { Add-Result 'Clean machine before install' 'WARN' 'An existing Advanced PDF / PDF Viewer install was found' }
   # First-run behaviour needs no stored answer; keep a developer's own answer aside and restore it at the end.
   if (Test-Path -LiteralPath $PrefsFile) {
     Move-Item -LiteralPath $PrefsFile -Destination $PrefsBackup -Force
     Add-Result 'No stored default-app answer before test' 'WARN' "moved aside: $PrefsFile"
+  }
+
+  # ---- 0b. data from before the rename: %APPDATA%\PDF Viewer is copied to %APPDATA%\Advanced PDF
+  # on the first start (desktop/main.cjs migrateUserData). Only on a machine without either folder.
+  $LegacyDir = Join-Path $env:APPDATA $LegacyProductName
+  $NewDir = Join-Path $env:APPDATA $ProductName
+  $probeName = 'smoke-migration-probe.txt'
+  $migrationTest = (-not (Test-Path -LiteralPath $LegacyDir)) -and (-not (Test-Path -LiteralPath $NewDir))
+  if ($migrationTest) {
+    New-Item -ItemType Directory -Force -Path $LegacyDir | Out-Null
+    Set-Content -LiteralPath (Join-Path $LegacyDir $probeName) -Value 'measurements live here' -Encoding ASCII
+  } else {
+    Add-Result 'Data folder migration (PDF Viewer -> Advanced PDF)' 'WARN' 'skipped: a data folder already exists'
   }
 
   # ---- 1. silent install
@@ -351,7 +367,7 @@ try {
   $settingsProcs = @(Get-Process -Name 'SystemSettings' -ErrorAction SilentlyContinue)
   [void](Assert-True 'Installer did not open Settings (no SystemSettings process)' ($settingsProcs.Count -eq 0) ("{0} process(es)" -f $settingsProcs.Count))
   $settingsProcs | Stop-Process -Force -ErrorAction SilentlyContinue
-  if (-not (Assert-True 'Uninstall entry registered (HKCU)' $registered 'DisplayName like "PDF Viewer*"')) { throw 'Not installed' }
+  if (-not (Assert-True 'Uninstall entry registered (HKCU)' $registered 'DisplayName like "Advanced PDF*"')) { throw 'Not installed' }
 
   # ---- 2. install dir
   $entry = Get-UninstallEntry
@@ -388,7 +404,7 @@ try {
   $assoc = Get-RegValue $FileAssocKey '.pdf'
   [void](Assert-True 'Capabilities\FileAssociations .pdf' ($assoc -eq $ProgId) "$assoc")
   $regApp = Get-RegValue $RegisteredAppsKey $ProductName
-  [void](Assert-True 'RegisteredApplications "PDF Viewer"' ($regApp -eq $CapabilitiesPath) "$regApp")
+  [void](Assert-True 'RegisteredApplications "Advanced PDF"' ($regApp -eq $CapabilitiesPath) "$regApp")
 
   # ---- 4. launch with a PDF
   if (Test-Path -LiteralPath $exe) {
@@ -398,14 +414,19 @@ try {
     $titled = $null
     $gotTitle = Wait-Until {
       $script:titled = Get-Process -Name 'PDFViewer' -ErrorAction SilentlyContinue |
-        Where-Object { $_.MainWindowTitle -like '*PDF Viewer*' } | Select-Object -First 1
+        Where-Object { $_.MainWindowTitle -like '*Advanced PDF*' } | Select-Object -First 1
       $null -ne $script:titled
     } 30
     $alive = $null -ne (Get-Process -Name 'PDFViewer' -ErrorAction SilentlyContinue)
     [void](Assert-True 'App process alive after launch' $alive ("started pid {0}" -f $app.Id))
+    if ($migrationTest) {
+      $copied = Wait-Until { Test-Path -LiteralPath (Join-Path $NewDir $probeName) } 20
+      [void](Assert-True 'Data folder migration (PDF Viewer -> Advanced PDF)' $copied (Join-Path $NewDir $probeName))
+      [void](Assert-True 'Old data folder kept (rollback still finds it)' (Test-Path -LiteralPath (Join-Path $LegacyDir $probeName)) $LegacyDir)
+    }
     $titles = (Get-Process -Name 'PDFViewer' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle } |
       ForEach-Object { $_.MainWindowTitle }) -join ' / '
-    [void](Assert-True 'Window title contains "PDF Viewer"' $gotTitle "$titles")
+    [void](Assert-True 'Window title contains "Advanced PDF"' $gotTitle "$titles")
 
     $shot = Join-Path $OutDir 'app-screenshot.png'
     try {
@@ -436,7 +457,7 @@ try {
     if (Test-Path -LiteralPath $firstRunJson) { $info = Get-Content -LiteralPath $firstRunJson -Raw | ConvertFrom-Json }
     if ($info) {
       $title = [string]$info.defaultAppDialogTitle
-      [void](Assert-True 'First run shows the one-time default-app dialog' ([bool]$info.defaultAppDialog -and $title -like '*PDF Viewer*') ("screenshot {0}" -f $firstRun))
+      [void](Assert-True 'First run shows the one-time default-app dialog' ([bool]$info.defaultAppDialog -and $title -like '*Advanced PDF*') ("screenshot {0}" -f $firstRun))
       [void](Assert-True 'Answer not stored before the user answers' ((-not [bool]$info.prefsFileExists) -and ($null -eq $info.defaultPdfPrompt)) ("prefsFileExists={0}" -f $info.prefsFileExists))
     } else {
       Add-Result 'First run shows the one-time default-app dialog' 'FAIL' "no capture at $firstRunJson"
@@ -496,6 +517,9 @@ try {
   Add-Result 'Smoke test aborted' 'FAIL' $_.Exception.Message
 } finally {
   Stop-App
+  if ($migrationTest) {
+    Remove-Item -LiteralPath (Join-Path $LegacyDir $probeName), (Join-Path $NewDir $probeName) -Force -ErrorAction SilentlyContinue
+  }
   if (Test-Path -LiteralPath $PrefsBackup) { Move-Item -LiteralPath $PrefsBackup -Destination $PrefsFile -Force -ErrorAction SilentlyContinue }
 }
 

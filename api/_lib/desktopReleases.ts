@@ -57,6 +57,12 @@ export function assetNameFor(platform: DesktopPlatform, arch: DesktopArch, versi
   return platform === 'win32' ? `PDF-Viewer-Setup-${version}.exe` : `PDF-Viewer-${version}-mac-${arch}.zip`;
 }
 
+/** Asset names a release may use: the current one and the one after the rename to "Advanced PDF". */
+export function assetNamesFor(platform: DesktopPlatform, arch: DesktopArch, version: string): string[] {
+  const renamed = platform === 'win32' ? `Advanced-PDF-Setup-${version}.exe` : `Advanced-PDF-${version}-mac-${arch}.zip`;
+  return [renamed, assetNameFor(platform, arch, version)];
+}
+
 /** The text between the whats-new markers of a release body (the release workflow writes it there). */
 export function extractNotes(body: string | null | undefined): string {
   const text = String(body ?? '');
@@ -83,8 +89,9 @@ export function buildFeed(releases: GhFeedRelease[], repo: string, platform: Des
     if (!r || r.draft || r.prerelease || typeof r.tag_name !== 'string' || !r.tag_name.startsWith(TAG_PREFIX)) continue;
     const version = r.tag_name.slice(TAG_PREFIX.length);
     if (!parseVersion(version) || seen.has(version)) continue;
-    const want = assetNameFor(platform, arch, version);
-    const a = (Array.isArray(r.assets) ? r.assets : []).find((x) => x && x.name === want);
+    const want = assetNamesFor(platform, arch, version);
+    const assets = Array.isArray(r.assets) ? r.assets : [];
+    const a = want.map((n) => assets.find((x) => x && x.name === n)).find(Boolean);
     if (!a) continue;
     const m = /^sha256:([a-f0-9]{64})$/.exec(String(a.digest ?? ''));
     if (!m) continue; // no hash, no update: the app would refuse the file anyway

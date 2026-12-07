@@ -244,7 +244,7 @@ describe('/api/approve', () => {
     expect(mailer.sent).toHaveLength(1);
     const m = mailer.sent[0];
     expect(m.to).toBe('dana@example.test');
-    expect(m.subject).toBe('הגישה שלך ל-PDF Viewer אושרה');
+    expect(m.subject).toBe('הגישה שלך ל-Advanced PDF אושרה');
     expect(m.html).toContain('dir="rtl"');
     expect(m.html).toContain('Face ID');
     expect(m.html).toContain('48 שעות');

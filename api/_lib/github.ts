@@ -2,7 +2,7 @@
 // The function never streams the ~120 MB file itself: it redirects the browser to GitHub's signed URL.
 
 export const TAG_PREFIX = 'desktop-v';
-export const ASSET_PATTERN = /^PDF-Viewer-Setup-.*\.exe$/;
+export const ASSET_PATTERN = /^(?:PDF-Viewer|Advanced-PDF)-Setup-.*\.exe$/;
 
 export interface GhAsset {
   id: number;
@@ -24,7 +24,7 @@ function ghHeaders(token: string, accept: string): Record<string, string> {
     Accept: accept,
     Authorization: `Bearer ${token}`,
     'X-GitHub-Api-Version': '2022-11-28',
-    'User-Agent': 'pdf-viewer-download-approval',
+    'User-Agent': 'advanced-pdf-download-approval',
   };
 }
 
@@ -56,7 +56,7 @@ export async function resolveInstallerUrl(
   if (!listRes.ok) throw new GitHubError(`list releases failed: HTTP ${listRes.status}`);
   const releases = (await listRes.json()) as GhRelease[];
   const picked = pickInstaller(Array.isArray(releases) ? releases : []);
-  if (!picked) throw new GitHubError('no desktop-v* release with a PDF-Viewer-Setup-*.exe asset');
+  if (!picked) throw new GitHubError('no desktop-v* release with an Advanced-PDF-Setup-*.exe / PDF-Viewer-Setup-*.exe asset');
 
   const assetRes = await fetchImpl(`${base}/releases/assets/${picked.asset.id}`, {
     headers: ghHeaders(token, 'application/octet-stream'),

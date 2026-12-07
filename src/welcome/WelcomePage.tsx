@@ -144,7 +144,7 @@ function InstallCard() {
   if (installed) {
     const steps = defaultAppSteps(OS);
     return (
-      <Card title="✓ PDF Viewer הותקן" testId="install-card" badge="שלב 2">
+      <Card title="✓ Advanced PDF הותקן" testId="install-card" badge="שלב 2">
         {steps ? (
           <div data-testid="default-app-steps" className="flex flex-col gap-2">
             <p className="font-semibold text-slate-100">הגדר כברירת מחדל לקובצי PDF</p>
@@ -160,14 +160,14 @@ function InstallCard() {
             )}
           </div>
         ) : (
-          <p>פתח/י את PDF Viewer מהמסך הראשי של המכשיר.</p>
+          <p>פתח/י את Advanced PDF מהמסך הראשי של המכשיר.</p>
         )}
       </Card>
     );
   }
 
   return (
-    <Card title="התקן את PDF Viewer כאפליקציה בדפדפן ופתח איתה קובצי PDF" testId="install-card">
+    <Card title="התקן את Advanced PDF כאפליקציה בדפדפן ופתח איתה קובצי PDF" testId="install-card">
       <p className="text-slate-400">חלון משלה, סמל בשולחן העבודה / במסך הבית, ופתיחה בלחיצה כפולה על קובץ PDF — בלי להוריד תוכנה.</p>
       {canInstall ? (
         <InstallButton className={buttonCls('primary')} label="התקן עכשיו" />

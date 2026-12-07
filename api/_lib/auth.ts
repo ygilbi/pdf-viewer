@@ -10,7 +10,7 @@ import { cookieSecure, isLocalHost, requestHost, serializeCookie } from './http.
 import { CHALLENGE_COOKIE, SESSION_COOKIE, readCookie, sessionUserValid, signSession, verifySession } from './session.js';
 import { normEmail, type CredentialRecord, type Store, type UserRecord } from './store.js';
 
-export const RP_NAME = 'PDF Viewer';
+export const RP_NAME = 'Advanced PDF';
 
 export interface RpInfo {
   rpId: string;

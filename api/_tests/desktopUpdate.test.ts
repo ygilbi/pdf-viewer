@@ -17,7 +17,7 @@ function rel(version: string, extra: Partial<GhFeedRelease> = {}, assets?: GhFee
     prerelease: false,
     published_at: '2026-12-01T00:00:00Z',
     created_at: '2026-12-01T00:00:00Z',
-    body: `## PDF Viewer\n<!-- whats-new -->\n- תיקון ${version}\n<!-- /whats-new -->\n### התקנה`,
+    body: `## Advanced PDF\n<!-- whats-new -->\n- תיקון ${version}\n<!-- /whats-new -->\n### התקנה`,
     assets: assets ?? [
       { name: `PDF-Viewer-Setup-${version}.exe`, size: 1000, digest: H('a'), browser_download_url: dl(tag, `PDF-Viewer-Setup-${version}.exe`) },
       { name: `PDF-Viewer-${version}-mac-arm64.zip`, size: 2000, digest: H('b'), browser_download_url: dl(tag, `PDF-Viewer-${version}-mac-arm64.zip`) },
@@ -41,6 +41,18 @@ describe('desktop update feed (pure)', () => {
       publishedAt: '2026-12-01T00:00:00Z',
       asset: { name: 'PDF-Viewer-Setup-0.10.0.exe', url: dl('desktop-v0.10.0', 'PDF-Viewer-Setup-0.10.0.exe'), size: 1000, sha256: 'a'.repeat(64) },
     });
+  });
+
+  it('finds installers under the new "Advanced PDF" name next to the old ones', () => {
+    const tag = 'desktop-v0.5.0';
+    const renamed = rel('0.5.0', {}, [
+      { name: 'Advanced-PDF-Setup-0.5.0.exe', size: 1200, digest: H('c'), browser_download_url: dl(tag, 'Advanced-PDF-Setup-0.5.0.exe') },
+    ]);
+    const out = buildFeed([rel('0.4.3'), renamed], REPO, 'win32', 'x64');
+    expect(out.map((r) => [r.version, r.asset.name])).toEqual([
+      ['0.5.0', 'Advanced-PDF-Setup-0.5.0.exe'],
+      ['0.4.3', 'PDF-Viewer-Setup-0.4.3.exe'],
+    ]);
   });
 
   it('picks the mac zip of the asked architecture only', () => {

@@ -227,7 +227,7 @@ function tableSheet(wb: Workbook, name: string, rows: string[][], widths: number
 export async function buildXlsx(input: XlsxInput): Promise<Uint8Array> {
   const ExcelJS = await loadExcel();
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'PDF Viewer';
+  wb.creator = 'Advanced PDF';
   wb.created = new Date();
   wb.calcProperties.fullCalcOnLoad = true;
   if (input.items) itemsSheet(wb, input, input.items);

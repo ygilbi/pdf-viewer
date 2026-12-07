@@ -112,7 +112,7 @@ export function reportEmail(r: Report, id: string, user: string | null): { subje
     ['שגיאות', `${str(s?.errors ?? 0)}${s?.lastError ? ` · ${str(s.lastError)}` : ''}`],
     ['סשנים', r.sessions.map((x) => `${str(x.role)}:${x.crumbs.length}`).join(', ')],
   ];
-  const subject = `[PDF Viewer] דוח תקלה (${r.kind}) — ${shortUa}`;
+  const subject = `[Advanced PDF] דוח תקלה (${r.kind}) — ${shortUa}`;
   const text = [
     ...summary.map(([k, v]) => `${k}: ${v}`),
     '',

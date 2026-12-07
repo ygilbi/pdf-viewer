@@ -39,7 +39,7 @@ export default function DownloadPage() {
           <>
             <a href={BASE} data-testid="open-web-app" data-primary="true" className={PRIMARY}>
               <span>
-                פתח את PDF Viewer בדפדפן <span className="whitespace-nowrap">— ללא התקנה</span>
+                פתח את Advanced PDF בדפדפן <span className="whitespace-nowrap">— ללא התקנה</span>
               </span>
             </a>
             <a href={WINDOWS_DOWNLOAD_URL} data-testid="download-windows" className={SECONDARY}>
