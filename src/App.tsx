@@ -11,6 +11,7 @@ import { useFileLaunch } from './pwa/fileHandling';
 import { DefaultAppPrompt } from './pwa/DefaultAppPrompt';
 import { UpdateToast } from './pwa/UpdateToast';
 import { AppSettings } from './desktop/AppSettingsDialog';
+import { PdfToolsDialog } from './tools/PdfToolsDialog';
 import { useFileQueue } from './state/fileQueue';
 import { useDesktopFileOpen } from './desktop/bridge';
 import { useAuthGate } from './auth/session';
@@ -272,6 +273,7 @@ function Workspace() {
       <DefaultAppPrompt />
       <UpdateToast />
       <AppSettings />
+      <PdfToolsDialog />
       <CrashReportCard />
       {hasDoc && <AddProgress />}
 

@@ -6,7 +6,7 @@ import { isItem } from '../core/itemTable';
 import { useExportUi } from '../export/exportUi';
 import { formatPageRanges, parsePageRanges } from '../export/pageSelection';
 import { savePickerSupported, startExport, type ExportHandle } from '../export/runExport';
-import { DEFAULT_CSV_OPTIONS, DEFAULT_PDF_OPTIONS, type CsvOptions, type ExportFormat, type PdfContentOptions } from '../export/types';
+import { DEFAULT_CSV_OPTIONS, DEFAULT_PDF_OPTIONS, type CsvOptions, type ExportFormat } from '../export/types';
 import { baseName } from './ui/util';
 import { IconX } from './ui/icons';
 import { persistentMeasurements } from '../core/tempMeasurements';
@@ -23,13 +23,8 @@ const KIND_OPTIONS: { id: CsvOptions['kinds'][number]; label: string }[] = [
   { id: 'count', label: 'ספירות' },
 ];
 
-const PDF_CONTENT: { id: keyof PdfContentOptions; label: string; hint?: string }[] = [
-  { id: 'drawings', label: 'דפי השרטוט', hint: 'התוכן המקורי (וקטורי, ללא המרה לתמונה)' },
-  { id: 'measurements', label: 'מדידות על הדף', hint: 'שטחים, ניכויים, אורכים, ספירות ותוויות' },
-  { id: 'markup', label: 'סימונים והערות', hint: 'מלבן, ענן, חץ, עט, מרקר, טקסט, נעצי הערה' },
-  { id: 'items', label: 'טבלת פריטים', hint: 'שם פריט · קטגוריה · מערכת · רוחב · גובה · מ״ר · כמות · מידע נוסף, עם סה״כ לכל קטגוריה' },
-  { id: 'summary', label: 'טבלאות סיכום כמויות', hint: 'לפי עמוד ולפי קטגוריה, סה״כ, רשימת הערות' },
-];
+// PDF export: the content is fixed (drawings + measurements + markup + items table, DEFAULT_PDF_OPTIONS);
+// the window asks only which pages (owner, 2026-12-07).
 
 type Dest = ExportFormat | 'aloo';
 
@@ -206,7 +201,7 @@ function ExportDialogBody() {
     () => new Set(pagesWithData.length ? pagesWithData : [currentPage]),
   );
   const [rangeText, setRangeText] = useState<string | null>(null);
-  const [pdfOpts, setPdfOpts] = useState<PdfContentOptions>(DEFAULT_PDF_OPTIONS);
+  const pdfOpts = DEFAULT_PDF_OPTIONS;
   const [csvOpts, setCsvOpts] = useState<CsvOptions>(DEFAULT_CSV_OPTIONS);
   const [fileName, setFileName] = useState(() =>
     docs.length > 1 ? 'ייצוא-כמויות' : `${baseName(docs[0]?.name ?? null)}-ייצוא`,
@@ -270,10 +265,6 @@ function ExportDialogBody() {
     if (range && !range.ok) return;
     if (!selectedCount) {
       setMessage({ kind: 'error', text: 'בחר לפחות דף אחד' });
-      return;
-    }
-    if (format === 'pdf' && !Object.values(pdfOpts).some(Boolean)) {
-      setMessage({ kind: 'error', text: 'בחר לפחות סוג תוכן אחד' });
       return;
     }
     setMessage(null);
@@ -523,22 +514,7 @@ function ExportDialogBody() {
               <AlooPanel pages={selected} />
             ) : format === 'xlsx' ? (
               <XlsxSummary pages={selected} />
-            ) : format === 'pdf' ? (
-              <Section step={2} title="תוכן ה־PDF">
-                {PDF_CONTENT.map((o) => (
-                  <Check
-                    key={o.id}
-                    checked={pdfOpts[o.id]}
-                    testId={`export-pdf-${o.id}`}
-                    onChange={(v) => setPdfOpts({ ...pdfOpts, [o.id]: v })}
-                  >
-                    {o.label}
-                    {o.hint && <span className="block text-[11px] text-slate-400">{o.hint}</span>}
-                    {o.id === 'items' && pdfOpts.items && !selectedItems && noItemsHint}
-                  </Check>
-                ))}
-              </Section>
-            ) : (
+            ) : format === 'pdf' ? null /* PDF: only the pages are chosen; the content is fixed (owner, 2026-12-07) */ : (
               <>
                 <Section step={2} title="תוכן ה־CSV">
                   {CSV_SECTIONS.map((o) => (
@@ -605,7 +581,7 @@ function ExportDialogBody() {
             )}
 
             {dest !== 'aloo' && (
-            <Section step={3} title="שמירה">
+            <Section step={format === 'pdf' ? 2 : 3} title="שמירה">
               <label className="flex items-center gap-2 text-sm">
                 <span className="shrink-0 text-slate-400">שם:</span>
                 <input

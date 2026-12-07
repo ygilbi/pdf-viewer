@@ -18,6 +18,7 @@ export type TopMenuItemId =
   | 'fit'
   | 'search'
   | 'export'
+  | 'pdfTools'
   | 'category'
   | 'thumbs'
   | 'items'
@@ -40,7 +41,7 @@ export const TOP_MENU_GROUPS: readonly TopMenuGroup[] = [
   { id: 'pages', label: 'דפים', items: ['prevPage', 'page', 'nextPage'] },
   { id: 'zoom', label: 'זום', items: ['zoomOut', 'zoomLevel', 'zoomIn', 'fit'] },
   { id: 'search', label: 'חיפוש', items: ['search'] },
-  { id: 'export', label: 'ייצוא', items: ['export'] },
+  { id: 'export', label: 'ייצוא', items: ['export', 'pdfTools'] },
   // Category of NEW measurements: no other control sets it, so it stays here — edit mode only.
   { id: 'category', label: 'קטגוריה', items: ['category'] },
   { id: 'view', label: 'תצוגה', items: ['thumbs', 'items', 'fullscreen'] },

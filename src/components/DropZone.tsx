@@ -4,6 +4,7 @@ import { DriveOpenButton } from '../drive/DriveUi';
 import { UpdateCheckButton } from '../pwa/UpdateToast';
 import { AppSettingsLink } from '../desktop/AppSettingsDialog';
 import { VersionTag } from '../pwa/VersionTag';
+import { openPdfTools } from '../tools/PdfToolsDialog';
 
 interface Props {
   /** Several files: the first is opened, the rest are added to the workspace. */
@@ -92,6 +93,14 @@ export default function DropZone({ onFiles }: Props) {
             {demoLoading ? 'טוען קובץ דוגמה…' : 'נסה עם קובץ לדוגמה'}
           </button>
           <DriveOpenButton />
+          <button
+            type="button"
+            onClick={() => openPdfTools()}
+            data-testid="start-pdf-tools"
+            className="min-h-11 rounded-lg px-4 py-2 text-sm text-slate-300 underline-offset-4 hover:text-white hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+          >
+            כלי PDF: מיזוג, פיצול, סידור ודחיסה
+          </button>
           <div className="text-xs text-slate-400">בקובץ הדוגמה: קו המידה 10.00 מתאים לכיול</div>
           {demoError && <div className="text-xs text-red-400">{demoError}</div>}
         </div>

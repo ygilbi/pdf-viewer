@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { openPdfTools } from '../../tools/PdfToolsDialog';
 import { useViewer } from '../../state/store';
 import { useUi } from '../../state/uiStore';
 import { useZoom, viewerCommands } from '../viewer/commands';
@@ -53,6 +54,13 @@ const IconLogout = ({ size = 16 }: { size?: number }) => (
     <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
     <path d="M9 16l-4-4 4-4" />
     <path d="M5 12h11" />
+  </svg>
+);
+
+const IconTools = ({ size = 16 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 3h7l4 4v14H7z" />
+    <path d="M14 3v4h4M10 12h5M10 16h5" />
   </svg>
 );
 
@@ -291,6 +299,8 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
         return <BarButton key={id} {...common} testId="menu-search" label="חיפוש" shortcut="F3" icon={<IconSearch />} showLabel disabled={!hasDoc} onClick={() => openSearch()} />;
       case 'export':
         return <BarButton key={id} {...common} testId="menu-export" label="ייצוא" shortcut="E" icon={<IconDownload />} showLabel disabled={!hasDoc} onClick={() => openExportDialog()} />;
+      case 'pdfTools':
+        return <BarButton key={id} {...common} testId="menu-pdf-tools" label="כלי PDF" icon={<IconTools />} showLabel onClick={() => openPdfTools()} />;
       case 'category':
         return (
           <div key={id} className="shrink-0" data-testid="menu-category">
