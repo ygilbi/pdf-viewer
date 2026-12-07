@@ -25,7 +25,7 @@
   Compatible with Windows PowerShell 5.1 and PowerShell 7+. ASCII only on purpose.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File desktop\test\smoke.ps1 -Installer desktop\release\PDF-Viewer-Setup-1.0.0.exe -Pdf public\demo-facade.pdf -OutDir smoke-out
+  powershell -ExecutionPolicy Bypass -File desktop\test\smoke.ps1 -Installer desktop\release\Advanced-PDF-Setup-1.0.0.exe -Pdf public\demo-facade.pdf -OutDir smoke-out
 #>
 [CmdletBinding()]
 param(

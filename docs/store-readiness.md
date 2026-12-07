@@ -14,7 +14,7 @@ General preparation only. Nothing has been submitted to any store. Written 2026-
 | robots.txt (blocks `/api/`) | ✔ |
 | Non-blocking font loading, `fetchpriority` on the logo | ✔ |
 | Lighthouse (local, vite preview): Performance 88 · Accessibility 100 · Best practices 96 · SEO 100 | measured 2026-12-07 |
-| Privacy policy and terms of use (`/privacy.html`, `/terms.html`) | exist; see the gap below |
+| Privacy policy and terms of use (`/privacy.html`, `/terms.html`) | ✔ (including crash reports) |
 
 ## Listing text (Hebrew; Play Store limits in brackets)
 
@@ -38,7 +38,7 @@ General preparation only. Nothing has been submitted to any store. Written 2026-
 | Encryption in transit | Yes (HTTPS). |
 | Data deletion | Need to specify a contact address or route for requesting deletion. **Decide.** |
 
-**Gap:** `privacy.html` doesn't mention the diagnostic reports. They need a paragraph before submitting; a proposed paragraph is waiting for your approval.
+`privacy.html` now has a "דוחות תקלה" paragraph (added 2026-12-07 with the owner's approval).
 
 ## Next steps by store
 

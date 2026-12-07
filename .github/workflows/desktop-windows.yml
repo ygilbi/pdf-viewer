@@ -56,7 +56,7 @@ jobs:
           "version=$v" >> $env:GITHUB_OUTPUT
           Write-Host "Desktop version: $v"
 
-      # The app asks "make PDF Viewer the default?" once, in-app, on first launch.
+      # The app asks "make Advanced PDF the default?" once, in-app, on first launch.
       # The installer must keep its registrations but never open Settings by itself again.
       - name: Installer does not open Settings
         shell: bash
@@ -80,8 +80,8 @@ jobs:
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: PDF-Viewer-Setup-${{ steps.version.outputs.version }}
-          path: desktop/release/PDF-Viewer-Setup-*.exe
+          name: Advanced-PDF-Setup-${{ steps.version.outputs.version }}
+          path: desktop/release/Advanced-PDF-Setup-*.exe
           if-no-files-found: error
 
       # The in-app update manager (desktop/shellUpdater.cjs) installs releases with `/S --updated`;
@@ -94,8 +94,8 @@ jobs:
         run: |
           mkdir -p desktop/test/previous
           tag=$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name 2>/dev/null || true)
-          if [ -n "$tag" ] && gh release download "$tag" -R "${{ github.repository }}" -p 'PDF-Viewer-Setup-*.exe' -D desktop/test/previous; then
-            f=$(ls desktop/test/previous/PDF-Viewer-Setup-*.exe | head -1)
+          if [ -n "$tag" ] && gh release download "$tag" -R "${{ github.repository }}" -p 'Advanced-PDF-Setup-*.exe' -p 'PDF-Viewer-Setup-*.exe' -D desktop/test/previous; then
+            f=$(ls desktop/test/previous/*-Setup-*.exe | head -1)
             echo "installer=$f" >> "$GITHUB_OUTPUT"
             echo "Rollback target: $tag ($f)"
           else
@@ -106,7 +106,7 @@ jobs:
         shell: pwsh
         run: >-
           ./desktop/test/smoke.ps1
-          -Installer "desktop/release/PDF-Viewer-Setup-${{ steps.version.outputs.version }}.exe"
+          -Installer "desktop/release/Advanced-PDF-Setup-${{ steps.version.outputs.version }}.exe"
           -PreviousInstaller "${{ steps.previous.outputs.installer }}"
           -Pdf "public/demo-facade.pdf"
           -OutDir "desktop/test/out"
@@ -146,7 +146,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: PDF-Viewer-Setup-${{ needs.build-win.outputs.version }}
+          name: Advanced-PDF-Setup-${{ needs.build-win.outputs.version }}
           path: dist-installer
 
       - name: Publish GitHub Release
@@ -154,12 +154,12 @@ jobs:
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('desktop-v{0}', needs.build-win.outputs.version) }}
           target_commitish: ${{ github.sha }}
-          name: PDF Viewer ${{ needs.build-win.outputs.version }} (Windows)
+          name: Advanced PDF ${{ needs.build-win.outputs.version }} (Windows)
           make_latest: true
           fail_on_unmatched_files: true
           files: dist-installer/*.exe
           body: |
-            ## PDF Viewer ${{ needs.build-win.outputs.version }} ל-Windows
+            ## Advanced PDF ${{ needs.build-win.outputs.version }} ל-Windows
 
             ### מה חדש
             <!-- whats-new -->
@@ -167,22 +167,22 @@ jobs:
             <!-- /whats-new -->
 
             ### התקנה
-            1. הורידו את הקובץ `PDF-Viewer-Setup-${{ needs.build-win.outputs.version }}.exe` מהרשימה למטה (Assets).
+            1. הורידו את הקובץ `Advanced-PDF-Setup-${{ needs.build-win.outputs.version }}.exe` מהרשימה למטה (Assets).
             2. הפעילו אותו בלחיצה כפולה. ההתקנה היא למשתמש הנוכחי בלבד ואינה דורשת הרשאות מנהל.
-            3. בסיום ההתקנה התוכנה מופיעה בתפריט התחל בשם **PDF Viewer**.
+            3. בסיום ההתקנה התוכנה מופיעה בתפריט התחל בשם **Advanced PDF**.
 
             ### אזהרת SmartScreen
             המתקין אינו חתום דיגיטלית (code signing), ולכן Windows עשויה להציג את ההודעה **"Windows protected your PC"** (Windows הגן על המחשב שלך).
             לוחצים על **More info** (מידע נוסף) ← **Run anyway** (הפעל בכל זאת).
 
             ### הגדרה כתוכנת ברירת מחדל ל-PDF
-            - המתקין רושם את PDF Viewer כתוכנה שיודעת לפתוח קובצי PDF, ומגדיר לקובצי ה-PDF את הסמל שלה.
-            - בהפעלה הראשונה התוכנה שואלת **פעם אחת בלבד**: "להפוך את PDF Viewer לתוכנת ברירת המחדל לקובצי PDF?" — **כן, הגדר** פותח את עמוד ההגדרות של PDF Viewer (בוחרים PDF Viewer עבור `.pdf` ← **הגדר ברירת מחדל**); **לא, תודה** — לא נשאל שוב. (Windows לא מאפשרת לאף תוכנה להפוך את עצמה לברירת המחדל לבד.)
+            - המתקין רושם את Advanced PDF כתוכנה שיודעת לפתוח קובצי PDF, ומגדיר לקובצי ה-PDF את הסמל שלה.
+            - בהפעלה הראשונה התוכנה שואלת **פעם אחת בלבד**: "להפוך את Advanced PDF לתוכנת ברירת המחדל לקובצי PDF?" — **כן, הגדר** פותח את עמוד ההגדרות של Advanced PDF (בוחרים Advanced PDF עבור `.pdf` ← **הגדר ברירת מחדל**); **לא, תודה** — לא נשאל שוב. (Windows לא מאפשרת לאף תוכנה להפוך את עצמה לברירת המחדל לבד.)
             - אפשר תמיד לחזור לזה מהתפריט העליון ← **הגדר כברירת מחדל ל‑PDF**.
-            - דרך חלופית: לחיצה ימנית על קובץ PDF ← **פתח באמצעות** ← **בחר אפליקציה אחרת** ← **PDF Viewer** ← **תמיד**.
+            - דרך חלופית: לחיצה ימנית על קובץ PDF ← **פתח באמצעות** ← **בחר אפליקציה אחרת** ← **Advanced PDF** ← **תמיד**.
 
             ### עדכונים
             מגרסה 0.4.0 התוכנה בודקת עדכונים בכל פתיחה ומתקינה גרסה חדשה רק אחרי אישור (⚙ **הגדרות התוכנה**). שם אפשר גם לחזור לגרסה הקודמת.
 
             ### הסרה
-            הגדרות ← אפליקציות ← אפליקציות מותקנות ← **PDF Viewer** ← הסר התקנה. ההסרה מוחקת גם את רישומי סוג הקובץ.
+            הגדרות ← אפליקציות ← אפליקציות מותקנות ← **Advanced PDF** ← הסר התקנה. ההסרה מוחקת גם את רישומי סוג הקובץ.

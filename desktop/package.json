@@ -79,14 +79,14 @@
         "zip",
         "dmg"
       ],
-      "artifactName": "PDF-Viewer-${version}-mac-${arch}.${ext}",
+      "artifactName": "Advanced-PDF-${version}-mac-${arch}.${ext}",
       "extendInfo": {
         "NSHumanReadableCopyright": "Copyright (c) ygilbi"
       }
     },
     "dmg": {
       "title": "Advanced PDF ${version}",
-      "artifactName": "PDF-Viewer-${version}-mac-${arch}.${ext}"
+      "artifactName": "Advanced-PDF-${version}-mac-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -98,7 +98,7 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Advanced PDF",
       "uninstallDisplayName": "Advanced PDF",
-      "artifactName": "PDF-Viewer-Setup-${version}.${ext}",
+      "artifactName": "Advanced-PDF-Setup-${version}.${ext}",
       "include": "build/installer.nsh",
       "deleteAppDataOnUninstall": false,
       "installerIcon": "build/icon.ico",
