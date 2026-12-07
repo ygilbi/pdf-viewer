@@ -248,26 +248,21 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
           return (
             <g key={m.id} data-measurement-id={m.id} data-kind="count" data-count={points.length}>
               {points.map((p, i) => (
-                <g key={i} data-testid="count-marker">
-                  {selected && (
-                    <circle cx={p.x} cy={p.y} fill="none" stroke="#0f172a" style={{ r: px(MARKER_R + 2.5), strokeWidth: px(1.5) }} />
-                  )}
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    fill={m.color}
-                    fillOpacity={0.9}
-                    stroke="#fff"
-                    style={{ r: px(MARKER_R), strokeWidth: px(1.75) }}
-                  />
+                // Drawn in screen px inside a group scaled by --inv-zoom (like the note pin), so the
+                // number's font size never changes with the zoom: a page-unit font (calc × --inv-zoom)
+                // with an em offset could be laid out at a stale size and slip out of the circle.
+                <g key={i} data-testid="count-marker" style={{ transform: `translate(${p.x}px, ${p.y}px) scale(var(--inv-zoom, 1))` }}>
+                  {selected && <circle cx={0} cy={0} r={MARKER_R + 2.5} fill="none" stroke="#0f172a" strokeWidth={1.5} />}
+                  <circle cx={0} cy={0} r={MARKER_R} fill={m.color} fillOpacity={0.9} stroke="#fff" strokeWidth={1.75} />
                   <text
-                    x={p.x}
-                    y={p.y}
-                    dy="0.35em"
+                    x={0}
+                    y={0}
+                    dominantBaseline="central"
                     textAnchor="middle"
                     fill="#fff"
                     fontWeight={700}
-                    style={{ fontSize: px(fs), fontFamily: 'system-ui, Arial, sans-serif', direction: 'ltr', unicodeBidi: 'plaintext' }}
+                    fontSize={fs}
+                    style={{ fontFamily: 'system-ui, Arial, sans-serif', direction: 'ltr', unicodeBidi: 'plaintext', ...PAGE_TEXT }}
                   >
                     {badge}
                   </text>
