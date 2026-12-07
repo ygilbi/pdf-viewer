@@ -75,7 +75,9 @@
     ; Only the progress and Cancel here: no greyed-out Back / Next, no branding line.
     ShowWindow $mui.Button.Back ${SW_HIDE}
     ShowWindow $mui.Button.Next ${SW_HIDE}
+    ; The corner "PDF Viewer x.y.z" is two controls (1028 + its etched copy 1256): hide both.
     ShowWindow $mui.Branding.Text ${SW_HIDE}
+    ShowWindow $mui.Branding.Background ${SW_HIDE}
     ShowWindow $mui.Line.Standard ${SW_HIDE}
     FindWindow $0 "#32770" "" $HWNDPARENT
     SetCtlColors $0 "${PDFV_FG}" "${PDFV_BG}"

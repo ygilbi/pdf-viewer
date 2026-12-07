@@ -1,7 +1,7 @@
 {
   "name": "pdf-viewer",
   "productName": "PDF Viewer",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "description": "PDF Viewer",
   "author": "ygilbi",
