@@ -142,6 +142,10 @@ describe('middleware.ts', () => {
     expect(re.test('about')).toBe(false);
     expect(shouldGate('/')).toBe(true);
   });
+  it('keeps the Google Search Console ownership file public, extension-less too (cleanUrls)', () => {
+    for (const p of ['/google110544ebf177b906', '/google110544ebf177b906.html']) expect(shouldGate(p)).toBe(false);
+    expect(shouldGate('/googlefoo')).toBe(true);
+  });
   it('declares a matcher for the app HTML only', () => {
     expect(middlewareConfig.matcher).toContain('/');
     expect(middlewareConfig.matcher).toContain('/index.html');

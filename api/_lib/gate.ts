@@ -15,6 +15,8 @@ const GATED_EXACT = new Set(['/', '/index.html', '/welcome', '/welcome.html']);
  */
 export function shouldGate(pathname: string): boolean {
   if (GATED_EXACT.has(pathname)) return true;
+  // Google Search Console ownership file (cleanUrls serves /googleXXXX.html as /googleXXXX).
+  if (/^\/google[0-9a-f]{16}(?:\.html)?$/.test(pathname)) return false;
   if (PUBLIC_EXACT.has(pathname)) return false;
   if (PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))) return false;
   const last = pathname.slice(pathname.lastIndexOf('/') + 1);
