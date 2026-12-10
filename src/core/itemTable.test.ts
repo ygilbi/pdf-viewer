@@ -81,3 +81,26 @@ describe('items table', () => {
     expect(e.m2).toBeCloseTo(1, 6);
   });
 });
+
+describe('items table: the same item on several floors', () => {
+  const floors: AreaMeasurement[] = [1, 2, 3].map((page) => ({
+    id: `w${page}`, page, kind: 'count', label: `פריט ${page}`, color: '#000', category: 'win', itemName: page === 2 ? ' w1 ' : 'W1',
+    points: Array.from({ length: page + 1 }, (_, i) => ({ x: i, y: i })),
+    ...(page === 3 ? { system: 'קליל 4400', extra: 'זכוכית בטיחותית' } : {}),
+  }));
+  const other: AreaMeasurement = { id: 'd', page: 2, kind: 'count', label: 'פריט 9', color: '#000', category: 'win', itemName: 'D1', points: [{ x: 0, y: 0 }] };
+  it('shows one row per item with the total of all floors', () => {
+    const t = buildItemTable([...floors, other], {}, cats);
+    const rows = t.groups[0].rows;
+    expect(rows.map((r) => [r.name, r.qtyText])).toEqual([['W1', '9'], ['D1', '1']]); // 2 + 3 + 4
+    expect(rows[0].ids).toEqual(['w1', 'w2', 'w3']);
+    expect(rows[0].pages).toEqual([1, 2, 3]);
+    expect(rows[0].system).toBe('קליל 4400');
+    expect(rows[0].extra).toBe('זכוכית בטיחותית');
+    expect(t.groups[0].subtotal.units).toBe(10);
+  });
+  it('keeps items of different categories apart', () => {
+    const t = buildItemTable([floors[0], { ...floors[1], category: 'cw' }], {}, cats);
+    expect(t.groups.map((g) => g.rows.length)).toEqual([1, 1]);
+  });
+});

@@ -826,15 +826,28 @@ export function newId(): string {
 }
 
 /**
- * Text inside each marker circle of a count group: the item number only — its schedule code
- * (e.g. "W1") when set, otherwise the number at the end of its label ("פריט 3" → "3"), otherwise
- * the label itself. Quantities (×n) are shown in the summaries, not on the drawing.
+ * Text inside each marker circle of a count group: a short item name / number — never the quantity
+ * (×n is shown in the summaries). The name typed in the items table wins (renaming an item there
+ * renames its markers), then the schedule code (e.g. "W1"), then the label ("פריט 3" → "3").
  */
-export function countBadge(m: { label: string; item?: { code?: unknown } }): string {
-  const code = typeof m.item?.code === 'string' ? m.item.code.trim() : '';
-  if (code) return code;
-  const n = /(\d+)\s*$/.exec(m.label)?.[1];
-  return n ?? (m.label.trim() || '•');
+export function countBadge(m: { label: string; item?: { code?: unknown }; itemName?: string }): string {
+  return badgeText(m.itemName) || badgeText(typeof m.item?.code === 'string' ? m.item.code : '', true) || badgeText(m.label) || '•';
+}
+
+/**
+ * Short marker text from a name: the last word with a digit ("חלון W5" → "W5", "פריט 3" → "3"),
+ * else the whole name when it is short ("חלון", "D2a"), else its first word cut to 4 characters.
+ * `whole` keeps the text as typed (item codes).
+ */
+export function badgeText(name: string | undefined | null, whole = false): string {
+  const t = (name ?? '').trim().replace(/\s+/g, ' ');
+  if (!t) return '';
+  if (whole) return t;
+  const words = t.split(' ');
+  const numbered = [...words].reverse().find((w) => /\d/.test(w) && [...w].length <= 6);
+  if (numbered) return numbered;
+  if ([...t].length <= 4) return t;
+  return [...words[0]].slice(0, 4).join('');
 }
 
 /** Font size factor so a badge fits its circle (1 = up to two characters). */

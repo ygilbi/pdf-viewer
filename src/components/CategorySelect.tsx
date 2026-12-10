@@ -1,4 +1,5 @@
 import { useViewer } from '../state/store';
+import { historyGroup } from '../state/history';
 import { UNCATEGORIZED_LABEL } from '../core/measurementEngine';
 
 const NEW = '__new__';
@@ -57,8 +58,8 @@ export function ActiveCategorySelect({ disabled }: { disabled?: boolean }) {
   );
 }
 
-/** Small per-measurement category select (panel rows). */
-export function MeasurementCategorySelect({ id, value }: { id: string; value: string }) {
+/** Small per-measurement category select (panel rows). `ids`: apply to all of them (an items-table row merging several floors). */
+export function MeasurementCategorySelect({ id, value, ids }: { id: string; value: string; ids?: string[] }) {
   const categories = useViewer((s) => s.categories);
   const setCategory = useViewer((s) => s.setMeasurementCategory);
   const known = !value || categories.some((c) => c.id === value);
@@ -71,10 +72,12 @@ export function MeasurementCategorySelect({ id, value }: { id: string; value: st
       onKeyDown={(e) => e.stopPropagation()}
       onChange={(e) => {
         const v = e.target.value;
+        const all = ids && ids.length ? ids : [id];
+        const apply = (cat: string | null) => historyGroup(() => all.forEach((x) => setCategory(x, cat)));
         if (v === NEW) {
           const nid = promptNewCategory();
-          if (nid) setCategory(id, nid);
-        } else setCategory(id, v || null);
+          if (nid) apply(nid);
+        } else apply(v || null);
       }}
       className="h-5 max-w-[6.5rem] shrink-0 rounded border border-slate-700 bg-slate-900 px-0.5 text-[10px] text-slate-300 focus:border-sky-500 focus:outline-none"
     >

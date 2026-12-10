@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUi } from '../state/uiStore';
 import { useViewer } from '../state/store';
+import { quickCopyMarkers, useMarkerClip } from '../state/markerClipboardStore';
 import { getPdfClient, getPageSnapGeometry, getPageText } from '../core/pdfClient';
 import { SNAP_INTERSECTION, SNAP_MIDPOINT, SnapIndex, nearestExtra, pickSnap, projectOnRay, type SnapHit } from '../core/snapIndex';
 import { useSnap } from '../state/snapStore';
@@ -909,6 +910,15 @@ export default function ViewerCanvas() {
           s.selectCalibration(s.currentPage);
           return;
         }
+        // Shift+click on a count marker picks / unpicks that single marker (to copy it to other floors).
+        if (edit && shift && hit && hitKind === 'count') {
+          const idx = nearestVertex(raw, hit.points, VERTEX_PX / vp.zoom);
+          if (idx >= 0) {
+            useMarkerClip.getState().toggleMarker(hit.id, idx);
+            return;
+          }
+        }
+        if (!shift) useMarkerClip.getState().clearSelection();
         s.select(hit ? hit.id : null);
         if (!hit && s.selectedCalibration != null) s.selectCalibration(null);
         return;
@@ -1623,6 +1633,20 @@ export default function ViewerCanvas() {
         }
         return;
       }
+      // Ctrl+C / Ctrl+V: copy count markers to other floors, pasted in place (edit mode only; a text
+      // selection keeps the browser's own copy).
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.code === 'KeyC' || e.code === 'KeyV') && useUi.getState().editMode) {
+        const textSel = window.getSelection()?.toString() ?? '';
+        if (e.code === 'KeyC' && !textSel) {
+          if (quickCopyMarkers()) e.preventDefault();
+          return;
+        }
+        if (e.code === 'KeyV' && useMarkerClip.getState().clip) {
+          e.preventDefault();
+          useMarkerClip.getState().openDialog('paste');
+          return;
+        }
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       let handled = true;
       switch (e.code) {
@@ -1648,6 +1672,7 @@ export default function ViewerCanvas() {
             gesture = { kind: 'none' };
           }
           rectMode = false;
+          useMarkerClip.getState().clearSelection();
           if (s.tool !== 'pan') s.setTool('pan'); // also clears the draft
           else if (s.draft.length) s.setDraft([]);
           else if (s.selectedId) s.select(null);

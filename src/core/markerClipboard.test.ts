@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { buildClipItems, clipMarkerCount, itemIdentity, parseClip, planPaste, type MarkerClip } from './markerClipboard';
+import type { AreaMeasurement } from './types';
+
+const W1: AreaMeasurement = {
+  id: 'g1', page: 1, kind: 'count', label: 'פריט 1', color: '#f00', category: 'win', itemName: 'W1',
+  points: [{ x: 10, y: 10 }, { x: 20, y: 20 }, { x: 30, y: 30 }],
+};
+const D1: AreaMeasurement = { id: 'g2', page: 1, kind: 'count', label: 'פריט 2', color: '#0f0', category: 'door', itemName: 'D1', points: [{ x: 50, y: 50 }] };
+const area: AreaMeasurement = { id: 'a', page: 1, kind: 'area', label: 'שטח', color: '#000', points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }] };
+let n = 0;
+const makeId = () => `new${++n}`;
+
+describe('marker clipboard: copy', () => {
+  it('copies whole items and single picked markers of the page only', () => {
+    const items = buildClipItems([W1, D1, area, { ...W1, id: 'other', page: 2 }], 1, ['g2'], { g1: [2, 0, 0, 9] });
+    expect(items).toHaveLength(2);
+    expect(items[0].points).toEqual([{ x: 10, y: 10 }, { x: 30, y: 30 }]); // picked 0 and 2, sorted, invalid 9 dropped
+    expect(items[0].props.itemName).toBe('W1');
+    expect(items[1].points).toEqual(D1.points);
+    expect((items[0].props as Partial<AreaMeasurement>).id).toBeUndefined();
+  });
+  it('never copies areas, temp groups or other pages', () => {
+    expect(buildClipItems([area, { ...W1, temp: true }], 1, ['a', 'g1'])).toEqual([]);
+  });
+});
+
+describe('marker clipboard: paste in place', () => {
+  const items = buildClipItems([W1, D1], 1, ['g1', 'g2']);
+  it('creates new groups at the same coordinates on an empty page', () => {
+    const plan = planPaste(items, 3, [], { width: 100, height: 100 }, makeId);
+    expect(plan.placed).toBe(4);
+    expect(plan.skipped).toBe(0);
+    expect(plan.add.map((m) => [m.page, m.itemName, m.points.length])).toEqual([[3, 'W1', 3], [3, 'D1', 1]]);
+    expect(plan.add[0].points).toEqual(W1.points);
+    expect(plan.add[0].id).not.toBe('g1');
+  });
+  it('adds to the same item already on the page and skips markers already there', () => {
+    const there: AreaMeasurement = { ...W1, id: 'p3', page: 3, label: 'פריט 7', points: [{ x: 20.3, y: 20 }, { x: 90, y: 90 }] };
+    const plan = planPaste(items, 3, [there], { width: 100, height: 100 }, makeId);
+    expect(plan.extend).toEqual([{ id: 'p3', points: [{ x: 20.3, y: 20 }, { x: 90, y: 90 }, { x: 10, y: 10 }, { x: 30, y: 30 }] }]);
+    expect(plan.add.map((m) => m.itemName)).toEqual(['D1']);
+    expect([plan.placed, plan.skipped]).toEqual([3, 1]);
+  });
+  it('a second paste onto the same page adds nothing', () => {
+    const first = planPaste(items, 3, [], undefined, makeId);
+    const again = planPaste(items, 3, first.add, undefined, makeId);
+    expect([again.placed, again.skipped, again.add.length, again.extend.length]).toEqual([0, 4, 0, 0]);
+  });
+  it('drops markers that fall outside a smaller page', () => {
+    const plan = planPaste(items, 3, [], { width: 25, height: 25 }, makeId);
+    expect(plan.placed).toBe(2);
+    expect(plan.skipped).toBe(2);
+  });
+  it('a different item name or category is a different item', () => {
+    expect(itemIdentity(W1)).toBe(itemIdentity({ ...W1, itemName: '  w1 ' }));
+    expect(itemIdentity(W1)).not.toBe(itemIdentity({ ...W1, category: 'door' }));
+    expect(itemIdentity(W1)).not.toBe(itemIdentity({ ...W1, itemName: 'W2' }));
+  });
+});
+
+describe('marker clipboard: storage', () => {
+  it('round-trips and rejects junk', () => {
+    const clip: MarkerClip = { v: 1, items: buildClipItems([W1], 1, ['g1']), from: { page: 1, docName: 'קרקע.pdf' }, at: 5 };
+    expect(parseClip(JSON.stringify(clip))).toEqual(clip);
+    expect(clipMarkerCount(clip)).toBe(3);
+    expect(parseClip(null)).toBeNull();
+    expect(parseClip('not json')).toBeNull();
+    expect(parseClip(JSON.stringify({ v: 2, items: clip.items }))).toBeNull();
+    expect(parseClip(JSON.stringify({ v: 1, items: [{ props: { label: 'x' }, points: [{ x: 'a', y: 1 }] }] }))).toBeNull();
+  });
+});

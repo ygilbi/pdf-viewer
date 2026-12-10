@@ -24,8 +24,14 @@ export const ITEM_COLUMNS = ['שם פריט', 'קטגוריה', 'מערכת', '�
 export type ItemUnit = 'יח׳' | 'מ״ר' | 'מ׳';
 
 export interface ItemRow {
+  /** First measurement of the row (a row merges the same item on several pages / files: see `ids`). */
   id: string;
+  /** All measurements in the row (one per page / floor; edits apply to all of them). */
+  ids: string[];
+  /** First page the item is on. */
   page: number;
+  /** Every page the item is on (sorted). */
+  pages: number[];
   kind: 'count' | 'area' | 'length';
   name: string;
   categoryKey: string;
@@ -215,7 +221,9 @@ export function buildItemTable(
     const userExtra = trim(m.extra);
     const row: ItemRow = {
       id: m.id,
+      ids: [m.id],
       page: m.page,
+      pages: [m.page],
       kind,
       name: userName || it?.code || m.label,
       categoryKey: key,
@@ -257,8 +265,70 @@ export function buildItemTable(
     const ib = b.key ? (order.get(b.key) ?? 1e6) : 2e6;
     return ia - ib || a.name.localeCompare(b.name, 'he');
   });
-  for (const g of sorted) g.rows.sort((a, b) => a.page - b.page || a.name.localeCompare(b.name, 'he', { numeric: true }));
+  for (const g of sorted) {
+    g.rows = mergeSameItems(g.rows);
+    g.rows.sort((a, b) => a.page - b.page || a.name.localeCompare(b.name, 'he', { numeric: true }));
+  }
   return { groups: sorted, total, uncalibrated };
+}
+
+const sameItemKey = (r: ItemRow) => `${r.kind}|${r.unit}|${r.name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('he')}`;
+
+/**
+ * One row per item: the same item (same kind and name, within a category) on several pages /
+ * files — e.g. W1 on the ground floor and floors A–E — becomes one row whose quantity and m² are
+ * the totals. Text columns come from the first row that has the user's own text.
+ */
+export function mergeSameItems(rows: ItemRow[]): ItemRow[] {
+  const byKey = new Map<string, ItemRow[]>();
+  for (const r of rows) {
+    const k = sameItemKey(r);
+    const list = byKey.get(k);
+    if (list) list.push(r);
+    else byKey.set(k, [r]);
+  }
+  const out: ItemRow[] = [];
+  for (const list of byKey.values()) {
+    if (list.length === 1) {
+      out.push(list[0]);
+      continue;
+    }
+    list.sort((a, b) => a.page - b.page);
+    const first = list[0];
+    const pick = <K extends 'width' | 'height' | 'extra'>(key: K) => (list.find((r) => r.custom[key]) ?? first)[key];
+    const sized = list.find((r) => r.custom.width || r.custom.height) ?? list.find((r) => r.widthM != null || r.heightM != null) ?? first;
+    const known = list.filter((r) => r.qty !== null);
+    const qty = known.length ? known.reduce((n, r) => n + (r.qty as number), 0) : null;
+    const m2s = list.filter((r) => r.m2 !== null);
+    const m2 = m2s.length ? m2s.reduce((n, r) => n + (r.m2 as number), 0) : null;
+    const partial = known.length > 0 && known.length < list.length;
+    const qtyText =
+      qty === null
+        ? first.qtyText
+        : `${first.unit === 'יח׳' ? String(Math.round(qty * 100) / 100) : `${fix2(qty)} ${first.unit}`}${partial ? ' (חלק לא מכויל)' : ''}`;
+    out.push({
+      ...first,
+      ids: list.flatMap((r) => r.ids),
+      pages: [...new Set(list.flatMap((r) => r.pages))].sort((a, b) => a - b),
+      system: (list.find((r) => r.system) ?? first).system,
+      width: pick('width'),
+      height: pick('height'),
+      widthM: sized.widthM,
+      heightM: sized.heightM,
+      qty,
+      qtyText,
+      m2,
+      extra: pick('extra'),
+      custom: {
+        name: list.some((r) => r.custom.name),
+        width: list.some((r) => r.custom.width),
+        height: list.some((r) => r.custom.height),
+        qty: false,
+        extra: list.some((r) => r.custom.extra),
+      },
+    });
+  }
+  return out;
 }
 
 /** Plain rows for CSV / Excel / PDF: header, then per category its rows + a subtotal row, then the total. */

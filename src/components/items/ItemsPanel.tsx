@@ -7,6 +7,7 @@ import { startNewCountItem } from '../shell/CountFinishButton';
 import { openExportDialog } from '../../export/exportUi';
 import type { AreaMeasurement } from '../../core/types';
 import { persistentMeasurements } from '../../core/tempMeasurements';
+import { historyGroup } from '../../state/history';
 
 type TextField = 'itemName' | 'system' | 'widthText' | 'heightText' | 'qtyText' | 'extra';
 
@@ -25,7 +26,7 @@ function useWide(): boolean {
 
 /** Free-text cell: shows the user's text, or the automatic value as a grey hint. */
 function Cell({
-  m,
+  ids,
   field,
   value,
   custom,
@@ -34,7 +35,8 @@ function Cell({
   multiline = false,
   dir,
 }: {
-  m: string;
+  /** The row's measurements (one per page / floor): read from the first, edits go to all. */
+  ids: string[];
   field: TextField;
   value: string;
   custom: boolean;
@@ -44,6 +46,7 @@ function Cell({
   dir?: 'ltr' | 'rtl';
 }) {
   const isDim = field === 'widthText' || field === 'heightText';
+  const m = ids[0];
   const stored = useViewer((s) => {
     const x = s.measurements.find((y) => y.id === m);
     if (!x) return '';
@@ -61,14 +64,21 @@ function Cell({
     onChange: (e: { target: { value: string } }) => {
       const v = e.target.value || undefined;
       const s = useViewer.getState();
-      if (!isDim) return s.updateMeasurement(m, { [field]: v });
-      // Width / height: store both (moving an older "גודל" value into the two fields).
-      const x = s.measurements.find((y) => y.id === m);
-      const cur = x ? itemSizeText(x) : { w: '', h: '' };
-      s.updateMeasurement(m, {
-        widthText: field === 'widthText' ? v : cur.w || undefined,
-        heightText: field === 'heightText' ? v : cur.h || undefined,
-        sizeText: undefined,
+      historyGroup(() => {
+        for (const id of ids) {
+          if (!isDim) {
+            s.updateMeasurement(id, { [field]: v });
+            continue;
+          }
+          // Width / height: store both (moving an older "גודל" value into the two fields).
+          const x = useViewer.getState().measurements.find((y) => y.id === id);
+          const cur = x ? itemSizeText(x) : { w: '', h: '' };
+          s.updateMeasurement(id, {
+            widthText: field === 'widthText' ? v : cur.w || undefined,
+            heightText: field === 'heightText' ? v : cur.h || undefined,
+            sizeText: undefined,
+          });
+        }
       });
     },
     onKeyDown: (e: React.KeyboardEvent) => e.stopPropagation(),
@@ -95,10 +105,40 @@ function totals(t: ItemSubtotal): string {
   return [formatQtySubtotal(t), m2 && `${m2} מ״ר`].filter(Boolean).join(' · ') || '—';
 }
 
+/** Shows the item on the drawing; a row on several pages goes to the next of them on each click. */
 function goTo(r: ItemRow) {
   const s = useViewer.getState();
-  if (s.currentPage !== r.page) s.setPage(r.page);
-  s.select(r.id);
+  const i = r.pages.indexOf(s.currentPage);
+  const page = i >= 0 ? r.pages[(i + 1) % r.pages.length] : r.page;
+  const id = r.ids.find((x) => s.measurements.find((m) => m.id === x)?.page === page) ?? r.id;
+  if (s.currentPage !== page) s.setPage(page);
+  s.select(id);
+}
+
+/** "1, 3–5" */
+function pagesText(pages: number[]): string {
+  const out: string[] = [];
+  for (let i = 0; i < pages.length; i++) {
+    let j = i;
+    while (j + 1 < pages.length && pages[j + 1] === pages[j] + 1) j++;
+    out.push(j > i + 1 ? `${pages[i]}–${pages[j]}` : j === i + 1 ? `${pages[i]}, ${pages[j]}` : String(pages[i]));
+    i = j;
+  }
+  return out.join(', ');
+}
+
+/** Quantity cell: editable for one page; a total over several pages is read-only (edit it per page). */
+function QtyCell({ r, className = '' }: { r: ItemRow; className?: string }) {
+  if (r.ids.length === 1) return <Cell ids={r.ids} field="qtyText" value={r.qtyText} custom={r.custom.qty} label="כמות" className={className} />;
+  return (
+    <div
+      data-testid="item-qty-total"
+      title={`סה״כ מ-${r.ids.length} עמודים / קומות (עמ׳ ${pagesText(r.pages)})`}
+      className={'px-1.5 py-1 text-[13px] font-semibold tabular-nums text-slate-100 ' + className}
+    >
+      {r.qtyText}
+    </div>
+  );
 }
 
 function RowActions({ r }: { r: ItemRow }) {
@@ -107,15 +147,19 @@ function RowActions({ r }: { r: ItemRow }) {
       <button
         type="button"
         onClick={() => goTo(r)}
-        title={`הצג בשרטוט (עמוד ${r.page})`}
+        title={r.pages.length > 1 ? `הצג בשרטוט — לחיצה עוברת לעמוד הבא (עמ׳ ${pagesText(r.pages)})` : `הצג בשרטוט (עמוד ${r.page})`}
+        data-testid="item-pages"
         className="rounded px-1.5 py-1 text-[11px] text-sky-300 hover:bg-slate-700"
       >
-        עמ׳ {r.page}
+        עמ׳ {pagesText(r.pages)}
       </button>
       <button
         type="button"
-        onClick={() => useViewer.getState().removeMeasurement(r.id)}
-        title="מחק את הפריט והסימון שלו בשרטוט (Ctrl+Z לביטול)"
+        onClick={() => {
+          if (r.ids.length > 1 && !window.confirm(`למחוק את ${r.name} מכל ${r.pages.length} העמודים (${pagesText(r.pages)})?`)) return;
+          historyGroup(() => r.ids.forEach((id) => useViewer.getState().removeMeasurement(id)));
+        }}
+        title={r.ids.length > 1 ? 'מחק את הפריט וסימוניו בכל העמודים (Ctrl+Z לביטול)' : 'מחק את הפריט והסימון שלו בשרטוט (Ctrl+Z לביטול)'}
         aria-label="מחק פריט"
         data-testid="item-delete"
         className="rounded px-1.5 py-1 text-slate-400 hover:bg-slate-700 hover:text-red-300"
@@ -206,14 +250,14 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
               <tbody key={g.key} data-testid="items-group">
                 {g.rows.map((r) => (
                   <tr key={r.id} className="border-b border-slate-700/60 align-top" data-testid="items-row">
-                    <td className="w-[15%] p-1"><Cell m={r.id} field="itemName" value={r.name} custom={r.custom.name} label="שם פריט" /></td>
-                    <td className="w-[12%] p-1"><MeasurementCategorySelect id={r.id} value={r.categoryKey} /></td>
-                    <td className="w-[12%] p-1"><Cell m={r.id} field="system" value={r.system} custom={!!r.system} label="מערכת" /></td>
-                    <td className="w-[8%] p-1"><Cell m={r.id} field="widthText" value={r.width} custom={r.custom.width} label="רוחב" className="text-center" dir="ltr" /></td>
-                    <td className="w-[8%] p-1"><Cell m={r.id} field="heightText" value={r.height} custom={r.custom.height} label="גובה" className="text-center" dir="ltr" /></td>
+                    <td className="w-[15%] p-1"><Cell ids={r.ids} field="itemName" value={r.name} custom={r.custom.name} label="שם פריט" /></td>
+                    <td className="w-[12%] p-1"><MeasurementCategorySelect id={r.id} ids={r.ids} value={r.categoryKey} /></td>
+                    <td className="w-[12%] p-1"><Cell ids={r.ids} field="system" value={r.system} custom={!!r.system} label="מערכת" /></td>
+                    <td className="w-[8%] p-1"><Cell ids={r.ids} field="widthText" value={r.width} custom={r.custom.width} label="רוחב" className="text-center" dir="ltr" /></td>
+                    <td className="w-[8%] p-1"><Cell ids={r.ids} field="heightText" value={r.height} custom={r.custom.height} label="גובה" className="text-center" dir="ltr" /></td>
                     <td className="w-[8%] p-1 pt-2 text-center font-mono tabular-nums text-slate-300" data-testid="item-m2">{formatM2(r.m2) || '—'}</td>
-                    <td className="w-[10%] p-1"><Cell m={r.id} field="qtyText" value={r.qtyText} custom={r.custom.qty} label="כמות" className="text-center" /></td>
-                    <td className="p-1"><Cell m={r.id} field="extra" value={r.extra} custom={r.custom.extra} label="מידע נוסף" multiline /></td>
+                    <td className="w-[10%] p-1"><QtyCell r={r} className="text-center" /></td>
+                    <td className="p-1"><Cell ids={r.ids} field="extra" value={r.extra} custom={r.custom.extra} label="מידע נוסף" multiline /></td>
                     <td className="w-px p-1"><RowActions r={r} /></td>
                   </tr>
                 ))}
@@ -236,22 +280,22 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
                 {g.rows.map((r) => (
                   <div key={r.id} className="mb-2 space-y-1 rounded-lg border border-slate-700 bg-slate-900/40 p-2" data-testid="items-row">
                     <div className="flex items-center gap-1">
-                      <Cell m={r.id} field="itemName" value={r.name} custom={r.custom.name} label="שם פריט" className="font-semibold" />
+                      <Cell ids={r.ids} field="itemName" value={r.name} custom={r.custom.name} label="שם פריט" className="font-semibold" />
                       <RowActions r={r} />
                     </div>
                     <div className="grid grid-cols-2 gap-x-1 gap-y-1.5">
-                      <Labeled text="קטגוריה"><MeasurementCategorySelect id={r.id} value={r.categoryKey} /></Labeled>
-                      <Labeled text="מערכת"><Cell m={r.id} field="system" value={r.system} custom={!!r.system} label="מערכת" /></Labeled>
-                      <Labeled text="רוחב (ס״מ)"><Cell m={r.id} field="widthText" value={r.width} custom={r.custom.width} label="רוחב (ס״מ)" dir="ltr" /></Labeled>
-                      <Labeled text="גובה (ס״מ)"><Cell m={r.id} field="heightText" value={r.height} custom={r.custom.height} label="גובה (ס״מ)" dir="ltr" /></Labeled>
-                      <Labeled text="כמות"><Cell m={r.id} field="qtyText" value={r.qtyText} custom={r.custom.qty} label="כמות" /></Labeled>
+                      <Labeled text="קטגוריה"><MeasurementCategorySelect id={r.id} ids={r.ids} value={r.categoryKey} /></Labeled>
+                      <Labeled text="מערכת"><Cell ids={r.ids} field="system" value={r.system} custom={!!r.system} label="מערכת" /></Labeled>
+                      <Labeled text="רוחב (ס״מ)"><Cell ids={r.ids} field="widthText" value={r.width} custom={r.custom.width} label="רוחב (ס״מ)" dir="ltr" /></Labeled>
+                      <Labeled text="גובה (ס״מ)"><Cell ids={r.ids} field="heightText" value={r.height} custom={r.custom.height} label="גובה (ס״מ)" dir="ltr" /></Labeled>
+                      <Labeled text="כמות"><QtyCell r={r} /></Labeled>
                     </div>
                     {r.m2 ? (
                       <div className="px-1 text-[12px] text-slate-400" data-testid="item-m2">
                         שטח: <span className="font-mono tabular-nums text-slate-200">{formatM2(r.m2)} מ״ר</span>
                       </div>
                     ) : null}
-                    <Cell m={r.id} field="extra" value={r.extra} custom={r.custom.extra} label="מידע נוסף" multiline />
+                    <Cell ids={r.ids} field="extra" value={r.extra} custom={r.custom.extra} label="מידע נוסף" multiline />
                   </div>
                 ))}
                 <div className="flex items-center justify-between rounded-lg bg-slate-900/80 px-2 py-1.5 text-xs font-semibold text-sky-200" data-testid="items-subtotal">

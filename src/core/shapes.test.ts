@@ -37,6 +37,14 @@ describe('count badge', () => {
     expect(countBadge({ label: 'פריט 12' })).toBe('12');
     expect(countBadge({ label: 'חלון' })).toBe('חלון');
   });
+  it('follows the name typed in the items table (renaming an item renames its markers)', () => {
+    expect(countBadge({ label: 'פריט 3', item: { code: 'W1' }, itemName: 'W7' })).toBe('W7');
+    expect(countBadge({ label: 'פריט 3', itemName: 'חלון הזזה D4' })).toBe('D4');
+    expect(countBadge({ label: 'פריט 3', itemName: 'דלת' })).toBe('דלת');
+    expect(countBadge({ label: 'פריט 3', itemName: 'ויטרינה גדולה' })).toBe('ויטר');
+    expect(countBadge({ label: 'פריט 3', itemName: '  ' })).toBe('3');
+    expect(countBadge({ label: 'W5' })).toBe('W5');
+  });
   it('shrinks long badges', () => {
     expect(badgeFontScale('W1')).toBe(1);
     expect(badgeFontScale('CW-12')).toBeLessThan(0.6);

@@ -1,4 +1,5 @@
 import { memo, useMemo, type ReactNode, type Ref } from 'react';
+import { useMarkerClip } from '../../state/markerClipboardStore';
 import type { AreaMeasurement, Calibration, Point, Rect, ToolId } from '../../core/types';
 import {
   DEFAULT_STROKE_WIDTH,
@@ -164,6 +165,8 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
   const W = Math.ceil(width);
   const H = Math.ceil(height);
   const ppm = calibration?.pixelsPerMeter;
+  // Count markers picked with Shift+click for copy (Ctrl+C) to other floors.
+  const markerSel = useMarkerClip((s) => s.sel);
 
   // Live geometry (vertex drag) + paint order + net areas. Recomputed only when
   // measurement data changes — never on pan/zoom.
@@ -253,6 +256,9 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
                 // with an em offset could be laid out at a stale size and slip out of the circle.
                 <g key={i} data-testid="count-marker" style={{ transform: `translate(${p.x}px, ${p.y}px) scale(var(--inv-zoom, 1))` }}>
                   {selected && <circle cx={0} cy={0} r={MARKER_R + 2.5} fill="none" stroke="#0f172a" strokeWidth={1.5} />}
+                  {markerSel[m.id]?.includes(i) && (
+                    <circle data-testid="count-marker-picked" cx={0} cy={0} r={MARKER_R + 5} fill="none" stroke="#0284c7" strokeWidth={3} strokeDasharray="4 2" />
+                  )}
                   <circle cx={0} cy={0} r={MARKER_R} fill={m.color} fillOpacity={0.9} stroke="#fff" strokeWidth={1.75} />
                   <text
                     x={0}

@@ -10,6 +10,7 @@ import { FloatingChrome } from './FloatingChrome';
 import { LinkBackButton } from './LinkBackButton';
 import { CountFinishButton } from './CountFinishButton';
 import { SelectionDeleteButton } from './SelectionDeleteButton';
+import { MarkerClipboardUi } from './MarkerClipboardUi';
 import { HintPanel } from './HintPanel';
 import { SearchHost } from '../text/searchControls';
 import { openExportDialog, useExportUi } from '../../export/exportUi';
@@ -133,6 +134,7 @@ export function ViewerShell(_props: { onOpenFile(file: File): void }) {
         <LinkBackButton />
         <CountFinishButton />
         <SelectionDeleteButton />
+        <MarkerClipboardUi />
         <HintPanel />
         {!editMode ? (
           <CleanDock compact={compact} />
