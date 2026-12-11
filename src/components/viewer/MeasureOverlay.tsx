@@ -43,6 +43,7 @@ import {
   polylineMidpoint,
   badgeFontScale,
   countBadge,
+  displayLabel,
 } from '../../core/measurementEngine';
 
 /**
@@ -327,7 +328,7 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
                   <circle key={i} cx={p.x} cy={p.y} fill={m.color} style={{ r: px(3) }} />
                 ))}
               <text x={mid.x} y={mid.y} dy="-0.5em" textAnchor="middle" fill="#111827" style={labelStyle(12)}>
-                <tspan fontWeight={600}>{m.label}</tspan>
+                <tspan fontWeight={600}>{displayLabel(m)}</tspan>
                 {len && <tspan> · {len}</tspan>}
               </text>
               {handles}
@@ -358,7 +359,7 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
             />
             <text x={c.x} y={c.y} textAnchor="middle" fill={deduct ? '#9f1239' : '#111827'} style={labelStyle(deduct ? 11 : 13)}>
               <tspan x={c.x} dy={lines.length ? `${-0.15 - 0.625 * (lines.length - 1)}em` : '0.35em'} fontWeight={600}>
-                {m.label}
+                {displayLabel(m)}
               </tspan>
               {lines.map((t, i) => (
                 <tspan key={i} x={c.x} dy="1.25em" fontWeight={i === 1 ? 600 : undefined}>

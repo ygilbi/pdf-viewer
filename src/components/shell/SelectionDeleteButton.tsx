@@ -1,5 +1,7 @@
 import { useViewer } from '../../state/store';
 import { useUi } from '../../state/uiStore';
+import { displayLabel } from '../../core/measurementEngine';
+import { SelectionItemName } from './SelectionItemName';
 
 /**
  * "🗑 מחק …" for the selected element (edit mode): a measurement, markup, signature or the page's
@@ -14,8 +16,9 @@ export function SelectionDeleteButton() {
     if (s.selectedCalibration != null && s.selectedCalibration === s.currentPage && s.calibrations[s.currentPage]) return 'קו הכיול';
     if (!s.selectedId || s.tool === 'count') return null; // count tool: the selected group is being marked ("סיום")
     const m = s.measurements.find((x) => x.id === s.selectedId && x.page === s.currentPage);
-    return m ? m.label || 'הפריט' : null;
+    return m ? displayLabel(m) || 'הפריט' : null;
   });
+  const selId = useViewer((s) => (s.draft.length || s.tool === 'count' ? null : s.selectedId));
   if (!editMode || !label) return null;
   const isCal = label === 'קו הכיול';
   const del = () => {
@@ -24,7 +27,8 @@ export function SelectionDeleteButton() {
     else if (s.selectedId) s.removeMeasurement(s.selectedId);
   };
   return (
-    <div className="pointer-events-none flex justify-center" data-viewer-ui>
+    <div className="pointer-events-none flex flex-wrap justify-center gap-2" data-viewer-ui>
+      {!isCal && selId && <SelectionItemName id={selId} />}
       <button
         type="button"
         dir="rtl"

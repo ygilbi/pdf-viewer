@@ -37,6 +37,7 @@ import {
   polylineMidpoint,
   badgeFontScale,
   countBadge,
+  displayLabel,
 } from '../core/measurementEngine';
 import {
   DEFAULT_STROKE_WIDTH,
@@ -194,7 +195,7 @@ function drawTakeoff(c: Ctx, ms: AreaMeasurement[], ppm: number | null, nets: Re
       path(c, polyD(pts, true), { fill: col, opacity: 0.22, stroke: col, width: 1.4 * s, round: true });
       const net = nets.get(m.id);
       const area = net ? (net.deductM2 > 0 ? `נטו ${formatArea(net.netM2)}` : formatArea(net.grossM2)) : 'לא מכויל';
-      labels.push(() => label(c, [{ t: m.label, bold: true }, { t: area }], centroid(pts), col));
+      labels.push(() => label(c, [{ t: displayLabel(m), bold: true }, { t: area }], centroid(pts), col));
     } else if (kind === 'deduct' && pts.length >= 3) {
       path(c, polyD(pts, true), { fill: col, opacity: 0.16 });
       const segs = hatchSegments(pts, 5 * s);
@@ -204,7 +205,7 @@ function drawTakeoff(c: Ctx, ms: AreaMeasurement[], ppm: number | null, nets: Re
       }
       path(c, polyD(pts, true), { stroke: col, width: 1.1 * s, round: true });
       const a = ppm ? `-${formatArea(polygonAreaM2(m.points, ppm))}` : 'לא מכויל';
-      labels.push(() => label(c, [{ t: m.label, bold: true }, { t: a }], centroid(pts), col));
+      labels.push(() => label(c, [{ t: displayLabel(m), bold: true }, { t: a }], centroid(pts), col));
     } else if (kind === 'length' && pts.length >= 2) {
       path(c, polyD(pts, false), { stroke: col, width: 1.6 * s, round: true });
       for (const [p, q] of [
@@ -218,7 +219,7 @@ function drawTakeoff(c: Ctx, ms: AreaMeasurement[], ppm: number | null, nets: Re
       }
       const l = ppm ? formatLength(polylineLengthMeters(m.points, ppm)) : 'לא מכויל';
       const mid = polylineMidpoint(pts);
-      labels.push(() => label(c, [{ t: `${m.label}: ${l}`, bold: false }], { x: mid.x, y: mid.y - 9 * s }, col));
+      labels.push(() => label(c, [{ t: `${displayLabel(m)}: ${l}`, bold: false }], { x: mid.x, y: mid.y - 9 * s }, col));
     } else if (kind === 'count' && pts.length >= 1) {
       const r = 5.5 * s;
       // Item number only in each circle; quantities are in the summary page.

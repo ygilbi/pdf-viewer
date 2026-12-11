@@ -293,6 +293,14 @@ export const KIND_LABELS: Record<AnyKind, string> = {
   signature: 'חתימה',
 };
 
+/**
+ * Name shown on the drawing / in exports: the item name the user gave (a curtain wall or cladding
+ * area named "CW-1") replaces the auto label ("חזית 3"). `label` itself is kept for auto-numbering.
+ */
+export function displayLabel(m: { label: string; itemName?: string }): string {
+  return m.itemName?.trim() || m.label;
+}
+
 /** Label prefix for auto-numbered measurements of each kind ("חזית 3", "פתח 1", "קו 2"). */
 export const KIND_LABEL_PREFIX: Record<AnyKind, string> = {
   area: 'חזית',
@@ -751,8 +759,8 @@ export function buildMeasurementRows(
     const key = categoryKey(m);
     const cat = key ? categoryName(key, categories) : '';
     const parentId = assignment.get(m.id);
-    const parent = parentId ? (byId.get(parentId)?.label ?? '') : '';
-    rows.push([i + 1, KIND_LABELS[kind], m.label, cat, m.page, area, perim, len, qty, m.points.length, parent, dims, itemArea, formatDetails(m)]);
+    const parent = parentId ? displayLabel(byId.get(parentId) ?? { label: '' }) : '';
+    rows.push([i + 1, KIND_LABELS[kind], displayLabel(m), cat, m.page, area, perim, len, qty, m.points.length, parent, dims, itemArea, formatDetails(m)]);
   });
   const anyItems = measurements.some((m) => itemOf(m));
   const itemCells = (t: MeasurementSummary): string[] =>

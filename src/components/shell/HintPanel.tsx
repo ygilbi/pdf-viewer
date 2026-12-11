@@ -8,7 +8,7 @@ const SNAP_TOOLS = new Set<string>(['area', 'deduct', 'length', 'calibrate', 're
 import { useMarkup } from '../../state/markupStore';
 import { useCountFlow } from '../../state/countFlow';
 import { useSearch } from '../../text/searchStore';
-import { kindOf } from '../../core/measurementEngine';
+import { displayLabel, kindOf } from '../../core/measurementEngine';
 import { IconX } from '../ui/icons';
 import { computeHint } from './hints';
 import { useMedia } from './layout';
@@ -48,7 +48,7 @@ export function HintPanel() {
   const selectedLabel = useViewer((s) => {
     if (!s.selectedId) return null;
     const m = s.measurements.find((x) => x.id === s.selectedId && x.page === s.currentPage);
-    return m ? m.label : null;
+    return m ? displayLabel(m) : null;
   });
   const activeCountLabel = useViewer((s) => {
     if (s.tool !== 'count' || !s.selectedId) return null;

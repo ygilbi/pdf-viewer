@@ -17,6 +17,7 @@ import {
   kindOf,
   isMarkupKind,
   nextLabelNumber,
+  displayLabel,
   polylineLengthMeters,
   polylineMidpoint,
   computePixelsPerMeter,
@@ -716,5 +717,23 @@ describe('item dimensions (count groups)', () => {
     expect(lines[2]).toBe('2,ספירה,D1,חלונות,9,,,,2,2,,90×210,3.78,');
     expect(lines[3]).toBe(',,סה״כ חלונות,חלונות,,0.00,,0.00,14,,,,28.98,');
     expect(lines[lines.length - 1]).toBe(',,סה״כ כמות,,,,,,14,,,,28.98,');
+  });
+});
+
+describe('displayLabel (named curtain wall / cladding area)', () => {
+  const cal: Calibration = { pixelsPerMeter: 10, p1: { x: 0, y: 0 }, p2: { x: 10, y: 0 }, meters: 1 };
+  const sq = [{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 20 }, { x: 0, y: 20 }];
+  it('shows the item name instead of the auto label, falls back when blank', () => {
+    expect(displayLabel({ label: 'חזית 1', itemName: 'CW-1' })).toBe('CW-1');
+    expect(displayLabel({ label: 'חזית 1', itemName: '  ' })).toBe('חזית 1');
+    expect(displayLabel({ label: 'חזית 1' })).toBe('חזית 1');
+  });
+  it('measurements table uses the item name; auto-numbering still counts the original label', () => {
+    const ms: AreaMeasurement[] = [
+      { id: 'a', page: 1, kind: 'area', label: 'חזית 1', itemName: 'חיפוי צפוני', color: '#000', points: sq },
+    ];
+    const rows = buildMeasurementRows(ms, { 1: cal });
+    expect(rows[1][2]).toBe('חיפוי צפוני');
+    expect(nextLabelNumber(ms, 'area')).toBe(2);
   });
 });
