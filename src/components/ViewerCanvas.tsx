@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUi } from '../state/uiStore';
 import { useViewer } from '../state/store';
-import { quickCopyMarkers, useMarkerClip } from '../state/markerClipboardStore';
+import { pasteHere, quickCopyMarkers, useMarkerClip } from '../state/markerClipboardStore';
+import { selectInBox } from '../core/markerClipboard';
 import { getPdfClient, getPageSnapGeometry, getPageText } from '../core/pdfClient';
 import { SNAP_INTERSECTION, SNAP_MIDPOINT, SnapIndex, nearestExtra, pickSnap, projectOnRay, type SnapHit } from '../core/snapIndex';
 import { useSnap } from '../state/snapStore';
@@ -120,7 +121,9 @@ type Gesture =
   | { kind: 'move'; id: number; mid: string; sx: number; sy: number; orig: Point[]; points: Point[]; moved: boolean; only?: number }
   | { kind: 'pinch'; a: number; b: number; dist: number; mx: number; my: number }
   /** Rectangle area / opening by dragging (rectArea tool, or Alt + deduct). */
-  | { kind: 'rect'; id: number; a: Point; mk: 'area' | 'deduct'; sx: number; sy: number; moved: boolean; threshold: number };
+  | { kind: 'rect'; id: number; a: Point; mk: 'area' | 'deduct'; sx: number; sy: number; moved: boolean; threshold: number }
+  /** Shift + drag with the hand in edit mode: selection box for copy (Ctrl+C) to other floors. */
+  | { kind: 'marquee'; id: number; sx: number; sy: number; moved: boolean; threshold: number };
 
 function isTypingTarget(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
@@ -284,6 +287,7 @@ export default function ViewerCanvas() {
   const segmentRef = useRef<SVGLineElement>(null);
   const closingRef = useRef<SVGLineElement>(null);
   const markupRef = useRef<SVGPathElement>(null);
+  const marqueeRef = useRef<HTMLDivElement>(null);
   const textRunRef = useRef<SVGRectElement>(null);
   const ghostRef = useRef<SVGImageElement>(null);
   const snapMarkerRef = useRef<SVGSVGElement>(null);
@@ -804,7 +808,7 @@ export default function ViewerCanvas() {
       const tl = st().tool;
       if (gesture.kind === 'pan' && (gesture.moved || tl === 'pan')) c = 'grabbing';
       else if (gesture.kind === 'vertex' || gesture.kind === 'move') c = 'move';
-      else if (gesture.kind === 'draw' || gesture.kind === 'rect') c = 'crosshair';
+      else if (gesture.kind === 'draw' || gesture.kind === 'rect' || gesture.kind === 'marquee') c = 'crosshair';
       else if (space) c = 'grab';
       else if (hoverVertex()) c = 'move';
       else if (tl === 'pan' && hoverId) c = st().measurements.find((x) => x.id === hoverId)?.kind === 'link' ? 'pointer' : 'move';
@@ -1274,6 +1278,13 @@ export default function ViewerCanvas() {
           return;
         }
       }
+      if (!space && s.tool === 'pan' && e.shiftKey && e.button === 0 && useUi.getState().editMode) {
+        // Shift + drag: selection box (adds to the selection). A Shift+click without moving still
+        // picks / unpicks one count marker (see click()).
+        gesture = { kind: 'marquee', id: e.pointerId, sx: q.x, sy: q.y, moved: false, threshold: e.pointerType === 'touch' ? DRAG_PX_TOUCH : DRAG_PX_MOUSE };
+        updateCursor();
+        return;
+      }
       if (!space && s.tool === 'pan' && useUi.getState().editMode) {
         // Grab a markup annotation to move it (a plain click still selects it). Edit mode only.
         const hit = hitMarkupAt(vp.toPage(q.x, q.y), s.measurements, s.currentPage, vp.zoom);
@@ -1370,6 +1381,20 @@ export default function ViewerCanvas() {
       if (e.altKey !== alt) alt = e.altKey;
       const g = gesture;
       switch (g.kind) {
+        case 'marquee': {
+          if (e.pointerId !== g.id) return;
+          if (!g.moved && Math.hypot(q.x - g.sx, q.y - g.sy) < g.threshold) return;
+          g.moved = true;
+          const box = marqueeRef.current;
+          if (box) {
+            box.style.display = 'block';
+            box.style.left = `${Math.min(g.sx, q.x)}px`;
+            box.style.top = `${Math.min(g.sy, q.y)}px`;
+            box.style.width = `${Math.abs(q.x - g.sx)}px`;
+            box.style.height = `${Math.abs(q.y - g.sy)}px`;
+          }
+          return;
+        }
         case 'pinch': {
           if (e.pointerId !== g.a && e.pointerId !== g.b) return;
           const pa = pointers.get(g.a);
@@ -1506,6 +1531,18 @@ export default function ViewerCanvas() {
         gesture = rest
           ? { kind: 'pan', id: rest[0], lx: rest[1].x, ly: rest[1].y, sx: rest[1].x, sy: rest[1].y, moved: true, clickOnUp: false }
           : { kind: 'none' };
+      } else if (g.kind === 'marquee' && g.id === e.pointerId) {
+        gesture = { kind: 'none' };
+        if (marqueeRef.current) marqueeRef.current.style.display = 'none';
+        if (!cancelled) {
+          if (!g.moved) click(q.x, q.y);
+          else {
+            const s = st();
+            const r = selectInBox(s.measurements, s.currentPage, vp.toPage(g.sx, g.sy), vp.toPage(q.x, q.y));
+            useMarkerClip.getState().addToSelection(r.markers, r.whole);
+          }
+        }
+        updateCursor();
       } else if (g.kind === 'rect' && g.id === e.pointerId) {
         gesture = { kind: 'none' };
         if (!cancelled) {
@@ -1635,15 +1672,17 @@ export default function ViewerCanvas() {
       }
       // Ctrl+C / Ctrl+V: copy count markers to other floors, pasted in place (edit mode only; a text
       // selection keeps the browser's own copy).
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.code === 'KeyC' || e.code === 'KeyV') && useUi.getState().editMode) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.code === 'KeyC' || e.code === 'KeyV') && useUi.getState().editMode) {
         const textSel = window.getSelection()?.toString() ?? '';
-        if (e.code === 'KeyC' && !textSel) {
+        if (e.code === 'KeyC' && !e.shiftKey && !textSel) {
           if (quickCopyMarkers()) e.preventDefault();
           return;
         }
         if (e.code === 'KeyV' && useMarkerClip.getState().clip) {
           e.preventDefault();
-          useMarkerClip.getState().openDialog('paste');
+          // Ctrl+V pastes in place on this page; Ctrl+Shift+V chooses several pages / floors.
+          if (e.shiftKey) useMarkerClip.getState().openDialog('paste');
+          else pasteHere();
           return;
         }
       }
@@ -1845,6 +1884,12 @@ export default function ViewerCanvas() {
       style={{ touchAction: 'none', contain: 'strict' }}
       data-testid="viewer"
     >
+      <div
+        ref={marqueeRef}
+        data-testid="selection-box"
+        className="pointer-events-none absolute z-[30] border-2 border-dashed border-sky-500 bg-sky-400/10"
+        style={{ display: 'none' }}
+      />
       <div
         ref={worldRef}
         className="absolute left-0 top-0 bg-white"

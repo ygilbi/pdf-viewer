@@ -26,13 +26,14 @@ const KIND_OPTIONS: { id: CsvOptions['kinds'][number]; label: string }[] = [
 // PDF export: the content is fixed (drawings + measurements + markup + items table, DEFAULT_PDF_OPTIONS);
 // the window asks only which pages (owner, 2026-12-07).
 
-type Dest = ExportFormat | 'aloo';
+type Dest = ExportFormat | 'aloo' | 'project';
 
 const DESTS: { id: Dest; label: string; hint: string; icon: ReactNode }[] = [
   { id: 'pdf', label: 'PDF', hint: 'שרטוט עם המדידות וטבלת פריטים', icon: <DestIcon kind="pdf" /> },
   { id: 'xlsx', label: 'Excel', hint: 'טבלת פריטים לעריכה', icon: <DestIcon kind="xlsx" /> },
   { id: 'csv', label: 'CSV', hint: 'טבלה פשוטה לכל תוכנה', icon: <DestIcon kind="csv" /> },
   { id: 'aloo', label: 'ALOO', hint: 'העתקת פריטים להדבקה ב-ALOO', icon: <DestIcon kind="aloo" /> },
+  { id: 'project', label: 'קובץ פרויקט', hint: 'כל הקבצים וכל מה שנערך בהם, לפתיחה מחדש בתוכנה', icon: <DestIcon kind="project" /> },
 ];
 
 /** The last destination chosen (QA #8: ALOO users shouldn't have to re-pick it every time). Per device. */
@@ -40,7 +41,7 @@ const DEST_KEY = 'export-last-dest';
 function lastDest(): Dest | null {
   try {
     const v = localStorage.getItem(DEST_KEY);
-    return v === 'pdf' || v === 'xlsx' || v === 'csv' || v === 'aloo' ? v : null;
+    return v === 'pdf' || v === 'xlsx' || v === 'csv' || v === 'aloo' || v === 'project' ? v : null;
   } catch {
     return null;
   }
@@ -53,7 +54,7 @@ function rememberDest(d: Dest): void {
   }
 }
 
-const DEST_ACCENT: Record<Dest, string> = { pdf: '#ef4444', xlsx: '#10b981', csv: '#38bdf8', aloo: '#a78bfa' };
+const DEST_ACCENT: Record<Dest, string> = { pdf: '#ef4444', xlsx: '#10b981', csv: '#38bdf8', aloo: '#a78bfa', project: '#f59e0b' };
 
 function DestIcon({ kind }: { kind: Dest }) {
   if (kind === 'aloo')
@@ -64,7 +65,7 @@ function DestIcon({ kind }: { kind: Dest }) {
         <path d="M11.5 14h5M14 11.5v5" />
       </svg>
     );
-  const label = kind === 'xlsx' ? 'XLS' : kind.toUpperCase();
+  const label = kind === 'xlsx' ? 'XLS' : kind === 'project' ? 'APDF' : kind.toUpperCase();
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" aria-hidden="true">
       <path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" />
@@ -195,7 +196,8 @@ function ExportDialogBody() {
   const pagesWithData = useMemo(() => [...perPage.keys()].sort((a, b) => a - b), [perPage]);
 
   const [dest, setDest] = useState<Dest>(() => useExportUi.getState().format ?? lastDest() ?? 'pdf');
-  const format: ExportFormat = dest === 'aloo' ? 'pdf' : dest;
+  const format: ExportFormat = dest === 'aloo' || dest === 'project' ? 'pdf' : dest;
+  const isProject = dest === 'project';
   const [alooState, setAlooState] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [selected, setSelected] = useState<Set<number>>(
     () => new Set(pagesWithData.length ? pagesWithData : [currentPage]),
@@ -260,7 +262,28 @@ function ExportDialogBody() {
     </span>
   );
 
+  const doProject = () => {
+    if (running) return;
+    setMessage(null);
+    setProgress({ frac: 0.1, text: 'מתחיל…' });
+    void import('../project/projectActions')
+      .then(({ saveProject }) => saveProject(fileName, usePicker && pickerOk, (text) => setProgress({ frac: 0.5, text })))
+      .then(
+        (r) => {
+          setProgress(null);
+          const kb = r.blob.size > 1024 * 1024 ? `${(r.blob.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(r.blob.size / 1024))} KB`;
+          setMessage({ kind: 'ok', text: `קובץ הפרויקט ${r.fileName} נוצר (${kb})${r.how === 'picker' ? ' ונשמר' : ' והורד'}. לפתיחה: „פתח קובץ” או גרירה לחלון.` });
+        },
+        (e: unknown) => {
+          setProgress(null);
+          const aborted = (e as { name?: string })?.name === 'AbortError';
+          setMessage(aborted ? { kind: 'error', text: 'השמירה בוטלה' } : { kind: 'error', text: `שמירת הפרויקט נכשלה: ${(e as Error)?.message ?? e}` });
+        },
+      );
+  };
+
   const doExport = () => {
+    if (isProject) return doProject();
     if (running) return;
     if (range && !range.ok) return;
     if (!selectedCount) {
@@ -339,7 +362,7 @@ function ExportDialogBody() {
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div role="radiogroup" aria-label="יעד הייצוא" className="grid grid-cols-2 gap-2 border-b border-slate-700/70 bg-slate-900/30 px-5 py-4 sm:grid-cols-4">
+          <div role="radiogroup" aria-label="יעד הייצוא" className="grid grid-cols-2 gap-2 border-b border-slate-700/70 bg-slate-900/30 px-5 py-4 sm:grid-cols-3 lg:grid-cols-5">
             {DESTS.map((d) => {
               const on = dest === d.id;
               return (
@@ -382,6 +405,22 @@ function ExportDialogBody() {
 
         <div className="grid gap-4 p-5 md:grid-cols-2">
           {/* pages */}
+          {isProject ? (
+            <div className="flex min-w-0 flex-col gap-4">
+              <Section step={1} title="מה נשמר בקובץ הפרויקט">
+                <ul className="list-disc space-y-1 ps-5 text-sm text-slate-300" data-testid="export-project-info">
+                  <li>
+                    {docs.length === 1 ? 'קובץ ה-PDF' : `כל ${docs.length} קובצי ה-PDF הפתוחים`}, בסדר הלשוניות
+                  </li>
+                  <li>כל המדידות, סימוני המספור, ההערות והסימונים</li>
+                  <li>כיול הדפים, הקטגוריות ושמות הדפים / הקומות</li>
+                </ul>
+                <p className="text-[11px] text-slate-400">
+                  פותחים אותו בתוכנה (במחשב הזה או בכל מכשיר אחר) דרך „פתח קובץ” או בגרירה לחלון, וממשיכים לעבוד מאותה נקודה. ה-PDF המקורי לא משתנה.
+                </p>
+              </Section>
+            </div>
+          ) : (
           <div className="flex min-w-0 flex-col gap-4">
             <Section
               step={1}
@@ -507,10 +546,11 @@ function ExportDialogBody() {
               </p>
             </Section>
           </div>
+          )}
 
           {/* content + file / ALOO */}
           <div className="flex min-w-0 flex-col gap-4">
-            {dest === 'aloo' ? (
+            {isProject ? null : dest === 'aloo' ? (
               <AlooPanel pages={selected} />
             ) : format === 'xlsx' ? (
               <XlsxSummary pages={selected} />
@@ -593,7 +633,7 @@ function ExportDialogBody() {
                   onKeyDown={(e) => e.key === 'Enter' && doExport()}
                   className="h-8 min-w-0 flex-1 rounded border border-slate-600 bg-slate-900 px-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none"
                 />
-                <span className="font-mono text-xs text-slate-400">.{format}</span>
+                <span className="font-mono text-xs text-slate-400">.{isProject ? 'apdf' : format}</span>
               </label>
               {pickerOk && (
                 <Check checked={usePicker} onChange={setUsePicker} testId="export-picker">
@@ -647,7 +687,7 @@ function ExportDialogBody() {
           )}
           <div className="flex flex-wrap items-center gap-2">
             <span className="me-auto text-xs text-slate-400" data-testid="export-footer-summary">
-              {selectedCount} דפים · {dest === 'aloo' ? `${alooItemsOn(selected).length} פריטים` : `${selectedMeasurements} מדידות וסימונים`}
+              {isProject ? `${docs.length} קבצים · ${numPages} דפים · ${measurements.length} מדידות וסימונים` : <>{selectedCount} דפים · {dest === 'aloo' ? `${alooItemsOn(selected).length} פריטים` : `${selectedMeasurements} מדידות וסימונים`}</>}
             </span>
             {running ? (
               <button type="button" onClick={cancel} data-testid="export-cancel" className="h-9 rounded-lg border border-slate-600 px-4 text-sm hover:bg-slate-700">
@@ -698,7 +738,7 @@ function ExportDialogBody() {
               <button
                 type="button"
                 onClick={doExport}
-                disabled={running || !selectedCount || (range !== null && !range.ok)}
+                disabled={running || (!isProject && (!selectedCount || (range !== null && !range.ok)))}
                 data-testid="export-run"
                 className="h-9 rounded-lg bg-sky-700 px-6 text-sm font-semibold text-slate-950 shadow-lg shadow-sky-900/40 hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-40"
               >

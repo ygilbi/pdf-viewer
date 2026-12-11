@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { AreaMeasurement, Calibration, Category, PageSize, Point, ToolId, WorkspaceDoc } from '../core/types';
+import { withPageName } from '../core/pageNames';
 import { concatPages, layoutDocs, removeDocFromWorkspace } from './workspace';
 import { DEFAULT_CATEGORIES, MEASUREMENT_COLORS, kindOf } from '../core/measurementEngine';
 import { coalesce, withHistory, type HistoryState } from './history';
@@ -50,7 +51,9 @@ export interface ViewerState extends HistoryState {
   /** Appends a file to the workspace (pageOffset is recomputed from order). */
   addDocument(doc: WorkspaceDoc): void;
   /** Patches a doc (e.g. its fingerprint once hashing finished). */
-  updateDocument(docId: string, patch: Partial<Pick<WorkspaceDoc, 'fingerprint' | 'name'>>): void;
+  updateDocument(docId: string, patch: Partial<Pick<WorkspaceDoc, 'fingerprint' | 'name' | 'pageNames'>>): void;
+  /** Names global page `page` ("קומה א"); a blank name removes it. */
+  setPageName(page: number, name: string): void;
   /**
    * Removes a file with its measurements/calibrations; later files' pages are
    * renumbered and currentPage adjusted. Removing the last file empties the workspace.
@@ -127,6 +130,15 @@ export const useViewer = create<ViewerState>()(
       docs: s.docs.map((d) => (d.id === docId ? { ...d, ...patch } : d)),
       fileName: s.docs[0]?.id === docId && patch.name ? patch.name : s.fileName,
     })),
+  setPageName: (page, name) =>
+    set((s) => {
+      const d = s.docs.find((x) => page > x.pageOffset && page <= x.pageOffset + x.numPages);
+      if (!d) return {};
+      const local = page - d.pageOffset;
+      const pageNames = withPageName(d.pageNames, local, name);
+      if ((d.pageNames?.[local] ?? '') === (pageNames?.[local] ?? '')) return {};
+      return { docs: s.docs.map((x) => (x === d ? { ...x, pageNames } : x)) };
+    }),
   removeDocument: (docId) => {
     set((s) => {
       const r = removeDocFromWorkspace(s, docId);

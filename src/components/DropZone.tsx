@@ -108,7 +108,7 @@ export default function DropZone({ onFiles }: Props) {
         <input
           ref={input}
           type="file"
-          accept="application/pdf,.pdf"
+          accept="application/pdf,.pdf,.apdf"
           multiple
           className="hidden"
           data-testid="dropzone-input"

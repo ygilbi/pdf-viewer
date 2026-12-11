@@ -9,6 +9,7 @@ import { IconFilePdf, IconX } from '../ui/icons';
 import type { WorkspaceDoc } from '../../core/types';
 import { persistentMeasurements } from '../../core/tempMeasurements';
 import { useCompactLayout } from './layout';
+import { moveTabTo, nudgeTab, orderedDocs, useOrderedDocs } from '../../state/tabOrder';
 
 /** Height of the tab bar (Tailwind h-9); the viewer region starts below it. */
 export const TABBAR_H = '2.25rem';
@@ -54,8 +55,9 @@ function useTabKeys() {
       if (v.docs.length < 2) return;
       e.preventDefault();
       e.stopPropagation();
-      const id = cycleDoc(v.docs, activeDocId(v.docs, v.currentPage), e.shiftKey ? -1 : 1);
-      const doc = v.docs.find((d) => d.id === id);
+      const docs = orderedDocs(v.docs);
+      const id = cycleDoc(docs, activeDocId(v.docs, v.currentPage), e.shiftKey ? -1 : 1);
+      const doc = docs.find((d) => d.id === id);
       if (doc) activateDoc(doc);
     };
     window.addEventListener('keydown', onKey, true);
@@ -82,7 +84,8 @@ interface Confirm {
  */
 export function FileTabBar() {
   useTabKeys();
-  const docs = useViewer((s) => s.docs);
+  const docs = useOrderedDocs();
+  const [drag, setDrag] = useState<{ id: string; over: string | null; after: boolean } | null>(null);
   const currentPage = useViewer((s) => s.currentPage);
   const queued = useFileQueue((s) => s.items);
   const addFiles = useFileQueue((s) => s.addFiles);
@@ -175,9 +178,37 @@ export function FileTabBar() {
               data-testid="file-tab"
               data-doc-id={doc.id}
               data-active={active ? 'true' : 'false'}
-              title={`${doc.name} · ${doc.numPages} ${doc.numPages === 1 ? 'דף' : 'דפים'}`}
+              title={`${doc.name} · ${doc.numPages} ${doc.numPages === 1 ? 'דף' : 'דפים'}${docs.length > 1 ? ' · גרור כדי לשנות את סדר הלשוניות' : ''}`}
               onClick={() => activateDoc(doc)}
+              draggable={docs.length > 1}
+              data-drop={drag && drag.over === doc.id && drag.id !== doc.id ? (drag.after ? 'after' : 'before') : undefined}
+              onDragStart={(e) => {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('application/x-advanced-pdf-tab', doc.id);
+                setDrag({ id: doc.id, over: null, after: false });
+              }}
+              onDragOver={(e) => {
+                if (!drag) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                const r = e.currentTarget.getBoundingClientRect();
+                // RTL strip: the tab's "after" half is its left half.
+                const after = e.clientX < r.left + r.width / 2;
+                if (drag.over !== doc.id || drag.after !== after) setDrag({ ...drag, over: doc.id, after });
+              }}
+              onDrop={(e) => {
+                if (!drag) return;
+                e.preventDefault();
+                moveTabTo(drag.id, doc.id, drag.after);
+                setDrag(null);
+              }}
+              onDragEnd={() => setDrag(null)}
               onKeyDown={(e) => {
+                if (e.ctrlKey && e.shiftKey && (e.key === 'PageUp' || e.key === 'PageDown')) {
+                  e.preventDefault();
+                  nudgeTab(doc.id, e.key === 'PageUp' ? -1 : 1);
+                  return;
+                }
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
                   activateDoc(doc);
@@ -199,6 +230,9 @@ export function FileTabBar() {
               }
             >
               {active && <span className="absolute inset-x-0 top-0 h-0.5 bg-sky-500" aria-hidden="true" />}
+              {drag && drag.over === doc.id && drag.id !== doc.id && (
+                <span className={'absolute inset-y-1 w-0.5 rounded bg-sky-400 ' + (drag.after ? 'left-0' : 'right-0')} aria-hidden="true" />
+              )}
               <IconFilePdf size={14} className={'shrink-0 ' + (active ? 'text-red-400' : 'text-red-400/60')} />
               <span className="min-w-0 flex-1 truncate" dir="auto" data-testid="file-tab-name">
                 {title}
@@ -256,7 +290,7 @@ export function FileTabBar() {
         <input
           ref={fileInput}
           type="file"
-          accept="application/pdf,.pdf"
+          accept="application/pdf,.pdf,.apdf"
           multiple
           className="hidden"
           data-testid="tabbar-add-input"

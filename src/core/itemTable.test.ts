@@ -95,6 +95,7 @@ describe('items table: the same item on several floors', () => {
     expect(rows.map((r) => [r.name, r.qtyText])).toEqual([['W1', '9'], ['D1', '1']]); // 2 + 3 + 4
     expect(rows[0].ids).toEqual(['w1', 'w2', 'w3']);
     expect(rows[0].pages).toEqual([1, 2, 3]);
+    expect(rows[0].byPage).toEqual([{ page: 1, qty: 2 }, { page: 2, qty: 3 }, { page: 3, qty: 4 }]);
     expect(rows[0].system).toBe('קליל 4400');
     expect(rows[0].extra).toBe('זכוכית בטיחותית');
     expect(t.groups[0].subtotal.units).toBe(10);

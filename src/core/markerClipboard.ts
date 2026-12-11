@@ -64,15 +64,24 @@ export function selectionCount(sel: MarkerSelection, ms: AreaMeasurement[]): num
   return n;
 }
 
+/** Kinds that can be copied to another page: everything but PDF text edits and page links. */
+export function isCopyable(m: AreaMeasurement): boolean {
+  return !m.temp && m.points.length > 0 && m.kind !== 'textEdit' && m.kind !== 'link';
+}
+
 /**
- * Builds clipboard items from count groups on `page`: whole groups (`itemIds`), plus single markers
- * of the marker selection (a group in both is copied whole).
+ * Builds clipboard items from `page`: whole measurements of any copyable kind (`itemIds`), plus
+ * single markers of the count-marker selection (a group in both is copied whole).
  */
 export function buildClipItems(ms: AreaMeasurement[], page: number, itemIds: string[], sel: MarkerSelection = {}): ClipItem[] {
   const whole = new Set(itemIds);
   const out: ClipItem[] = [];
   for (const m of ms) {
-    if (m.page !== page || m.temp || kindOf(m) !== 'count' || m.points.length === 0) continue;
+    if (m.page !== page || !isCopyable(m)) continue;
+    if (kindOf(m) !== 'count') {
+      if (whole.has(m.id)) out.push({ props: propsOf(m), points: m.points.map((p) => ({ x: p.x, y: p.y })) });
+      continue;
+    }
     if (whole.has(m.id)) {
       out.push({ props: propsOf(m), points: m.points.map((p) => ({ x: p.x, y: p.y })) });
       continue;
@@ -88,9 +97,9 @@ export interface PastePlan {
   add: AreaMeasurement[];
   /** Existing groups that get more markers: their full new point list. */
   extend: { id: string; points: Point[] }[];
-  /** Markers placed. */
+  /** Markers / shapes placed. */
   placed: number;
-  /** Markers skipped: already there, or outside the page. */
+  /** Markers / shapes skipped: already there, or outside the page. */
   skipped: number;
 }
 
@@ -108,7 +117,24 @@ export function planPaste(items: ClipItem[], page: number, existing: AreaMeasure
   const touched = new Set<string>();
   let placed = 0;
   let skipped = 0;
+  const shapes: AreaMeasurement[] = [];
+  const outsidePage = (p: Point) => (size ? p.x < 0 || p.y < 0 || p.x > size.width || p.y > size.height : false);
   for (const it of items) {
+    if (kindOf(it.props as AreaMeasurement) !== 'count') {
+      // A shape (area, length, opening, note, arrow…): added whole, unless the same one is already there.
+      const n = it.points.length;
+      const same = (m: AreaMeasurement) =>
+        m.page === page && !m.temp && kindOf(m) === kindOf(it.props as AreaMeasurement) && m.points.length === n &&
+        m.points.every((q, i) => Math.hypot(q.x - it.points[i].x, q.y - it.points[i].y) < SAME_SPOT);
+      if (it.points.some(outsidePage) || existing.some(same) || shapes.some(same)) {
+        skipped += n ? 1 : 0;
+        continue;
+      }
+      const m = { ...(JSON.parse(JSON.stringify(it.props)) as ClipProps), id: makeId(), page, points: it.points.map((p) => ({ x: p.x, y: p.y })) } as AreaMeasurement;
+      shapes.push(m);
+      placed++;
+      continue;
+    }
     const k = itemIdentity(it.props as AreaMeasurement);
     let g = byKey.get(k);
     if (!g) {
@@ -116,8 +142,7 @@ export function planPaste(items: ClipItem[], page: number, existing: AreaMeasure
       byKey.set(k, g);
     }
     for (const p of it.points) {
-      const outside = size ? p.x < 0 || p.y < 0 || p.x > size.width || p.y > size.height : false;
-      if (outside || g.points.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < SAME_SPOT)) {
+      if (outsidePage(p) || g.points.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < SAME_SPOT)) {
         skipped++;
         continue;
       }
@@ -126,7 +151,7 @@ export function planPaste(items: ClipItem[], page: number, existing: AreaMeasure
       touched.add(k);
     }
   }
-  const add: AreaMeasurement[] = [];
+  const add: AreaMeasurement[] = [...shapes];
   const extend: { id: string; points: Point[] }[] = [];
   for (const k of touched) {
     const g = byKey.get(k)!;
@@ -147,6 +172,8 @@ export function parseClip(raw: string | null): MarkerClip | null {
         it &&
         typeof it.props === 'object' &&
         typeof it.props.label === 'string' &&
+        it.props.kind !== 'textEdit' &&
+        it.props.kind !== 'link' &&
         Array.isArray(it.points) &&
         it.points.every((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)),
     );
@@ -158,5 +185,22 @@ export function parseClip(raw: string | null): MarkerClip | null {
 }
 
 export function clipMarkerCount(c: MarkerClip | null): number {
-  return c ? c.items.reduce((n, it) => n + it.points.length, 0) : 0;
+  // A count item adds its markers; any other shape counts once.
+  return c ? c.items.reduce((n, it) => n + (kindOf(it.props as AreaMeasurement) === 'count' ? it.points.length : 1), 0) : 0;
+}
+
+/** What a page-unit box selects: count markers inside it, and whole shapes with every point inside. */
+export function selectInBox(ms: AreaMeasurement[], page: number, a: Point, b: Point): { markers: MarkerSelection; whole: string[] } {
+  const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+  const inside = (p: Point) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
+  const markers: MarkerSelection = {};
+  const whole: string[] = [];
+  for (const m of ms) {
+    if (m.page !== page || !isCopyable(m)) continue;
+    if (kindOf(m) === 'count') {
+      const idx = m.points.map((p, i) => (inside(p) ? i : -1)).filter((i) => i >= 0);
+      if (idx.length) markers[m.id] = idx;
+    } else if (m.points.every(inside)) whole.push(m.id);
+  }
+  return { markers, whole };
 }

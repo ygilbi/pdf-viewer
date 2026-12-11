@@ -1,3 +1,5 @@
+import { pageLabel, pageName } from '../../core/pageNames';
+import type { WorkspaceDoc } from '../../core/types';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useViewer } from '../../state/store';
 import { buildItemTable, formatM2, formatQtySubtotal, isItem, itemSizeText, type ItemRow, type ItemSubtotal } from '../../core/itemTable';
@@ -127,36 +129,54 @@ function pagesText(pages: number[]): string {
   return out.join(', ');
 }
 
-/** Quantity cell: editable for one page; a total over several pages is read-only (edit it per page). */
+/** Where the item is: page names ("קומת קרקע, קומה א") when the pages are named, else "עמ׳ 1, 3–5". */
+function placesText(docs: WorkspaceDoc[], pages: number[]): string {
+  if (!pages.some((p) => pageName(docs, p))) return `עמ׳ ${pagesText(pages)}`;
+  return pages.map((p) => pageLabel(docs, p)).join(', ');
+}
+
+const fmtQty = (q: number | null) => (q === null ? 'לא מכויל' : String(Math.round(q * 100) / 100));
+
+/** Quantity cell: editable for one page; a total over several pages is read-only, with the per-floor split under it. */
 function QtyCell({ r, className = '' }: { r: ItemRow; className?: string }) {
+  const docs = useViewer((s) => s.docs);
   if (r.ids.length === 1) return <Cell ids={r.ids} field="qtyText" value={r.qtyText} custom={r.custom.qty} label="כמות" className={className} />;
   return (
-    <div
-      data-testid="item-qty-total"
-      title={`סה״כ מ-${r.ids.length} עמודים / קומות (עמ׳ ${pagesText(r.pages)})`}
-      className={'px-1.5 py-1 text-[13px] font-semibold tabular-nums text-slate-100 ' + className}
-    >
-      {r.qtyText}
+    <div title={`סה״כ מ-${r.byPage.length} עמודים / קומות (${placesText(docs, r.pages)})`} className={'px-1.5 py-1 ' + className}>
+      <div data-testid="item-qty-total" className="text-[13px] font-semibold tabular-nums text-slate-100">
+        {r.qtyText}
+      </div>
+      {r.byPage.length > 1 && (
+        <div data-testid="item-qty-by-page" className="mt-0.5 text-[10px] leading-4 text-slate-400">
+          {r.byPage.map((b) => (
+            <div key={b.page} className="truncate" dir="rtl">
+              {pageLabel(docs, b.page)}: <span className="tabular-nums text-slate-300">{fmtQty(b.qty)}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
 function RowActions({ r }: { r: ItemRow }) {
+  const docs = useViewer((s) => s.docs);
+  const places = placesText(docs, r.pages);
   return (
     <div className="flex shrink-0 items-center gap-0.5">
       <button
         type="button"
         onClick={() => goTo(r)}
-        title={r.pages.length > 1 ? `הצג בשרטוט — לחיצה עוברת לעמוד הבא (עמ׳ ${pagesText(r.pages)})` : `הצג בשרטוט (עמוד ${r.page})`}
+        title={r.pages.length > 1 ? `הצג בשרטוט — לחיצה עוברת לעמוד הבא (${places})` : `הצג בשרטוט (${places})`}
         data-testid="item-pages"
-        className="rounded px-1.5 py-1 text-[11px] text-sky-300 hover:bg-slate-700"
+        className="max-w-[9rem] truncate rounded px-1.5 py-1 text-[11px] text-sky-300 hover:bg-slate-700"
       >
-        עמ׳ {pagesText(r.pages)}
+        {places}
       </button>
       <button
         type="button"
         onClick={() => {
-          if (r.ids.length > 1 && !window.confirm(`למחוק את ${r.name} מכל ${r.pages.length} העמודים (${pagesText(r.pages)})?`)) return;
+          if (r.ids.length > 1 && !window.confirm(`למחוק את ${r.name} מכל ${r.pages.length} העמודים (${places})?`)) return;
           historyGroup(() => r.ids.forEach((id) => useViewer.getState().removeMeasurement(id)));
         }}
         title={r.ids.length > 1 ? 'מחק את הפריט וסימוניו בכל העמודים (Ctrl+Z לביטול)' : 'מחק את הפריט והסימון שלו בשרטוט (Ctrl+Z לביטול)'}

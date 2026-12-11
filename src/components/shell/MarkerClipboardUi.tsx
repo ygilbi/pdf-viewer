@@ -4,7 +4,22 @@ import { useViewer } from '../../state/store';
 import { useUi } from '../../state/uiStore';
 import { copyMarkers, pasteMarkers, useMarkerClip } from '../../state/markerClipboardStore';
 import { kindOf } from '../../core/measurementEngine';
-import { clipMarkerCount, itemDisplayName, selectionCount } from '../../core/markerClipboard';
+import { clipMarkerCount, isCopyable, itemDisplayName, selectionCount } from '../../core/markerClipboard';
+
+const KIND_NAME: Record<string, string> = {
+  area: 'שטח',
+  deduct: 'פתח',
+  length: 'אורך',
+  note: 'הערה',
+  text: 'טקסט',
+  arrow: 'חץ',
+  cloud: 'ענן',
+  rect: 'מלבן',
+  ellipse: 'אליפסה',
+  pen: 'שרטוט',
+  highlight: 'מרקר',
+  signature: 'חתימה',
+};
 
 /**
  * Copy / paste of count markers between floors (edit mode):
@@ -17,19 +32,17 @@ export function MarkerClipboardUi() {
   const dialog = useMarkerClip((s) => s.dialog);
   const notice = useMarkerClip((s) => s.notice);
   const sel = useMarkerClip((s) => s.sel);
+  const whole = useMarkerClip((s) => s.whole);
   const clip = useMarkerClip((s) => s.clip);
   const page = useViewer((s) => s.currentPage);
   const measurements = useViewer((s) => s.measurements);
   const drawing = useViewer((s) => s.draft.length > 0 || s.tool === 'count');
 
-  const pageCounts = useMemo(
-    () => measurements.filter((m) => m.page === page && kindOf(m) === 'count' && !m.temp && m.points.length > 0),
-    [measurements, page],
-  );
-  const picked = selectionCount(sel, pageCounts);
+  const pageItems = useMemo(() => measurements.filter((m) => m.page === page && isCopyable(m)), [measurements, page]);
+  const picked = selectionCount(sel, pageItems) + whole.filter((id) => pageItems.some((m) => m.id === id)).length;
 
   if (!editMode) return null;
-  const showCopy = pageCounts.length > 0 && !drawing;
+  const showCopy = pageItems.length > 0 && !drawing;
   const showPaste = !!clip && !drawing;
 
   return (
@@ -48,10 +61,10 @@ export function MarkerClipboardUi() {
                   type="button"
                   data-testid="marker-copy"
                   onClick={() => useMarkerClip.getState().openDialog('copy')}
-                  title="העתקת סימוני מספור לקומות אחרות (Ctrl+C). Shift+לחיצה על סימון בוחרת סימון בודד."
+                  title="העתקה לקומות אחרות (Ctrl+C). Shift+גרירה = תיבת בחירה, Shift+לחיצה = סימון בודד."
                   className="rounded-md bg-sky-700 px-3 py-2 text-sm font-bold text-white shadow-lg shadow-black/40 ring-2 ring-white/70 hover:bg-sky-600 active:scale-95"
                 >
-                  ⧉ העתק סימונים{picked ? ` (${picked} נבחרו)` : ''}
+                  ⧉ העתק{picked ? ` (${picked} נבחרו)` : ''}
                 </button>
               )}
               {showPaste && (
@@ -59,7 +72,7 @@ export function MarkerClipboardUi() {
                   type="button"
                   data-testid="marker-paste"
                   onClick={() => useMarkerClip.getState().openDialog('paste')}
-                  title="הדבקה באותו מקום בעמודים שתבחר (Ctrl+V)"
+                  title="הדבקה באותו מקום בעמודים שתבחר (Ctrl+V = לעמוד הזה, Ctrl+Shift+V = לבחירת עמודים)"
                   className="rounded-md bg-emerald-700 px-3 py-2 text-sm font-bold text-white shadow-lg shadow-black/40 ring-2 ring-white/70 hover:bg-emerald-600 active:scale-95"
                 >
                   📋 הדבק ({clipMarkerCount(clip!)})
@@ -112,10 +125,7 @@ const close = () => useMarkerClip.getState().openDialog(null);
 function CopyDialog({ picked }: { picked: number }) {
   const page = useViewer((s) => s.currentPage);
   const measurements = useViewer((s) => s.measurements);
-  const items = useMemo(
-    () => measurements.filter((m) => m.page === page && kindOf(m) === 'count' && !m.temp && m.points.length > 0),
-    [measurements, page],
-  );
+  const items = useMemo(() => measurements.filter((m) => m.page === page && isCopyable(m)), [measurements, page]);
   const selectedId = useViewer((s) => s.selectedId);
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(picked ? [] : items.filter((m) => m.id === selectedId).map((m) => m.id)));
   const [withPicked, setWithPicked] = useState(picked > 0);
@@ -126,15 +136,15 @@ function CopyDialog({ picked }: { picked: number }) {
       else n.add(id);
       return n;
     });
-  const total = items.filter((m) => chosen.has(m.id)).reduce((a, m) => a + m.points.length, 0) + (withPicked ? picked : 0);
+  const total = items.filter((m) => chosen.has(m.id)).reduce((a, m) => a + (kindOf(m) === 'count' ? m.points.length : 1), 0) + (withPicked ? picked : 0);
   return (
-    <Shell title="העתקת סימוני מספור" testId="marker-copy-dialog" onClose={close}>
+    <Shell title="העתקה לקומות אחרות" testId="marker-copy-dialog" onClose={close}>
       <div className="min-h-0 flex-1 overflow-auto px-5 py-3 text-sm">
-        <p className="mb-2 text-slate-400">בחר פריטים שלמים מהעמוד הזה. הסימונים יודבקו באותו מקום בדיוק בקומות שתבחר.</p>
+        <p className="mb-2 text-slate-400">בחר פריטים מהעמוד הזה. הם יודבקו באותו מקום בדיוק בקומות שתבחר.</p>
         {picked > 0 && (
           <label className="mb-2 flex items-center gap-2 rounded bg-sky-900/40 px-2 py-1.5">
             <input type="checkbox" checked={withPicked} onChange={(e) => setWithPicked(e.target.checked)} data-testid="copy-picked" />
-            <span>{picked} סימונים שבחרת על השרטוט (Shift+לחיצה)</span>
+            <span>{picked} רכיבים שבחרת על השרטוט (Shift+גרירה / Shift+לחיצה)</span>
           </label>
         )}
         <div className="mb-1 flex gap-3 text-xs">
@@ -152,14 +162,14 @@ function CopyDialog({ picked }: { picked: number }) {
                 <input type="checkbox" checked={chosen.has(m.id)} onChange={() => toggle(m.id)} data-testid="copy-item" />
                 <span className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ background: m.color }} />
                 <span className="min-w-0 flex-1 truncate">{itemDisplayName(m)}</span>
-                <span className="text-slate-400">×{m.points.length}</span>
+                <span className="text-slate-400">{kindOf(m) === 'count' ? `×${m.points.length}` : KIND_NAME[kindOf(m)] ?? ''}</span>
               </label>
             </li>
           ))}
         </ul>
       </div>
       <footer className="flex items-center justify-between gap-2 border-t border-slate-700 px-5 py-3">
-        <span className="text-xs text-slate-400">{total} סימונים</span>
+        <span className="text-xs text-slate-400">{total} רכיבים</span>
         <div className="flex gap-2">
           <button type="button" onClick={close} className="rounded-md px-3 py-1.5 text-sm hover:bg-slate-700">
             ביטול
@@ -194,10 +204,10 @@ function PasteDialog() {
     });
   const from = clip.from.docName ? `${clip.from.docName}, עמ׳ ${clip.from.page}` : `עמ׳ ${clip.from.page}`;
   return (
-    <Shell title="הדבקת סימוני מספור" testId="marker-paste-dialog" onClose={close}>
+    <Shell title="הדבקה לקומות" testId="marker-paste-dialog" onClose={close}>
       <div className="min-h-0 flex-1 overflow-auto px-5 py-3 text-sm">
         <p className="mb-2 text-slate-400">
-          {clipMarkerCount(clip)} סימונים מ־{from}. בחר עמודים: הסימונים יודבקו באותו מקום, ויתווספו לפריט באותו שם אם כבר קיים בעמוד.
+          {clipMarkerCount(clip)} רכיבים מ־{from}. בחר עמודים: הם יודבקו באותו מקום. סימוני מספור מתווספים לפריט באותו שם אם כבר קיים בעמוד.
         </p>
         {docs.map((d) => (
           <fieldset key={d.id} className="mb-2">
@@ -231,7 +241,7 @@ function PasteDialog() {
                   <label key={p} className={`flex items-center gap-1 rounded border px-2 py-1 ${chosen.has(p) ? 'border-emerald-500 bg-emerald-900/40' : 'border-slate-600'}`}>
                     <input type="checkbox" checked={chosen.has(p)} onChange={() => toggle(p)} data-testid="paste-page" data-page={p} />
                     <span>
-                      עמ׳ {i + 1}
+                      {d.pageNames?.[i + 1] ? `${i + 1} · ${d.pageNames[i + 1]}` : `עמ׳ ${i + 1}`}
                       {p === current ? ' (נוכחי)' : ''}
                     </span>
                   </label>

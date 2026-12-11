@@ -131,6 +131,8 @@ interface ThumbProps {
   /** Version-compare changes on this page (null = page not part of a compare). */
   changes: number | null;
   calibrated: boolean;
+  /** The page's user name ("קומה א"), '' when none. */
+  name: string;
   onSelect(page: number): void;
 }
 
@@ -147,6 +149,7 @@ const Thumb = memo(function Thumb({
   count,
   changes,
   calibrated,
+  name,
   onSelect,
 }: ThumbProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -262,6 +265,11 @@ const Thumb = memo(function Thumb({
       >
         {calibrated && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" title="דף מכויל" />}
         {localPage}
+        {name ? (
+          <span data-testid="thumb-page-name" className="max-w-[8rem] truncate font-sans text-amber-200" dir="auto" title={name}>
+            · {name}
+          </span>
+        ) : null}
       </div>
     </div>
   );
@@ -594,6 +602,7 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
         count={counts.get(page) ?? 0}
         changes={cmpChanges(own.doc.id, own.local)}
         calibrated={!!calibrations[page]}
+        name={own.doc.pageNames?.[own.local] ?? ''}
         onSelect={setPage}
       />,
     );

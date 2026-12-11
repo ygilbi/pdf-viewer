@@ -22,6 +22,7 @@ import type { ViewerState } from './store';
 import { sanitizeCategories } from '../core/measurementEngine';
 import { extractDocData, toGlobalData } from './workspace';
 import { isTempMeasurement, persistentMeasurements } from '../core/tempMeasurements';
+import { sanitizePageNames } from '../core/pageNames';
 
 const DB_NAME = 'aluminum-app';
 const DB_VERSION = 1;
@@ -38,6 +39,8 @@ export interface PersistedDocument {
   measurements: ViewerState['measurements'];
   /** Added later — missing in older records (→ default categories). */
   categories?: ViewerState['categories'];
+  /** Page names by LOCAL page (added later — missing in older records). */
+  pageNames?: Record<number, string>;
   /** Legacy — per-document price overrides from the removed pricing feature. No longer written; ignored on read. */
   pricing?: unknown;
 }
@@ -192,6 +195,7 @@ function snapshot(docId: string, t: Tracked): PersistedDocument | null {
     calibrations,
     measurements,
     categories: s.categories,
+    ...(doc.pageNames && Object.keys(doc.pageNames).length ? { pageNames: { ...doc.pageNames } } : {}),
   };
 }
 
@@ -240,7 +244,7 @@ function takeJournal(fingerprint: string): PersistedDocument | null {
 }
 
 function signature(rec: PersistedDocument): string {
-  return JSON.stringify([rec.measurements, rec.calibrations, rec.categories]);
+  return JSON.stringify([rec.measurements, rec.calibrations, rec.categories, rec.pageNames ?? null]);
 }
 
 function writeNow(unloading = false) {
@@ -253,7 +257,7 @@ function writeNow(unloading = false) {
     const rec = snapshot(docId, t);
     if (!rec) continue;
     // Don't create records for files that were never measured.
-    if (!t.hadRecord && rec.measurements.length === 0 && Object.keys(rec.calibrations).length === 0) continue;
+    if (!t.hadRecord && rec.measurements.length === 0 && Object.keys(rec.calibrations).length === 0 && !rec.pageNames) continue;
     const sig = signature(rec);
     if (sig === t.lastSig) continue; // unchanged (e.g. another file of the workspace changed)
     t.hadRecord = true;
@@ -332,6 +336,8 @@ export async function restoreDocument(fingerprint: string, fileName: string, doc
       if (extra.length) categories = [...s.categories, ...extra];
     }
   }
+  const names = sanitizePageNames(rec.pageNames, doc.numPages);
+  if (names && !doc.pageNames) s.updateDocument(doc.id, { pageNames: names });
   useViewer.setState({
     measurements: [...s.measurements, ...saved.measurements.filter((m) => !ids.has(m.id))],
     calibrations: { ...saved.calibrations, ...s.calibrations },
@@ -340,6 +346,16 @@ export async function restoreDocument(fingerprint: string, fileName: string, doc
   const n = saved.measurements.length;
   if (n > 0) useRestoreToast.setState((t) => ({ count: (Date.now() - t.key < 3000 ? t.count : 0) + n, key: Date.now() }));
   return n;
+}
+
+/** Project files (.apdf): the stored record of a file, and replacing it before the file is opened. */
+export async function readStoredRecord(fingerprint: string): Promise<PersistedDocument | undefined> {
+  return getRecord(fingerprint);
+}
+export async function writeStoredRecord(rec: PersistedDocument): Promise<void> {
+  // Drop a pending unload journal for it, or it would win over the project's data on restore.
+  takeJournal(rec.fingerprint);
+  await putRecord(rec);
 }
 
 // ---------------------------------------------------------------------------
@@ -352,7 +368,8 @@ export function usePersistence() {
       if (
         s.measurements !== prev.measurements ||
         s.calibrations !== prev.calibrations ||
-        s.categories !== prev.categories
+        s.categories !== prev.categories ||
+        s.docs !== prev.docs
       )
         scheduleSave();
     });

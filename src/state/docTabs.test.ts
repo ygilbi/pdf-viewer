@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeDocId, appendedDocIds, cycleDoc, pageForTab, pruneLastPages, rememberPage } from './docTabs';
+import { activeDocId, appendedDocIds, cycleDoc, moveTab, orderDocs, pageForTab, pruneLastPages, rememberPage } from './docTabs';
 
 const docs = [
   { id: 'a', numPages: 3, pageOffset: 0 },
@@ -48,5 +48,19 @@ describe('docTabs', () => {
     expect(appendedDocIds([{ id: 'a' }], [{ id: 'a' }, { id: 'b' }])).toEqual(['b']);
     expect(appendedDocIds([{ id: 'a' }], [{ id: 'x' }])).toEqual([]);
     expect(appendedDocIds([{ id: 'a' }, { id: 'b' }], [{ id: 'b' }])).toEqual([]);
+  });
+});
+
+describe('tab order (drag)', () => {
+  const docs = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  it('keeps opening order until moved; new files go last', () => {
+    expect(orderDocs(docs, []).map((d) => d.id)).toEqual(['a', 'b', 'c']);
+    expect(orderDocs(docs, ['c', 'a']).map((d) => d.id)).toEqual(['c', 'a', 'b']);
+  });
+  it('drops a tab before / after another', () => {
+    expect(moveTab(docs, [], 'c', 'a', false)).toEqual(['c', 'a', 'b']);
+    expect(moveTab(docs, [], 'a', 'c', true)).toEqual(['b', 'c', 'a']);
+    expect(moveTab(docs, ['c', 'a', 'b'], 'b', 'c', false)).toEqual(['b', 'c', 'a']);
+    expect(moveTab(docs, [], 'a', 'a', true)).toEqual(['a', 'b', 'c']);
   });
 });

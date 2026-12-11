@@ -6,8 +6,8 @@
 import { create } from 'zustand';
 import { useViewer } from './store';
 import { historyGroup } from './history';
-import { kindOf, newId } from '../core/measurementEngine';
-import { buildClipItems, clipMarkerCount, parseClip, planPaste, selectionCount, type MarkerClip, type MarkerSelection } from '../core/markerClipboard';
+import { newId } from '../core/measurementEngine';
+import { buildClipItems, isCopyable, clipMarkerCount, parseClip, planPaste, selectionCount, type MarkerClip, type MarkerSelection } from '../core/markerClipboard';
 
 const STORAGE_KEY = 'pdf-viewer:marker-clipboard';
 
@@ -32,11 +32,15 @@ export type ClipDialog = 'copy' | 'paste' | null;
 interface MarkerClipState {
   /** Selected markers on the current page (measurement id → point indices). */
   sel: MarkerSelection;
+  /** Whole shapes (areas, lengths, notes…) picked on the current page (Shift + selection box). */
+  whole: string[];
   clip: MarkerClip | null;
   dialog: ClipDialog;
   /** Short result line ("הועתקו…" / "הודבקו…"), cleared after a few seconds. */
   notice: string | null;
   toggleMarker(id: string, index: number): void;
+  /** Adds a selection-box result to the selection. */
+  addToSelection(markers: MarkerSelection, whole: string[]): void;
   clearSelection(): void;
   openDialog(d: ClipDialog): void;
   setNotice(text: string | null): void;
@@ -48,6 +52,7 @@ let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const useMarkerClip = create<MarkerClipState>((set) => ({
   sel: {},
+  whole: [],
   clip: loadClip(),
   dialog: null,
   notice: null,
@@ -60,7 +65,13 @@ export const useMarkerClip = create<MarkerClipState>((set) => ({
       else delete sel[id];
       return { sel };
     }),
-  clearSelection: () => set((s) => (Object.keys(s.sel).length ? { sel: {} } : {})),
+  addToSelection: (markers, whole) =>
+    set((s) => {
+      const sel = { ...s.sel };
+      for (const [id, idx] of Object.entries(markers)) sel[id] = [...new Set([...(sel[id] ?? []), ...idx])];
+      return { sel, whole: [...new Set([...s.whole, ...whole])] };
+    }),
+  clearSelection: () => set((s) => (Object.keys(s.sel).length || s.whole.length ? { sel: {}, whole: [] } : {})),
   openDialog: (dialog) => set({ dialog, ...(dialog === 'paste' ? { clip: loadClip() } : {}) }),
   setNotice: (notice) => {
     clearTimeout(noticeTimer);
@@ -73,21 +84,23 @@ export const useMarkerClip = create<MarkerClipState>((set) => ({
 /** Markers currently selected on the drawing (indices that still exist). */
 export function selectedMarkerCount(): number {
   const v = useViewer.getState();
-  return selectionCount(useMarkerClip.getState().sel, v.measurements.filter((m) => m.page === v.currentPage));
+  const st = useMarkerClip.getState();
+  const onPage = v.measurements.filter((m) => m.page === v.currentPage);
+  return selectionCount(st.sel, onPage) + st.whole.filter((id) => onPage.some((m) => m.id === id)).length;
 }
 
 /** Copies whole count groups (`itemIds`) and/or the selected markers of the current page. Returns the number of markers copied. */
 export function copyMarkers(itemIds: string[], withSelection = true): number {
   const v = useViewer.getState();
   const st = useMarkerClip.getState();
-  const items = buildClipItems(v.measurements, v.currentPage, itemIds, withSelection ? st.sel : {});
+  const items = buildClipItems(v.measurements, v.currentPage, withSelection ? [...itemIds, ...st.whole] : itemIds, withSelection ? st.sel : {});
   if (!items.length) return 0;
   const doc = v.docs.find((d) => v.currentPage > d.pageOffset && v.currentPage <= d.pageOffset + d.numPages);
   const clip: MarkerClip = { v: 1, items, from: { page: doc ? v.currentPage - doc.pageOffset : v.currentPage, docName: doc?.name }, at: Date.now() };
   saveClip(clip);
   const n = clipMarkerCount(clip);
   useMarkerClip.setState({ clip, dialog: null });
-  st.setNotice(`הועתקו ${n} סימונים (${items.length} פריטים). עבור לקומה אחרת ולחץ Ctrl+V או „הדבק”.`);
+  st.setNotice(`הועתקו ${n} רכיבים. עבור לקומה אחרת ולחץ Ctrl+V (או „הדבק” לבחירת כמה עמודים).`);
   return n;
 }
 
@@ -99,9 +112,16 @@ export function quickCopyMarkers(): boolean {
   const v = useViewer.getState();
   if (selectedMarkerCount() > 0) return copyMarkers([]) > 0;
   const m = v.selectedId ? v.measurements.find((x) => x.id === v.selectedId && x.page === v.currentPage) : undefined;
-  if (m && kindOf(m) === 'count' && !m.temp) return copyMarkers([m.id], false) > 0;
-  if (!v.measurements.some((x) => x.page === v.currentPage && kindOf(x) === 'count' && !x.temp)) return false;
+  if (m && isCopyable(m)) return copyMarkers([m.id], false) > 0;
+  if (!v.measurements.some((x) => x.page === v.currentPage && isCopyable(x))) return false;
   useMarkerClip.getState().openDialog('copy');
+  return true;
+}
+
+/** Ctrl+V: pastes straight onto the page on screen (the „הדבק” button picks several pages). */
+export function pasteHere(): boolean {
+  if (!useMarkerClip.getState().clip) return false;
+  pasteMarkers([useViewer.getState().currentPage]);
   return true;
 }
 
@@ -124,9 +144,8 @@ export function pasteMarkers(pages: number[]): { placed: number; skipped: number
   const v = useViewer.getState();
   if (v.selectedId) v.select(null); // addMeasurement selects the new group; leave the drawing calm
   const skip = result.skipped ? ` · ${result.skipped} דולגו (כבר קיימים במקום או מחוץ לדף)` : '';
-  useMarkerClip.getState().setNotice(
-    result.placed ? `הודבקו ${result.placed} סימונים ב-${result.pages} עמודים${skip}` : `לא הודבק דבר${skip}`,
-  );
+  const where = result.pages === 1 ? 'בעמוד אחד' : `ב-${result.pages} עמודים`;
+  useMarkerClip.getState().setNotice(result.placed ? `הודבקו ${result.placed} רכיבים ${where}${skip} · Ctrl+Z לביטול` : `לא הודבק דבר${skip}`);
   useMarkerClip.setState({ dialog: null });
   return result;
 }
@@ -140,6 +159,7 @@ useViewer.subscribe((s) => {
     st.clearSelection();
     return;
   }
+  if (st.whole.some((id) => !s.measurements.some((m) => m.id === id))) useMarkerClip.setState({ whole: st.whole.filter((id) => s.measurements.some((m) => m.id === id)) });
   const ids = Object.keys(st.sel);
   if (!ids.length) return;
   let changed = false;

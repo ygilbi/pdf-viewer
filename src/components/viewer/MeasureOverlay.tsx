@@ -167,6 +167,7 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
   const ppm = calibration?.pixelsPerMeter;
   // Count markers picked with Shift+click for copy (Ctrl+C) to other floors.
   const markerSel = useMarkerClip((s) => s.sel);
+  const wholeSel = useMarkerClip((s) => s.whole);
 
   // Live geometry (vertex drag) + paint order + net areas. Recomputed only when
   // measurement data changes — never on pan/zoom.
@@ -236,6 +237,29 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
           </text>
         </g>
       )}
+
+      {/* shapes picked with the selection box (Shift + drag) for copy */}
+      {wholeSel.map((id) => {
+        const m = measurements.find((x) => x.id === id);
+        if (!m || !m.points.length) return null;
+        const xs = m.points.map((p) => p.x);
+        const ys = m.points.map((p) => p.y);
+        const x0 = Math.min(...xs), y0 = Math.min(...ys);
+        return (
+          <rect
+            key={`pick-${id}`}
+            data-testid="shape-picked"
+            x={x0}
+            y={y0}
+            width={Math.max(...xs) - x0}
+            height={Math.max(...ys) - y0}
+            fill="rgba(56,189,248,0.08)"
+            stroke="#0284c7"
+            strokeDasharray="6 3"
+            style={{ strokeWidth: px(2), strokeDasharray: `calc(6px * var(--inv-zoom, 1)) calc(3px * var(--inv-zoom, 1))`, outline: 'none' }}
+          />
+        );
+      })}
 
       {/* measurements */}
       {ordered.map((m) => {

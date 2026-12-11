@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildClipItems, clipMarkerCount, itemIdentity, parseClip, planPaste, type MarkerClip } from './markerClipboard';
+import { buildClipItems, clipMarkerCount, itemIdentity, parseClip, planPaste, selectInBox, type MarkerClip } from './markerClipboard';
 import type { AreaMeasurement } from './types';
 
 const W1: AreaMeasurement = {
@@ -20,8 +20,12 @@ describe('marker clipboard: copy', () => {
     expect(items[1].points).toEqual(D1.points);
     expect((items[0].props as Partial<AreaMeasurement>).id).toBeUndefined();
   });
-  it('never copies areas, temp groups or other pages', () => {
-    expect(buildClipItems([area, { ...W1, temp: true }], 1, ['a', 'g1'])).toEqual([]);
+  it('copies whole shapes too, but never temp items, links or PDF text edits', () => {
+    expect(buildClipItems([area], 1, ['a']).map((i) => i.props.kind)).toEqual(['area']);
+    expect(buildClipItems([area], 1, [])).toEqual([]); // a shape is copied whole, only when chosen
+    const link = { ...area, id: 'l', kind: 'link' } as AreaMeasurement;
+    const edit = { ...area, id: 't', kind: 'textEdit' } as AreaMeasurement;
+    expect(buildClipItems([{ ...W1, temp: true }, link, edit], 1, ['g1', 'l', 't'])).toEqual([]);
   });
 });
 
@@ -56,6 +60,25 @@ describe('marker clipboard: paste in place', () => {
     expect(itemIdentity(W1)).toBe(itemIdentity({ ...W1, itemName: '  w1 ' }));
     expect(itemIdentity(W1)).not.toBe(itemIdentity({ ...W1, category: 'door' }));
     expect(itemIdentity(W1)).not.toBe(itemIdentity({ ...W1, itemName: 'W2' }));
+  });
+});
+
+describe('marker clipboard: shapes and the selection box', () => {
+  it('pastes a shape in place once, and counts it as one', () => {
+    const items = buildClipItems([area, W1], 1, ['a', 'g1']);
+    const first = planPaste(items, 2, [], undefined, makeId);
+    expect(first.add.map((m) => m.kind)).toEqual(['area', 'count']);
+    expect(first.add[0].points).toEqual(area.points);
+    expect(first.placed).toBe(4); // 1 shape + 3 markers
+    const again = planPaste(items, 2, first.add, undefined, makeId);
+    expect([again.placed, again.skipped]).toEqual([0, 4]);
+    expect(clipMarkerCount({ v: 1, items, from: { page: 1 }, at: 0 })).toBe(4);
+  });
+  it('the box picks markers inside it and shapes wholly inside it', () => {
+    const r = selectInBox([W1, D1, area], 1, { x: 25, y: 60 }, { x: -1, y: -1 });
+    expect(r.markers).toEqual({ g1: [0, 1] });
+    expect(r.whole).toEqual(['a']);
+    expect(selectInBox([area], 1, { x: 0.5, y: 0 }, { x: 2, y: 2 }).whole).toEqual([]); // partly outside
   });
 });
 

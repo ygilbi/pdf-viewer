@@ -32,6 +32,8 @@ export interface ItemRow {
   page: number;
   /** Every page the item is on (sorted). */
   pages: number[];
+  /** Quantity per page / floor (sorted by page; qty null = uncalibrated page). */
+  byPage: { page: number; qty: number | null }[];
   kind: 'count' | 'area' | 'length';
   name: string;
   categoryKey: string;
@@ -237,6 +239,7 @@ export function buildItemTable(
       qty,
       unit,
       qtyText,
+      byPage: [{ page: m.page, qty }],
       m2: kind === 'count' ? (extraM2 ? extraM2 : null) : kind === 'area' ? qty : null,
       extra: userExtra || formatDetails(m),
       custom: { name: !!userName, width: !!typed.w, height: !!typed.h, qty: !!userQty, extra: !!userExtra },
@@ -270,6 +273,15 @@ export function buildItemTable(
     g.rows.sort((a, b) => a.page - b.page || a.name.localeCompare(b.name, 'he', { numeric: true }));
   }
   return { groups: sorted, total, uncalibrated };
+}
+
+function sumByPage(list: { page: number; qty: number | null }[]): { page: number; qty: number | null }[] {
+  const by = new Map<number, number | null>();
+  for (const { page, qty } of list) {
+    const cur = by.has(page) ? by.get(page)! : undefined;
+    by.set(page, cur === undefined ? qty : cur === null || qty === null ? (cur ?? qty) : cur + qty);
+  }
+  return [...by].sort((a, b) => a[0] - b[0]).map(([page, qty]) => ({ page, qty }));
 }
 
 const sameItemKey = (r: ItemRow) => `${r.kind}|${r.unit}|${r.name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('he')}`;
@@ -310,6 +322,7 @@ export function mergeSameItems(rows: ItemRow[]): ItemRow[] {
       ...first,
       ids: list.flatMap((r) => r.ids),
       pages: [...new Set(list.flatMap((r) => r.pages))].sort((a, b) => a - b),
+      byPage: sumByPage(list.flatMap((r) => r.byPage)),
       system: (list.find((r) => r.system) ?? first).system,
       width: pick('width'),
       height: pick('height'),

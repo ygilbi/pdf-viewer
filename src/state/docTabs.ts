@@ -54,3 +54,22 @@ export function appendedDocIds(prev: readonly Pick<WorkspaceDoc, 'id'>[], next: 
   if (!next.some((d) => before.has(d.id))) return [];
   return next.filter((d) => !before.has(d.id)).map((d) => d.id);
 }
+
+/** Docs in the user's tab order (`order` = doc ids; docs missing from it keep their place at the end). */
+export function orderDocs<D extends Pick<WorkspaceDoc, 'id'>>(docs: readonly D[], order: readonly string[]): D[] {
+  const rank = new Map(order.map((id, i) => [id, i]));
+  return docs
+    .map((d, i) => ({ d, k: rank.has(d.id) ? rank.get(d.id)! : order.length + i }))
+    .sort((a, b) => a.k - b.k)
+    .map((x) => x.d);
+}
+
+/** Tab order after dragging `fromId` onto `toId` (placed before it, or after it when `after`). */
+export function moveTab(docs: readonly Pick<WorkspaceDoc, 'id'>[], order: readonly string[], fromId: string, toId: string, after: boolean): string[] {
+  const ids = orderDocs(docs, order).map((d) => d.id);
+  if (fromId === toId || !ids.includes(fromId) || !ids.includes(toId)) return ids;
+  const rest = ids.filter((id) => id !== fromId);
+  const at = rest.indexOf(toId) + (after ? 1 : 0);
+  rest.splice(at, 0, fromId);
+  return rest;
+}

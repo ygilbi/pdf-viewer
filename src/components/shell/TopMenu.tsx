@@ -25,6 +25,7 @@ import { toggleLeftTab } from '../../pricing/LeftDrawer';
 import { IconSearch, openSearch } from '../text/searchControls';
 import { cancelSaveAs, dismissSaveAs, saveAsMarked, useSaveAs } from '../../export/saveAs';
 import { useCompactLayout } from './layout';
+import { PageNameField } from '../PageNameField';
 import { tabBarHeight } from './FileTabBar';
 import { pinnedTopMenuItems, visibleTopMenu, type TopMenuItemId } from './topMenuItems';
 import { IconCompare } from '../../compare/ComparePanel';
@@ -268,6 +269,7 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
               }
             />
             <span className="whitespace-nowrap">מתוך {hasDoc ? numPages : '—'}</span>
+            {hasDoc && !compact && <PageNameField page={currentPage} className="ms-1" />}
           </div>
         );
       case 'nextPage':
@@ -381,7 +383,7 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
       <input
         ref={fileInput}
         type="file"
-        accept="application/pdf,.pdf"
+        accept="application/pdf,.pdf,.apdf"
         className="hidden"
         data-testid="menu-open-input"
         onChange={(e) => {

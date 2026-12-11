@@ -253,6 +253,8 @@ export interface WorkspaceDoc {
   pageOffset: number;
   /** Page sizes for this doc's pages (local order). */
   pageSizes: PageSize[];
+  /** User names of pages ("קומת קרקע", "קומה א"), by LOCAL page number. Saved with the file's data. */
+  pageNames?: Record<number, string>;
 }
 
 export interface PageLocation {

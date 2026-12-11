@@ -1,3 +1,4 @@
+import { isProjectFile } from './project/projectKind';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useViewer } from './state/store';
 import { getPdfClient } from './core/pdfClient';
@@ -105,6 +106,13 @@ function Workspace() {
   const queueKey = useRef(0);
   const addFiles = useCallback(
     (files: File[]) => {
+      // Project files (.apdf): their PDFs come back through addFiles once their data is stored.
+      for (const p of files.filter(isProjectFile)) {
+        void import('./project/projectActions')
+          .then(({ openProject }) => openProject(p, (fs) => useFileQueue.getState().addFiles(fs)))
+          .catch((e: unknown) => useViewer.getState().setError(`פתיחת הפרויקט ${p.name} נכשלה: ${e instanceof Error ? e.message : String(e)}`));
+      }
+      files = files.filter((f) => !isProjectFile(f));
       const pdfs = files.filter(isPdf);
       const rejected = files.filter((f) => !isPdf(f));
       if (rejected.length) useViewer.getState().setError(`הקובץ "${rejected[0].name}" אינו קובץ PDF`);
