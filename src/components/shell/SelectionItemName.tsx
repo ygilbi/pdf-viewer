@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useViewer } from '../../state/store';
 import { kindOf } from '../../core/measurementEngine';
+import { adoptNameColor } from '../../state/itemColor';
 
 const MAX_NAME = 60;
 
@@ -41,6 +42,7 @@ export function SelectionItemName({ id }: { id: string }) {
     const s = useViewer.getState();
     // A named area is an item: make sure it is counted in the items table even if it was turned off.
     s.updateMeasurement(id, v ? { itemName: v, asItem: true } : { itemName: undefined });
+    if (v) adoptNameColor([id]); // same name as another item → same colour
   };
 
   // Names already used for areas / lengths: pick one to merge with the same item on another floor.

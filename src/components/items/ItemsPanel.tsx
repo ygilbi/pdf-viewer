@@ -1,10 +1,12 @@
 import { pageLabel, pageName } from '../../core/pageNames';
 import type { WorkspaceDoc } from '../../core/types';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useViewer } from '../../state/store';
 import { buildItemTable, formatM2, formatQtySubtotal, isItem, itemSizeText, type ItemRow, type ItemSubtotal } from '../../core/itemTable';
 import { KIND_LABELS, kindOf, takeoffOnly } from '../../core/measurementEngine';
 import { MeasurementCategorySelect } from '../CategorySelect';
+import { setItemColor } from '../../state/itemColor';
+import { colorOfName } from '../../core/itemColor';
 import { startNewCountItem } from '../shell/CountFinishButton';
 import { openExportDialog } from '../../export/exportUi';
 import type { AreaMeasurement } from '../../core/types';
@@ -49,6 +51,11 @@ function Cell({
 }) {
   const isDim = field === 'widthText' || field === 'heightText';
   const m = ids[0];
+  // Item name: edited as a draft and saved on Enter / leaving the field — saving on every key
+  // would merge this row into "CW-1" while "CW-12" is still being typed.
+  const isName = field === 'itemName';
+  const [draft, setDraft] = useState<string | null>(null);
+  const cancelled = useRef(false);
   const stored = useViewer((s) => {
     const x = s.measurements.find((y) => y.id === m);
     if (!x) return '';
@@ -56,14 +63,29 @@ function Cell({
     if (isDim) return itemSizeText(x)[field === 'widthText' ? 'w' : 'h'];
     return (x[field] as string | undefined) ?? '';
   });
+  const save = (text: string) => {
+    const v = text.trim() || undefined;
+    if ((v ?? '') === stored.trim()) return;
+    const s = useViewer.getState();
+    historyGroup(() => {
+      for (const id of ids) s.updateMeasurement(id, { itemName: v });
+      // Same name as another item → same colour.
+      const c = v ? colorOfName(useViewer.getState().measurements, v, ids) : undefined;
+      if (c) for (const id of ids) s.updateMeasurement(id, { color: c });
+    });
+  };
   const common = {
-    value: stored,
+    value: isName && draft !== null ? draft : stored,
     dir,
     placeholder: custom ? '' : value || label,
     'aria-label': label,
     title: !custom && value ? `אוטומטי: ${value}` : label,
     'data-testid': `item-${field}`,
     onChange: (e: { target: { value: string } }) => {
+      if (isName) {
+        setDraft(e.target.value);
+        return;
+      }
       const v = e.target.value || undefined;
       const s = useViewer.getState();
       historyGroup(() => {
@@ -83,12 +105,48 @@ function Cell({
         }
       });
     },
-    onKeyDown: (e: React.KeyboardEvent) => e.stopPropagation(),
+    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      e.stopPropagation();
+      if (!isName) return;
+      if (e.key === 'Enter') e.currentTarget.blur();
+      else if (e.key === 'Escape') {
+        cancelled.current = true;
+        e.currentTarget.blur();
+      }
+    },
+    onFocus: isName ? () => (cancelled.current = false) : undefined,
+    onBlur: isName
+      ? () => {
+          if (draft !== null && !cancelled.current) save(draft);
+          setDraft(null);
+        }
+      : undefined,
     className:
       'w-full min-w-0 rounded border border-transparent bg-slate-900/60 px-1.5 py-1 text-[13px] text-slate-100 placeholder:text-slate-500 hover:border-slate-600 focus:border-sky-500 focus:outline-none ' +
       className,
   };
   return multiline ? <textarea rows={1} {...common} style={{ resize: 'vertical' }} /> : <input type="text" {...common} />;
+}
+
+/** The item's colour: click to pick another (applies to every item with the same name). */
+function ColorSwatch({ ids, color }: { ids: string[]; color: string }) {
+  return (
+    <label
+      className="relative mt-1 inline-block h-5 w-5 shrink-0 cursor-pointer rounded-full border-2 border-white/80 shadow ring-1 ring-black/40 transition hover:scale-110 focus-within:ring-2 focus-within:ring-sky-400"
+      style={{ background: color }}
+      title="צבע הפריט על השרטוט — לחץ לשינוי"
+      data-testid="item-color"
+    >
+      <input
+        type="color"
+        aria-label="צבע הפריט"
+        value={/^#[0-9a-f]{6}$/i.test(color) ? color : '#1f77b4'}
+        onChange={(e) => setItemColor(ids, e.target.value)}
+        onKeyDown={(e) => e.stopPropagation()}
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+      />
+    </label>
+  );
 }
 
 /** Small caption above a field (phone cards: a typed value hides the placeholder). */
@@ -270,7 +328,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
               <tbody key={g.key} data-testid="items-group">
                 {g.rows.map((r) => (
                   <tr key={r.id} className="border-b border-slate-700/60 align-top" data-testid="items-row">
-                    <td className="sticky right-0 z-[5] w-[15%] bg-slate-800 p-1 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.6)]"><Cell ids={r.ids} field="itemName" value={r.name} custom={r.custom.name} label="שם פריט" /></td>
+                    <td className="sticky right-0 z-[5] w-[15%] bg-slate-800 p-1 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.6)]"><div className="flex items-start gap-1"><ColorSwatch ids={r.ids} color={r.color} /><Cell ids={r.ids} field="itemName" value={r.name} custom={r.custom.name} label="שם פריט" /></div></td>
                     <td className="w-[12%] p-1"><MeasurementCategorySelect id={r.id} ids={r.ids} value={r.categoryKey} /></td>
                     <td className="w-[12%] p-1"><Cell ids={r.ids} field="system" value={r.system} custom={!!r.system} label="מערכת" /></td>
                     <td className="w-[8%] p-1"><Cell ids={r.ids} field="widthText" value={r.width} custom={r.custom.width} label="רוחב" className="text-center" dir="ltr" /></td>
@@ -300,6 +358,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
                 {g.rows.map((r) => (
                   <div key={r.id} className="mb-2 space-y-1 rounded-lg border border-slate-700 bg-slate-900/40 p-2" data-testid="items-row">
                     <div className="flex items-center gap-1">
+                      <ColorSwatch ids={r.ids} color={r.color} />
                       <Cell ids={r.ids} field="itemName" value={r.name} custom={r.custom.name} label="שם פריט" className="font-semibold" />
                       <RowActions r={r} />
                     </div>

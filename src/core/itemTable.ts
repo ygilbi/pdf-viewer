@@ -53,6 +53,8 @@ export interface ItemRow {
   /** Total area of the row in m² (null when unknown / not an area). */
   m2: number | null;
   extra: string;
+  /** Colour of the item on the drawing (its first measurement's). */
+  color: string;
   /** Which cells hold user text (vs automatic values) — the editor shows automatic ones as hints. */
   custom: { name: boolean; width: boolean; height: boolean; qty: boolean; extra: boolean };
 }
@@ -242,6 +244,7 @@ export function buildItemTable(
       byPage: [{ page: m.page, qty }],
       m2: kind === 'count' ? (extraM2 ? extraM2 : null) : kind === 'area' ? qty : null,
       extra: userExtra || formatDetails(m),
+      color: m.color,
       custom: { name: !!userName, width: !!typed.w, height: !!typed.h, qty: !!userQty, extra: !!userExtra },
     };
 
