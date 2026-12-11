@@ -408,6 +408,13 @@ describe('items table export', () => {
       ...DEFAULT_CSV_OPTIONS, items: true, rows: false, categoryTotals: false, totals: false, notes: false, kinds: ['area'],
     });
     expect(cwOnly).toContain('73.67 מ״ר');
+    // with the open files: a last "קומות / עמודים" column with the page name
+    const named = buildExportCsv(all, { 1: cal }, DEFAULT_CATEGORIES, [1], {
+      ...DEFAULT_CSV_OPTIONS, items: true, rows: false, categoryTotals: false, totals: false, notes: false,
+    }, [{ id: 'd', name: 'a.pdf', numPages: 1, pageOffset: 0, pageSizes: [], pageNames: { 1: 'קומת קרקע' } }]);
+    const namedLines = named.slice(1).trim().split('\r\n');
+    expect(namedLines[0]).toBe([...ITEM_COLUMNS, 'קומות / עמודים'].join(','));
+    expect(namedLines.find((l) => l.startsWith('קיר מסך CW-1'))).toBe('קיר מסך CW-1,קיר מסך,קיר מסך סטיק,1058,706,73.67,73.67 מ״ר,,קומת קרקע');
     expect(cwOnly).not.toContain('W1');
     // items + measurement rows: blank line between the two tables, measurement header after it
     const both = buildExportCsv(all, { 1: cal }, DEFAULT_CATEGORIES, [1], { ...DEFAULT_CSV_OPTIONS, items: true });

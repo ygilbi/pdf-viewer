@@ -82,3 +82,33 @@ describe('buildXlsx', () => {
     expect((ws.getCell(`F${h + 9}`).value as { result: number }).result).toBeGreaterThanOrEqual(346.2);
   });
 });
+
+describe('buildXlsx: where each item is', () => {
+  it('adds a "קומות / עמודים" column with the floor names and the quantity per floor', async () => {
+    const { FLOORS_COLUMN, floorsText } = await import('../core/pageNames');
+    const docs = [{ numPages: 2, pageOffset: 0, pageNames: { 1: 'קומת קרקע', 2: 'קומה א' } }];
+    const both: AreaMeasurement[] = [
+      { id: 'a', page: 1, kind: 'count', label: 'פריט 1', itemName: 'W1', points: [P(1, 1), P(2, 2), P(3, 3)], color: '#000', category: 'windows' },
+      { id: 'b', page: 2, kind: 'count', label: 'פריט 1', itemName: 'W1', points: [P(1, 1), P(2, 2)], color: '#000', category: 'windows' },
+      { id: 'c', page: 2, kind: 'count', label: 'פריט 2', itemName: 'D1', points: [P(1, 1)], color: '#000', category: 'windows' },
+    ];
+    const bytes = await buildXlsx({
+      items: buildItemTable(both, {}, DEFAULT_CATEGORIES),
+      floors: { header: FLOORS_COLUMN, text: (r) => floorsText(docs, r.byPage) },
+      measurementRows: buildMeasurementRows(both, {}),
+      notes: [],
+      title: 't',
+      dateText: '',
+      files: ['a.pdf'],
+    });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(bytes.buffer as ArrayBuffer);
+    const ws = wb.getWorksheet('טבלת פריטים')!;
+    const r0 = ITEMS_HEADER_ROW;
+    expect(ws.getCell(`J${r0}`).value).toBe('קומות / עמודים');
+    expect(ws.getCell(`A${r0 + 1}`).value).toBe('W1');
+    expect(ws.getCell(`G${r0 + 1}`).value).toBe(5);
+    expect(ws.getCell(`J${r0 + 1}`).value).toBe('קומת קרקע: 3; קומה א: 2');
+    expect(ws.getCell(`J${r0 + 2}`).value).toBe('קומה א');
+  });
+});

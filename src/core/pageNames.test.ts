@@ -25,3 +25,11 @@ describe('page names', () => {
     expect(sanitizePageNames(null, 3)).toBeUndefined();
   });
 });
+
+describe('floors text (exports)', () => {
+  it('one floor: its name; several: name and quantity each', async () => {
+    const { floorsText } = await import('./pageNames');
+    expect(floorsText(docs, [{ page: 1, qty: 4 }])).toBe('קומת קרקע');
+    expect(floorsText(docs, [{ page: 1, qty: 4 }, { page: 2, qty: 2.5 }, { page: 3, qty: null }])).toBe('קומת קרקע: 4; עמ׳ 1: 2.5; קומה ב: לא מכויל');
+  });
+});

@@ -4,11 +4,13 @@
  * module itself is only reached through a dynamic import from runExport.
  */
 import type { Workbook, Worksheet, Fill } from 'exceljs';
-import { ITEM_COLUMNS, type ItemSubtotal, type ItemTable, type ItemUnit } from '../core/itemTable';
+import { ITEM_COLUMNS, type ItemRow, type ItemSubtotal, type ItemTable, type ItemUnit } from '../core/itemTable';
 
 export interface XlsxInput {
   /** טבלת פריטים for the selected pages (sheet omitted when absent). */
   items?: ItemTable;
+  /** Where each item is ("קומת קרקע: 3; קומה א: 2") — adds column J "קומות / עמודים". */
+  floors?: { header: string; text(r: ItemRow): string };
   /** buildMeasurementRows output (header first; numbers as strings). */
   measurementRows: string[][];
   /** Notes / text markup: [no, kind, label, category, page, text]. */
@@ -33,10 +35,8 @@ async function loadExcel(): Promise<typeof import('exceljs')> {
 export const ITEMS_HEADER_ROW = 4;
 const SUBTOTAL_FILL: Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE6EEF8' } };
 const UNIT_FIELD: Record<ItemUnit, keyof ItemSubtotal> = { 'יח׳': 'units', 'מ״ר': 'm2', 'מ׳': 'm' };
-/** Columns of the items sheet (A…H). */
-const COLS = 9;
-/** טבלת פריטים column numbers (1-based) and letters (for formulas). */
-const IC = { name: 1, cat: 2, sys: 3, w: 4, h: 5, m2: 6, qty: 7, unit: 8, extra: 9 } as const;
+/** טבלת פריטים column numbers (1-based) and letters (for formulas). J = where (floors), when given. */
+const IC = { name: 1, cat: 2, sys: 3, w: 4, h: 5, m2: 6, qty: 7, unit: 8, extra: 9, floors: 10 } as const;
 const L = (c: number) => String.fromCharCode(64 + c);
 /** Drops float noise (1.5 × 1.4 × 2 = 4.199999…) from the cached results. */
 const round6 = (v: number) => Math.round(v * 1e6) / 1e6;
@@ -52,17 +52,19 @@ const round6 = (v: number) => Math.round(v * 1e6) / 1e6;
  * value when the category has no m² rows.
  */
 function itemsSheet(wb: Workbook, input: XlsxInput, table: ItemTable) {
+  const COLS = input.floors ? 10 : 9;
+  const lastCol = L(COLS);
   const ws = wb.addWorksheet('טבלת פריטים', {
     views: [{ rightToLeft: true, state: 'frozen', ySplit: ITEMS_HEADER_ROW }],
     pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 },
   });
-  ws.columns = [{ width: 26 }, { width: 16 }, { width: 22 }, { width: 10 }, { width: 10 }, { width: 11 }, { width: 11 }, { width: 7 }, { width: 40 }];
-  ws.mergeCells('A1:I1');
+  ws.columns = [{ width: 26 }, { width: 16 }, { width: 22 }, { width: 10 }, { width: 10 }, { width: 11 }, { width: 11 }, { width: 7 }, { width: 40 }, ...(input.floors ? [{ width: 30 }] : [])];
+  ws.mergeCells(`A1:${lastCol}1`);
   const t = ws.getCell('A1');
   t.value = 'טבלת פריטים';
   t.font = { bold: true, size: 16 };
   t.alignment = { horizontal: 'right' };
-  ws.mergeCells('A2:I2');
+  ws.mergeCells(`A2:${lastCol}2`);
   const meta = ws.getCell('A2');
   meta.value = [input.title, input.files.join(', '), input.dateText && `תאריך: ${input.dateText}`].filter(Boolean).join(' · ');
   meta.font = { color: { argb: 'FF64748B' } };
@@ -70,7 +72,7 @@ function itemsSheet(wb: Workbook, input: XlsxInput, table: ItemTable) {
 
   const head = ws.getRow(ITEMS_HEADER_ROW);
   const [cName, cCat, cSys, cW, cH, cM2, cQty, cExtra] = ITEM_COLUMNS;
-  head.values = [cName, cCat, cSys, cW, cH, cM2, cQty, 'יחידה', cExtra];
+  head.values = [cName, cCat, cSys, cW, cH, cM2, cQty, 'יחידה', cExtra, ...(input.floors ? [input.floors.header] : [])];
   head.font = { bold: true };
   head.height = 22;
   head.eachCell((c) => {
@@ -131,6 +133,7 @@ function itemsSheet(wb: Workbook, input: XlsxInput, table: ItemTable) {
         row.getCell(IC.m2).numFmt = NUM;
       }
       row.getCell(IC.extra).value = it.extra || null;
+      if (input.floors) row.getCell(IC.floors).value = input.floors.text(it) || null;
       style(row);
       r++;
     }

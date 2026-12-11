@@ -52,3 +52,15 @@ export function sanitizePageNames(raw: unknown, numPages: number): Record<number
   }
   return Object.keys(out).length ? out : undefined;
 }
+
+/** Column header for where each item is (Excel / CSV). */
+export const FLOORS_COLUMN = 'קומות / עמודים';
+
+/**
+ * Where an item is, for the exports: "קומת קרקע" for one page; "קומת קרקע: 3; קומה א: 2" when the
+ * same item is on several pages / floors (quantity per floor; "לא מכויל" when it has none).
+ */
+export function floorsText(docs: Docs, byPage: readonly { page: number; qty: number | null }[]): string {
+  if (byPage.length === 1) return pageLabel(docs, byPage[0].page);
+  return byPage.map((b) => `${pageLabel(docs, b.page)}: ${b.qty === null ? 'לא מכויל' : String(Math.round(b.qty * 100) / 100)}`).join('; ');
+}

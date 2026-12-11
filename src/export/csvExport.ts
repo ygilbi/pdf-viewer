@@ -2,6 +2,8 @@
  * CSV export with page / kind / category filters and section choice. Reuses
  * `buildMeasurementRows` (same columns, Hebrew headers, UTF-8 BOM for Excel).
  */
+import { FLOORS_COLUMN, floorsText } from '../core/pageNames';
+import type { WorkspaceDoc } from '../core/types';
 import type { AreaMeasurement, Calibration, Category } from '../core/types';
 import {
   assignDeductions,
@@ -54,13 +56,14 @@ export function itemsCsvRows(
   categories: Category[],
   pages: Iterable<number>,
   o: Pick<CsvOptions, 'kinds' | 'categories'>,
+  docs?: readonly WorkspaceDoc[],
 ): string[][] {
   const pageSet = new Set(pages);
   const cats = o.categories ? new Set(o.categories) : null;
   const input = takeoffOnly(measurements.filter((m) => pageSet.has(m.page))).filter(
     (m) => !isItem(m) || ((o.kinds as string[]).includes(kindOf(m)) && (!cats || cats.has(categoryKey(m)))),
   );
-  return itemTableRows(buildItemTable(input, calibrations, categories));
+  return itemTableRows(buildItemTable(input, calibrations, categories), docs ? { header: FLOORS_COLUMN, text: (r) => floorsText(docs, r.byPage) } : undefined);
 }
 
 export function buildExportCsv(
@@ -69,6 +72,8 @@ export function buildExportCsv(
   categories: Category[],
   pages: Iterable<number>,
   o: CsvOptions,
+  /** The open files: adds the "קומות / עמודים" column (page names) to the items table. */
+  docs?: readonly WorkspaceDoc[],
 ): string {
   const set = selectCsvMeasurements(measurements, pages, o);
   const rows = buildMeasurementRows(set, calibrations, categories);
@@ -84,7 +89,7 @@ export function buildExportCsv(
   const notes = rows.slice(1 + nRows + nCats + 5);
   const sections = o.rows || o.categoryTotals || o.totals || o.notes;
   const out = [
-    ...(o.items ? itemsCsvRows(measurements, calibrations, categories, pages, o) : []),
+    ...(o.items ? itemsCsvRows(measurements, calibrations, categories, pages, o, docs) : []),
     ...(o.items && sections ? [[]] : []), // blank line between the two tables
     ...(o.items && !sections ? [] : header),
     ...(o.rows ? body : []),

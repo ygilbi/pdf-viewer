@@ -52,3 +52,24 @@ describe('שלח לגלבוע', () => {
     expect(parseSizeCm('לא')).toBeNull();
   });
 });
+
+describe('ALOO: items only (the items table rows)', () => {
+  it('one row per item with the total of all floors; openings and non-item measurements are not sent', async () => {
+    const { buildAlooItemsPayload } = await import('./gilboaExport');
+    const cal2: Record<number, Calibration> = { ...cal, 2: cal[1] };
+    const ms: AreaMeasurement[] = [
+      { id: 'w1', page: 1, label: 'פריט 1', kind: 'count', itemName: 'W1', points: [{ x: 1, y: 1 }, { x: 2, y: 2 }], color: '#f00', category: 'windows', widthText: '150', heightText: '140' },
+      { id: 'w2', page: 2, label: 'פריט 4', kind: 'count', itemName: 'W1', points: [{ x: 1, y: 1 }, { x: 5, y: 5 }, { x: 9, y: 9 }], color: '#f00', category: 'windows' },
+      { id: 'cw', page: 1, label: 'שטח 1', kind: 'area', itemName: 'CW1', points: rect(0, 0, 400, 300), color: '#f00' },
+      { id: 'op', page: 1, label: 'פתח 1', kind: 'deduct', points: rect(10, 10, 100, 100), color: '#f00' },
+      { id: 'no', page: 2, label: 'שטח 2', kind: 'area', points: rect(0, 0, 100, 100), color: '#f00', asItem: false },
+      { id: 'ln', page: 2, label: 'קו 1', kind: 'length', itemName: 'מעקה', points: [{ x: 0, y: 0 }, { x: 0, y: 250 }], color: '#f00', category: 'railings' },
+    ];
+    const cats = [{ id: 'windows', name: 'חלונות', color: '#00f' }, { id: 'railings', name: 'מעקות', color: '#0f0' }];
+    const p = buildAlooItemsPayload(ms, cal2, cats, 'בניין.pdf');
+    expect(p.measurements.map((x) => [x.kind, x.label])).toEqual([['count', 'W1'], ['length', 'מעקה'], ['area', 'CW1']]);
+    expect(p.measurements[0]).toMatchObject({ category: 'חלונות', count: 5, widthM: 1.5, heightM: 1.4, areaM2: 2.1, page: 1 });
+    expect(p.measurements[1]).toMatchObject({ category: 'מעקות', lengthM: 2.5, count: null });
+    expect(p.measurements[2]).toMatchObject({ category: '', areaM2: 11, widthM: 4, heightM: 3 }); // 12 m² minus the 1 m² opening
+  });
+});

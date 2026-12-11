@@ -1,5 +1,5 @@
 import type { AreaMeasurement, Calibration, Category } from './types';
-import { itemSizeText } from './itemTable';
+import { buildItemTable, itemSizeText } from './itemTable';
 import { categoryKey, categoryName, itemOf, kindOf, polygonAreaM2, polygonPerimeterMeters, polylineLengthMeters } from './measurementEngine';
 
 /**
@@ -126,4 +126,38 @@ export function normalizeGilboaBase(input: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * ALOO receives the ITEMS, exactly as the items table shows them (owner, 2026-12-11): one row per
+ * item — the same item on several pages / floors is one row with the total quantity — with its
+ * name, category and size. Openings and areas / lengths left out of the items table are not sent.
+ * `page` is the first page the item is on.
+ */
+export function buildAlooItemsPayload(
+  measurements: AreaMeasurement[],
+  calibrations: Record<number, Calibration>,
+  categories: Category[],
+  fileName: string | null,
+): GilboaPayload {
+  const table = buildItemTable(measurements, calibrations, categories);
+  const out: GilboaMeasure[] = [];
+  for (const g of table.groups)
+    for (const r of g.rows) {
+      const w = r.widthM ?? null;
+      const h = r.heightM ?? null;
+      out.push({
+        kind: r.kind,
+        label: r.name,
+        category: g.key ? g.name : '',
+        page: r.page,
+        areaM2: r.kind === 'area' ? (r.qty === null ? null : r3(r.qty)) : r.kind === 'count' && w && h ? r3(w * h) : null,
+        perimeterM: null,
+        lengthM: r.kind === 'length' && r.qty !== null ? r3(r.qty) : null,
+        count: r.kind === 'count' ? (r.qty === null ? null : Math.round(r.qty * 1000) / 1000) : null,
+        widthM: w == null ? null : r3(w),
+        heightM: h == null ? null : r3(h),
+      });
+    }
+  return { v: 1, source: 'pdf-takeoff', file: fileName, measurements: out };
 }

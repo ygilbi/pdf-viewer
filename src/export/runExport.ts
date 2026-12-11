@@ -4,6 +4,7 @@
  * fallback; CSV inline) and saves it — via the File System Access save
  * picker when available and allowed, else a Blob download.
  */
+import { FLOORS_COLUMN, floorsText } from '../core/pageNames';
 import regularFontUrl from './fonts/Alef-Regular.ttf?url';
 import boldFontUrl from './fonts/Alef-Bold.ttf?url';
 import { useViewer } from '../state/store';
@@ -160,7 +161,7 @@ export function startExport(req: ExportRequest, onProgress: ProgressCb = () => {
     let blob: Blob;
     if (req.format === 'csv') {
       onProgress(0.5, 'יוצר CSV');
-      const csv = buildExportCsv(measurements, s.calibrations, s.categories, req.pages, req.csv);
+      const csv = buildExportCsv(measurements, s.calibrations, s.categories, req.pages, req.csv, docs);
       blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     } else if (req.format === 'xlsx') {
       onProgress(0.2, 'טוען רכיב Excel');
@@ -177,6 +178,7 @@ export function startExport(req: ExportRequest, onProgress: ProgressCb = () => {
         });
       const out = await buildXlsx({
         items: buildItemTable(onPages, s.calibrations, s.categories),
+        floors: { header: FLOORS_COLUMN, text: (r) => floorsText(docs, r.byPage) },
         measurementRows: buildMeasurementRows(takeoffOnly(onPages), s.calibrations, s.categories),
         notes,
         title: fileName.replace(/\.xlsx$/i, ''),

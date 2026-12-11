@@ -10,7 +10,7 @@ import { DEFAULT_CSV_OPTIONS, DEFAULT_PDF_OPTIONS, type CsvOptions, type ExportF
 import { baseName } from './ui/util';
 import { IconX } from './ui/icons';
 import { persistentMeasurements } from '../core/tempMeasurements';
-import { buildGilboaPayload, type GilboaPayload } from '../core/gilboaExport';
+import { buildAlooItemsPayload, type GilboaPayload } from '../core/gilboaExport';
 import { ALOO_KIND_LABEL, buildAlooTsv, copyText } from '../core/alooClipboard';
 import { sendToAloo } from './SendToGilboaButton';
 import { useFileQueue } from '../state/fileQueue';
@@ -760,7 +760,7 @@ function XlsxSummary({ pages }: { pages: Set<number> }) {
     <Section title="תוכן קובץ ה־Excel">
       <ul className="flex list-disc flex-col gap-1.5 ps-5 text-sm text-slate-300">
         <li>
-          <b className="text-slate-100">טבלת פריטים</b> — שם פריט, קטגוריה, מערכת, רוחב, גובה, מ״ר, כמות ויחידה, מידע נוסף; סה״כ לכל קטגוריה וסה״כ כללי
+          <b className="text-slate-100">טבלת פריטים</b> — שם פריט, קטגוריה, מערכת, רוחב, גובה, מ״ר, כמות ויחידה, מידע נוסף, קומות / עמודים (שם הדף והכמות בכל קומה); סה״כ לכל קטגוריה וסה״כ כללי
         </li>
         <li>
           <b className="text-slate-100">מדידות</b> — כל המדידות (כמו ה־CSV) כולל מידות פריטים
@@ -776,11 +776,11 @@ function XlsxSummary({ pages }: { pages: Set<number> }) {
   );
 }
 
-/** Takeoff items (area / opening / length / count) of the selected pages, as ALOO receives them. */
+/** The items-table rows of the selected pages (items only, not every measurement), as ALOO receives them. */
 function alooPayload(pages: Set<number>): GilboaPayload {
   const s = useViewer.getState();
   const ms = persistentMeasurements(s.measurements).filter((m) => pages.has(m.page));
-  return buildGilboaPayload(ms, s.calibrations, s.categories, s.fileName);
+  return buildAlooItemsPayload(ms, s.calibrations, s.categories, s.fileName);
 }
 const alooItemsOn = (pages: Set<number>) => alooPayload(pages).measurements;
 
@@ -808,7 +808,7 @@ function AlooPanel({ pages }: { pages: Set<number> }) {
         {items.length === 0 ? (
           <p className="rounded-lg border border-dashed border-slate-600 p-4 text-center text-sm text-slate-400" data-testid="aloo-empty">
             אין פריטים בדפים שנבחרו.
-            <span className="mt-1 block text-xs text-slate-400">פריטים הם מדידות שנשמרו במצב עריכה: שטח, פתח, אורך או ספירה.</span>
+            <span className="mt-1 block text-xs text-slate-400">פריטים הם השורות של טבלת הפריטים: ספירה, או שטח / אורך שסומן כפריט.</span>
           </p>
         ) : (
           <>
@@ -822,6 +822,9 @@ function AlooPanel({ pages }: { pages: Set<number> }) {
                   ),
               )}
             </div>
+            <p className="text-[11px] text-slate-400" data-testid="aloo-items-only">
+              עוברים רק הפריטים, כמו בטבלת הפריטים: שורה לכל פריט, ופריט שמופיע בכמה עמודים / קומות עובר בשורה אחת עם הכמות הכוללת. פתחים ומדידות שאינן פריט לא עוברים.
+            </p>
             <div className="max-h-56 overflow-auto rounded-lg border border-slate-700" data-testid="aloo-preview">
               <table className="w-full text-xs">
                 <thead className="sticky top-0 bg-slate-800 text-slate-400">

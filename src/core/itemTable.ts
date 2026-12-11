@@ -345,12 +345,17 @@ export function mergeSameItems(rows: ItemRow[]): ItemRow[] {
 }
 
 /** Plain rows for CSV / Excel / PDF: header, then per category its rows + a subtotal row, then the total. */
-export function itemTableRows(t: ItemTable): string[][] {
-  const out: string[][] = [[...ITEM_COLUMNS]];
+/**
+ * The items table as text rows. With `floors` (the export knows the open files and their page
+ * names), a last column says where each item is — see core/pageNames floorsText.
+ */
+export function itemTableRows(t: ItemTable, floors?: { header: string; text(r: ItemRow): string }): string[][] {
+  const add = (row: string[], v: string) => (floors ? [...row, v] : row);
+  const out: string[][] = [add([...ITEM_COLUMNS], floors?.header ?? '')];
   for (const g of t.groups) {
-    for (const r of g.rows) out.push([r.name, r.categoryName, r.system, r.width, r.height, formatM2(r.m2), r.qtyText, r.extra]);
-    out.push([`סה״כ ${g.name}`, g.name, '', '', '', formatM2(g.subtotal.m2), formatQtySubtotal(g.subtotal), '']);
+    for (const r of g.rows) out.push(add([r.name, r.categoryName, r.system, r.width, r.height, formatM2(r.m2), r.qtyText, r.extra], floors ? floors.text(r) : ''));
+    out.push(add([`סה״כ ${g.name}`, g.name, '', '', '', formatM2(g.subtotal.m2), formatQtySubtotal(g.subtotal), ''], ''));
   }
-  if (t.groups.length > 1) out.push(['סה״כ כללי', '', '', '', '', formatM2(t.total.m2), formatQtySubtotal(t.total), '']);
+  if (t.groups.length > 1) out.push(add(['סה״כ כללי', '', '', '', '', formatM2(t.total.m2), formatQtySubtotal(t.total), ''], ''));
   return out;
 }
