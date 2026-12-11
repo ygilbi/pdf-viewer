@@ -301,6 +301,54 @@ export function displayLabel(m: { label: string; itemName?: string }): string {
   return m.itemName?.trim() || m.label;
 }
 
+/**
+ * The n-th shade of a category colour, so each new item / area in the same category is told apart
+ * on the drawing while staying in the category's colour family (n = 0 → the colour itself).
+ */
+export function colorVariant(hex: string, n: number): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m || n <= 0) return hex;
+  const v = parseInt(m[1], 16);
+  const r = ((v >> 16) & 255) / 255, g = ((v >> 8) & 255) / 255, b = (v & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0;
+  const l = (max + min) / 2;
+  const d = max - min;
+  const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h *= 60;
+  const HUE = [0, 26, -26, 52, -52, 13, -13, 39, -39];
+  const LIGHT = [0, -0.1, 0.1];
+  const k = n % (HUE.length * LIGHT.length);
+  const hh = (((h + HUE[k % HUE.length]) % 360) + 360) % 360;
+  const ll = Math.min(0.72, Math.max(0.25, l + LIGHT[Math.floor(k / HUE.length)]));
+  const ss = Math.max(sat, 0.45);
+  const c = (1 - Math.abs(2 * ll - 1)) * ss;
+  const x = c * (1 - Math.abs(((hh / 60) % 2) - 1));
+  const m0 = ll - c / 2;
+  const [r1, g1, b1] = hh < 60 ? [c, x, 0] : hh < 120 ? [x, c, 0] : hh < 180 ? [0, c, x] : hh < 240 ? [0, x, c] : hh < 300 ? [x, 0, c] : [c, 0, x];
+  const to = (u: number) => Math.round((u + m0) * 255).toString(16).padStart(2, '0');
+  return `#${to(r1)}${to(g1)}${to(b1)}`;
+}
+
+/** Text of an area's name badge: the item name (up to 16 characters), else the label's number ("חזית 3" → "3"). */
+export function areaBadgeText(m: { label: string; itemName?: string }): string {
+  const n = m.itemName?.trim().replace(/\s+/g, ' ');
+  if (n) return [...n].length > 16 ? `${[...n].slice(0, 15).join('')}…` : n;
+  return badgeText(m.label) || '•';
+}
+
+/** Half the width (screen px) of an area's name badge: a circle of radius `r` for 1–2 characters, a pill for longer names. */
+export function areaBadgeHalfWidth(text: string, r: number): number {
+  const n = [...text].length;
+  return n <= 2 ? r : Math.max(r, (n * 7.6 + 14) / 2);
+}
+
+/** Where an area's name circle sits: where the user dragged it, else the shape's centroid. */
+export function labelAnchor(m: { points: Point[]; labelAt?: Point }): Point {
+  return m.labelAt ?? centroid(m.points);
+}
+
 /** Label prefix for auto-numbered measurements of each kind ("חזית 3", "פתח 1", "קו 2"). */
 export const KIND_LABEL_PREFIX: Record<AnyKind, string> = {
   area: 'חזית',

@@ -31,7 +31,6 @@ import {
 } from '../../core/docTools';
 import {
   DEDUCT_COLOR,
-  centroid,
   computeNetAreas,
   formatArea,
   formatLength,
@@ -44,6 +43,9 @@ import {
   badgeFontScale,
   countBadge,
   displayLabel,
+  labelAnchor,
+  areaBadgeText,
+  areaBadgeHalfWidth,
 } from '../../core/measurementEngine';
 
 /**
@@ -93,11 +95,10 @@ const HATCH_ID = 'deduct-hatch';
 const draftColor = (t: ToolId) => (t === 'calibrate' ? CALIB : t === 'deduct' || t === 'rectDeduct' ? DEDUCT_COLOR : t === 'length' ? LENGTH_DRAFT : DRAFT);
 
 /** Screen-constant marker radius (px) for count items — keep in sync with ViewerCanvas VERTEX_PX. */
-const MARKER_R = 9;
+export const MARKER_R = 12;
+/** Font size (screen px) of a two-character badge in a marker circle. */
+const BADGE_FONT = 13;
 
-/** Isolate a signed number so RTL text doesn't move its minus sign to the end. */
-const ltr = (s: string) => `\u2066${s}\u2069`;
-const negArea = (m2: number) => `${ltr(`-${formatArea(m2).replace(/\s*מ״ר$/, '')}`)} מ״ר`;
 
 /** Areas first, then openings, then lines → openings and lines paint on top. */
 const KIND_ORDER = {
@@ -135,6 +136,9 @@ export interface BandRefs {
   ghost?: Ref<SVGImageElement>;
 }
 
+/** Live drag state shown before it is committed to the store. */
+export type LiveOverride = Record<string, Partial<Pick<AreaMeasurement, 'points' | 'labelAt'>>>;
+
 interface Props {
   width: number;
   height: number;
@@ -146,7 +150,8 @@ interface Props {
   draft: Point[];
   tool: ToolId;
   /** Live geometry of a measurement whose vertex is being dragged. */
-  override: { id: string; points: Point[] } | null;
+  /** Live (uncommitted) changes while dragging: measurement id → patch. */
+  override: LiveOverride | null;
   band: BandRefs;
 }
 
@@ -173,9 +178,7 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
   // Live geometry (vertex drag) + paint order + net areas. Recomputed only when
   // measurement data changes — never on pan/zoom.
   const { ordered, nets } = useMemo(() => {
-    const live = override
-      ? measurements.map((m) => (m.id === override.id ? { ...m, points: override.points } : m))
-      : measurements;
+    const live = override ? measurements.map((m) => (override[m.id] ? { ...m, ...override[m.id] } : m)) : measurements;
     const ordered = [...live].sort((a, b) => KIND_ORDER[kindOf(a)] - KIND_ORDER[kindOf(b)]);
     const nets = calibration ? computeNetAreas(live, { [live[0]?.page ?? 0]: calibration }) : null;
     return { ordered, nets };
@@ -272,7 +275,7 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
           if (points.length === 0) return null;
           // Circles show the item number only; the quantity (×n) lives in the summaries.
           const badge = countBadge(m);
-          const fs = 10 * badgeFontScale(badge);
+          const fs = BADGE_FONT * badgeFontScale(badge);
           return (
             <g key={m.id} data-measurement-id={m.id} data-kind="count" data-count={points.length}>
               {points.map((p, i) => (
@@ -337,36 +340,62 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
         }
 
         const bad = isSelfIntersecting(points);
-        const c = centroid(points);
-        const a = ppm ? polygonAreaM2(points, ppm) : null;
-        const net = kind === 'area' ? nets?.get(m.id) : undefined;
-        const lines: string[] = [];
-        if (a !== null) lines.push(kind === 'deduct' ? negArea(a) : formatArea(a));
-        if (net && net.deductIds.length) lines.push(`נטו ${formatArea(net.netM2)}`);
         const deduct = kind === 'deduct';
+        if (deduct) {
+          // Opening: outline only — no fill, no text (its area is subtracted in the tables).
+          return (
+            <g key={m.id} data-measurement-id={m.id} data-kind={kind} data-temp={m.temp ? 'true' : undefined}>
+              <polygon
+                points={pts(points)}
+                fill="transparent"
+                stroke={bad ? WARN : m.color}
+                strokeLinejoin="round"
+                style={{
+                  strokeWidth: px(selected ? 2.5 : 1.5),
+                  strokeDasharray: bad ? dash(6, 4) : m.temp ? dash(8, 5) : undefined,
+                }}
+              />
+              {handles}
+            </g>
+          );
+        }
+        const a = ppm ? polygonAreaM2(points, ppm) : null;
+        const net = nets?.get(m.id);
+        const areaText = a === null ? 'לא מכויל' : net && net.deductIds.length ? `נטו ${formatArea(net.netM2)}` : formatArea(a);
+        const at = labelAnchor(m);
+        const badge = areaBadgeText(m);
+        const hw = areaBadgeHalfWidth(badge, MARKER_R);
         return (
           <g key={m.id} data-measurement-id={m.id} data-kind={kind} data-temp={m.temp ? 'true' : undefined}>
             <polygon
               points={pts(points)}
-              fill={deduct ? `url(#${HATCH_ID})` : m.color}
-              fillOpacity={deduct ? 1 : selected ? 0.32 : 0.18}
+              fill={m.color}
+              fillOpacity={selected ? 0.32 : 0.18}
               stroke={bad ? WARN : m.color}
               strokeLinejoin="round"
               style={{
-                strokeWidth: px(selected ? 2.5 : deduct ? 1.5 : 1.75),
+                strokeWidth: px(selected ? 2.5 : 1.75),
                 strokeDasharray: bad ? dash(6, 4) : m.temp ? dash(8, 5) : undefined,
               }}
             />
-            <text x={c.x} y={c.y} textAnchor="middle" fill={deduct ? '#9f1239' : '#111827'} style={labelStyle(deduct ? 11 : 13)}>
-              <tspan x={c.x} dy={lines.length ? `${-0.15 - 0.625 * (lines.length - 1)}em` : '0.35em'} fontWeight={600}>
-                {displayLabel(m)}
-              </tspan>
-              {lines.map((t, i) => (
-                <tspan key={i} x={c.x} dy="1.25em" fontWeight={i === 1 ? 600 : undefined}>
-                  {t}
-                </tspan>
-              ))}
-            </text>
+            {/* Name circle (like a count item's marker); drag it in edit mode. Area: tooltip + tables. */}
+            <g data-testid="area-badge" data-name={displayLabel(m)} style={{ transform: `translate(${at.x}px, ${at.y}px) scale(var(--inv-zoom, 1))`, cursor: 'move' }}>
+              <title>{`${displayLabel(m)} · ${areaText}`}</title>
+              {selected && <rect x={-hw - 2.5} y={-MARKER_R - 2.5} width={2 * hw + 5} height={2 * MARKER_R + 5} rx={MARKER_R + 2.5} fill="none" stroke="#0f172a" strokeWidth={1.5} />}
+              <rect x={-hw} y={-MARKER_R} width={2 * hw} height={2 * MARKER_R} rx={MARKER_R} fill={m.color} fillOpacity={0.95} stroke="#fff" strokeWidth={1.75} />
+              <text
+                x={0}
+                y={0}
+                dominantBaseline="central"
+                textAnchor="middle"
+                fill="#fff"
+                fontWeight={700}
+                fontSize={BADGE_FONT}
+                style={{ fontFamily: 'system-ui, Arial, sans-serif', unicodeBidi: 'plaintext', ...PAGE_TEXT }}
+              >
+                {badge}
+              </text>
+            </g>
             {handles}
           </g>
         );

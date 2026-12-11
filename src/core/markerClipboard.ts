@@ -101,6 +101,8 @@ export interface PastePlan {
   placed: number;
   /** Markers / shapes skipped: already there, or outside the page. */
   skipped: number;
+  /** What was placed, as a selection (so the pasted things can be dragged together). */
+  picked: { markers: MarkerSelection; whole: string[] };
 }
 
 /**
@@ -153,12 +155,20 @@ export function planPaste(items: ClipItem[], page: number, existing: AreaMeasure
   }
   const add: AreaMeasurement[] = [...shapes];
   const extend: { id: string; points: Point[] }[] = [];
+  const picked: PastePlan['picked'] = { markers: {}, whole: shapes.map((m) => m.id) };
   for (const k of touched) {
     const g = byKey.get(k)!;
-    if (g.id) extend.push({ id: g.id, points: g.points });
-    else add.push({ ...(JSON.parse(JSON.stringify(g.props)) as ClipProps), id: makeId(), page, points: g.points } as AreaMeasurement);
+    if (g.id) {
+      extend.push({ id: g.id, points: g.points });
+      const from = g.m?.points.length ?? 0;
+      picked.markers[g.id] = g.points.map((_, i) => i).filter((i) => i >= from);
+    } else {
+      const id = makeId();
+      add.push({ ...(JSON.parse(JSON.stringify(g.props)) as ClipProps), id, page, points: g.points } as AreaMeasurement);
+      picked.whole.push(id);
+    }
   }
-  return { add, extend, placed, skipped };
+  return { add, extend, placed, skipped, picked };
 }
 
 /** Parses a stored clipboard; null when missing / malformed. */
@@ -203,4 +213,51 @@ export function selectInBox(ms: AreaMeasurement[], page: number, a: Point, b: Po
     } else if (m.points.every(inside)) whole.push(m.id);
   }
   return { markers, whole };
+}
+
+/**
+ * Moving the selection by (dx, dy) page units: whole shapes move with all their points (and an
+ * area's name circle); count groups move only their picked markers. Returns a patch per measurement.
+ */
+export function moveSelection(
+  ms: AreaMeasurement[],
+  sel: MarkerSelection,
+  whole: string[],
+  dx: number,
+  dy: number,
+): Record<string, Pick<AreaMeasurement, 'points'> & Partial<Pick<AreaMeasurement, 'labelAt'>>> {
+  const out: Record<string, Pick<AreaMeasurement, 'points'> & Partial<Pick<AreaMeasurement, 'labelAt'>>> = {};
+  const all = new Set(whole);
+  for (const m of ms) {
+    const shift = (p: Point) => ({ x: p.x + dx, y: p.y + dy });
+    if (all.has(m.id)) {
+      out[m.id] = { points: m.points.map(shift), ...(m.labelAt ? { labelAt: shift(m.labelAt) } : {}) };
+      continue;
+    }
+    const idx = sel[m.id];
+    if (!idx?.length) continue;
+    const pick = new Set(idx);
+    out[m.id] = { points: m.points.map((p, i) => (pick.has(i) ? shift(p) : p)) };
+  }
+  return out;
+}
+
+/** Does `p` grab the selection (a picked marker within `markerSlop`, or inside a picked shape's box)? */
+export function hitsSelection(ms: AreaMeasurement[], sel: MarkerSelection, whole: string[], p: Point, markerSlop: number): boolean {
+  for (const m of ms) {
+    for (const i of sel[m.id] ?? []) {
+      const q = m.points[i];
+      if (q && Math.hypot(q.x - p.x, q.y - p.y) <= markerSlop) return true;
+    }
+    if (whole.includes(m.id) && m.points.length) {
+      if (kindOf(m) === 'count') {
+        if (m.points.some((q) => Math.hypot(q.x - p.x, q.y - p.y) <= markerSlop)) return true;
+        continue;
+      }
+      const xs = m.points.map((q) => q.x);
+      const ys = m.points.map((q) => q.y);
+      if (p.x >= Math.min(...xs) && p.x <= Math.max(...xs) && p.y >= Math.min(...ys) && p.y <= Math.max(...ys)) return true;
+    }
+  }
+  return false;
 }

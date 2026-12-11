@@ -208,7 +208,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
     <section
       dir="rtl"
       data-testid="items-panel"
-      className="flex min-h-0 w-[min(64rem,calc(100vw-3rem))] flex-col bg-slate-800/80 text-slate-200"
+      className="flex min-h-0 w-[min(34rem,calc(100vw-3rem))] flex-col bg-slate-800/80 text-slate-200"
     >
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-700 px-2 py-1.5 text-[11px]">
         <span className="text-sm font-semibold text-slate-100">טבלת פריטים</span>
@@ -248,7 +248,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
         {headerActions}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="items-scroll min-h-0 flex-1 overflow-auto overscroll-contain scroll-smooth" data-testid="items-scroll">
         {rowsCount === 0 ? (
           <div className="space-y-2 p-4 text-sm leading-relaxed text-slate-400">
             <p>אין עדיין פריטים.</p>
@@ -256,11 +256,11 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
             <p>• שטח או אורך שמודדים (למשל קיר מסך) נכנס לטבלה אוטומטית.</p>
           </div>
         ) : wide ? (
-          <table className="w-full border-collapse text-[13px]">
+          <table className="w-full min-w-[54rem] border-collapse text-[13px]">
             <thead className="sticky top-0 z-10 bg-slate-900 text-[11px] text-slate-400">
               <tr>
                 {['שם פריט', 'קטגוריה', 'מערכת', 'רוחב (ס״מ)', 'גובה (ס״מ)', 'מ״ר', 'כמות', 'מידע נוסף', ''].map((h, i) => (
-                  <th key={i} className="border-b border-slate-700 px-1.5 py-1 text-start font-semibold">
+                  <th key={i} className={`border-b border-slate-700 px-1.5 py-1 text-start font-semibold ${i === 0 ? 'sticky right-0 z-20 bg-slate-900 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.6)]' : ''}`}>
                     {h}
                   </th>
                 ))}
@@ -270,7 +270,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
               <tbody key={g.key} data-testid="items-group">
                 {g.rows.map((r) => (
                   <tr key={r.id} className="border-b border-slate-700/60 align-top" data-testid="items-row">
-                    <td className="w-[15%] p-1"><Cell ids={r.ids} field="itemName" value={r.name} custom={r.custom.name} label="שם פריט" /></td>
+                    <td className="sticky right-0 z-[5] w-[15%] bg-slate-800 p-1 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.6)]"><Cell ids={r.ids} field="itemName" value={r.name} custom={r.custom.name} label="שם פריט" /></td>
                     <td className="w-[12%] p-1"><MeasurementCategorySelect id={r.id} ids={r.ids} value={r.categoryKey} /></td>
                     <td className="w-[12%] p-1"><Cell ids={r.ids} field="system" value={r.system} custom={!!r.system} label="מערכת" /></td>
                     <td className="w-[8%] p-1"><Cell ids={r.ids} field="widthText" value={r.width} custom={r.custom.width} label="רוחב" className="text-center" dir="ltr" /></td>
@@ -282,7 +282,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
                   </tr>
                 ))}
                 <tr className="bg-slate-900/80 font-semibold text-sky-200" data-testid="items-subtotal">
-                  <td className="px-2 py-1.5" colSpan={5}>
+                  <td className="sticky right-0 z-[5] bg-slate-900 px-2 py-1.5" colSpan={5}>
                     <span className="me-1.5 inline-block h-2.5 w-2.5 rounded-full border border-slate-500 align-middle" style={{ background: g.color ?? 'transparent' }} />
                     סה״כ {g.name}
                   </td>

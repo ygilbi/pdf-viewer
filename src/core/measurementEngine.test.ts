@@ -17,6 +17,10 @@ import {
   kindOf,
   isMarkupKind,
   nextLabelNumber,
+  areaBadgeText,
+  areaBadgeHalfWidth,
+  labelAnchor,
+  colorVariant,
   displayLabel,
   polylineLengthMeters,
   polylineMidpoint,
@@ -735,5 +739,27 @@ describe('displayLabel (named curtain wall / cladding area)', () => {
     const rows = buildMeasurementRows(ms, { 1: cal });
     expect(rows[1][2]).toBe('חיפוי צפוני');
     expect(nextLabelNumber(ms, 'area')).toBe(2);
+  });
+});
+
+describe('area name badge and colour shades', () => {
+  it('badge text: the item name (shortened past 16 chars), else the label number', () => {
+    expect(areaBadgeText({ label: 'חזית 3' })).toBe('3');
+    expect(areaBadgeText({ label: 'חזית 3', itemName: ' חיפוי צפוני ' })).toBe('חיפוי צפוני');
+    expect(areaBadgeText({ label: 'x', itemName: 'א'.repeat(20) })).toBe(`${'א'.repeat(15)}…`);
+    expect(areaBadgeHalfWidth('3', 12)).toBe(12);
+    expect(areaBadgeHalfWidth('CW-1', 12)).toBeGreaterThan(12);
+  });
+  it('labelAnchor: the dragged spot, else the centroid', () => {
+    const pts = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }];
+    expect(labelAnchor({ points: pts })).toEqual({ x: 5, y: 5 });
+    expect(labelAnchor({ points: pts, labelAt: { x: 1, y: 2 } })).toEqual({ x: 1, y: 2 });
+  });
+  it('colorVariant: n = 0 keeps the colour; next ones are distinct valid colours', () => {
+    expect(colorVariant('#1f77b4', 0)).toBe('#1f77b4');
+    const shades = Array.from({ length: 9 }, (_, i) => colorVariant('#1f77b4', i));
+    expect(new Set(shades).size).toBe(9);
+    for (const c of shades) expect(c).toMatch(/^#[0-9a-f]{6}$/);
+    expect(colorVariant('not a colour', 3)).toBe('not a colour');
   });
 });

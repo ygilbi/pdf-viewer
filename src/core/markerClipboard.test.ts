@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildClipItems, clipMarkerCount, itemIdentity, parseClip, planPaste, selectInBox, type MarkerClip } from './markerClipboard';
+import { buildClipItems, clipMarkerCount, itemIdentity, parseClip, planPaste, selectInBox, moveSelection, hitsSelection, type MarkerClip } from './markerClipboard';
 import type { AreaMeasurement } from './types';
 
 const W1: AreaMeasurement = {
@@ -91,5 +91,32 @@ describe('marker clipboard: storage', () => {
     expect(parseClip('not json')).toBeNull();
     expect(parseClip(JSON.stringify({ v: 2, items: clip.items }))).toBeNull();
     expect(parseClip(JSON.stringify({ v: 1, items: [{ props: { label: 'x' }, points: [{ x: 'a', y: 1 }] }] }))).toBeNull();
+  });
+});
+
+describe('paste leaves the pasted things picked; the picked set moves together', () => {
+  it('picks new groups / shapes whole and only the markers added to an existing group', () => {
+    const there: AreaMeasurement = { ...W1, id: 'old', page: 3, points: [{ x: 10, y: 10 }] };
+    const items = buildClipItems([W1, D1, area], 1, ['g1', 'g2', 'a']);
+    let k = 0;
+    const plan = planPaste(items, 3, [there], undefined, () => `p${++k}`);
+    // W1 joins the existing group: its 2 new markers (indices 1, 2) are picked, not the old one.
+    expect(plan.picked.markers).toEqual({ old: [1, 2] });
+    expect(plan.picked.whole.sort()).toEqual(plan.add.map((m) => m.id).sort());
+    expect(plan.add.map((m) => m.kind).sort()).toEqual(['area', 'count']);
+  });
+  it('moveSelection shifts whole shapes (and their name circle) and only the picked markers', () => {
+    const a2: AreaMeasurement = { ...area, labelAt: { x: 5, y: 5 } };
+    const patch = moveSelection([W1, a2, D1], { g1: [0, 2] }, ['a'], 10, -1);
+    expect(patch.g1.points).toEqual([{ x: 20, y: 9 }, { x: 20, y: 20 }, { x: 40, y: 29 }]);
+    expect(patch.a.points[0]).toEqual({ x: 10, y: -1 });
+    expect(patch.a.labelAt).toEqual({ x: 15, y: 4 });
+    expect(patch.g2).toBeUndefined();
+  });
+  it('hitsSelection: near a picked marker or inside a picked shape box', () => {
+    expect(hitsSelection([W1, area], { g1: [1] }, [], { x: 21, y: 21 }, 3)).toBe(true);
+    expect(hitsSelection([W1, area], { g1: [1] }, [], { x: 10, y: 10 }, 3)).toBe(false); // marker 0 not picked
+    expect(hitsSelection([W1, area], {}, ['a'], { x: 0.5, y: 0.5 }, 3)).toBe(true);
+    expect(hitsSelection([W1, area], {}, ['a'], { x: 5, y: 5 }, 3)).toBe(false);
   });
 });

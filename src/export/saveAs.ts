@@ -138,3 +138,31 @@ export function saveAsMarked(): void {
     }
   })();
 }
+
+/**
+ * "שמור" (Ctrl+S / Ctrl+Shift+S): saves the work as a project file (.apdf: the PDFs + every
+ * measurement, item and page name), reopenable with "פתח קובץ". A marked PDF is made from the export
+ * dialog. Call it straight from the click: the save picker needs the click's user activation.
+ */
+export function saveProjectFile(): void {
+  const v = useViewer.getState();
+  if (!v.docs.length || !v.numPages) return;
+  if (useSaveAs.getState().status?.phase === 'running') return;
+  const my = ++seq;
+  const first = v.docs.find((d) => d.name?.trim())?.name ?? '';
+  const base = (first.split(/[\\/]/).pop() ?? '').replace(/\.pdf$/i, '') || 'פרויקט';
+  void (async () => {
+    try {
+      const { saveProject, projectFileName } = await import('../project/projectActions');
+      const name = projectFileName(base);
+      useSaveAs.setState({ status: { phase: 'running', frac: 0.1, text: 'מתחיל…', name } });
+      const r = await saveProject(base, true, (text) => {
+        if (my === seq) useSaveAs.setState({ status: { phase: 'running', frac: 0.5, text, name } });
+      });
+      if (my === seq) useSaveAs.setState({ status: { phase: 'done', name: r.fileName, how: r.how, bytes: r.blob.size } });
+    } catch (e) {
+      if (my !== seq) return;
+      useSaveAs.setState({ status: isAbort(e) ? null : { phase: 'error', text: `שמירת הפרויקט נכשלה: ${errText(e)}` } });
+    }
+  })();
+}

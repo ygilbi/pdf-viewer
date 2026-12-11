@@ -100,7 +100,7 @@ export function copyMarkers(itemIds: string[], withSelection = true): number {
   saveClip(clip);
   const n = clipMarkerCount(clip);
   useMarkerClip.setState({ clip, dialog: null });
-  st.setNotice(`הועתקו ${n} רכיבים. עבור לקומה אחרת ולחץ Ctrl+V (או „הדבק” לבחירת כמה עמודים).`);
+  st.setNotice(`הועתקו ${n} רכיבים. עבור לקומה אחרת ולחץ Ctrl+V (Ctrl+Shift+V לבחירת כמה עמודים).`);
   return n;
 }
 
@@ -118,7 +118,7 @@ export function quickCopyMarkers(): boolean {
   return true;
 }
 
-/** Ctrl+V: pastes straight onto the page on screen (the „הדבק” button picks several pages). */
+/** Ctrl+V: pastes straight onto the page on screen (Ctrl+Shift+V picks several pages). */
 export function pasteHere(): boolean {
   if (!useMarkerClip.getState().clip) return false;
   pasteMarkers([useViewer.getState().currentPage]);
@@ -130,12 +130,15 @@ export function pasteMarkers(pages: number[]): { placed: number; skipped: number
   const clip = useMarkerClip.getState().clip;
   const result = { placed: 0, skipped: 0, pages: 0 };
   if (!clip || !pages.length) return result;
+  const here = useViewer.getState().currentPage;
+  let pickedHere: { markers: MarkerSelection; whole: string[] } | null = null;
   historyGroup(() => {
     for (const page of pages) {
       const v = useViewer.getState();
       const plan = planPaste(clip.items, page, v.measurements, v.pageSizes[page - 1], newId);
       for (const m of plan.add) v.addMeasurement(m);
       for (const e of plan.extend) v.updateMeasurement(e.id, { points: e.points });
+      if (page === here) pickedHere = plan.picked;
       result.placed += plan.placed;
       result.skipped += plan.skipped;
       if (plan.placed) result.pages++;
@@ -143,9 +146,13 @@ export function pasteMarkers(pages: number[]): { placed: number; skipped: number
   });
   const v = useViewer.getState();
   if (v.selectedId) v.select(null); // addMeasurement selects the new group; leave the drawing calm
+  // What landed on the page on screen stays picked: drag it to fit a floor plan that is a bit off.
+  const picked = pickedHere as { markers: MarkerSelection; whole: string[] } | null;
+  if (picked) useMarkerClip.setState({ sel: picked.markers, whole: picked.whole });
   const skip = result.skipped ? ` · ${result.skipped} דולגו (כבר קיימים במקום או מחוץ לדף)` : '';
+  const drag = picked && result.placed ? ' · נבחרו: גרור להזזה' : '';
   const where = result.pages === 1 ? 'בעמוד אחד' : `ב-${result.pages} עמודים`;
-  useMarkerClip.getState().setNotice(result.placed ? `הודבקו ${result.placed} רכיבים ${where}${skip} · Ctrl+Z לביטול` : `לא הודבק דבר${skip}`);
+  useMarkerClip.getState().setNotice(result.placed ? `הודבקו ${result.placed} רכיבים ${where}${skip}${drag} · Ctrl+Z לביטול` : `לא הודבק דבר${skip}`);
   useMarkerClip.setState({ dialog: null });
   return result;
 }

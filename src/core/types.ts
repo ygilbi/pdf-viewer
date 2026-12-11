@@ -194,6 +194,8 @@ export interface AreaMeasurement {
    */
   temp?: boolean;
   itemName?: string;
+  /** Area: where its name circle sits on the drawing (page units; default = the shape's centroid). Dragged in edit mode. */
+  labelAt?: Point;
   system?: string;
   /** Legacy single "גודל" cell ("120×200", cm) — read through itemTable.itemSizeCm; new edits use widthText / heightText. */
   sizeText?: string;

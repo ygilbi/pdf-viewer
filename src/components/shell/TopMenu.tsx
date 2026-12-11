@@ -23,7 +23,7 @@ import { fullscreenSupported, toggleFullscreen, useIsFullscreen } from '../toolA
 import { signOut, useAuthUser } from '../../auth/session';
 import { toggleLeftTab } from '../../pricing/LeftDrawer';
 import { IconSearch, openSearch } from '../text/searchControls';
-import { cancelSaveAs, dismissSaveAs, saveAsMarked, useSaveAs } from '../../export/saveAs';
+import { cancelSaveAs, dismissSaveAs, saveProjectFile, useSaveAs } from '../../export/saveAs';
 import { useCompactLayout } from './layout';
 import { PageNameField } from '../PageNameField';
 import { tabBarHeight } from './FileTabBar';
@@ -40,7 +40,7 @@ export const TOPMENU_H_COMPACT = '3rem';
 export const topMenuHeight = (compact: boolean) => (compact ? TOPMENU_H_COMPACT : TOPMENU_H);
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-const SAVE_AS_KEYS = `${isMac ? '⌘' : 'Ctrl'}+Shift+S`;
+const SAVE_AS_KEYS = `${isMac ? '⌘' : 'Ctrl'}+S`;
 
 const IconSave = ({ size = 16 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -203,12 +203,12 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
             key={id}
             {...common}
             testId="menu-save-as"
-            label="שמור בשם"
+            label="שמור"
             shortcut={SAVE_AS_KEYS}
             icon={<IconSave />}
             showLabel
             disabled={!hasDoc || saving}
-            onClick={saveAsMarked}
+            onClick={saveProjectFile}
           />
         );
       case 'compare':
@@ -430,15 +430,15 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
   );
 }
 
-/** Ctrl+Shift+S (⌘+Shift+S): Save As. Capture phase, so it wins over the tool shortcuts. */
+/** Ctrl+S / Ctrl+Shift+S (⌘): save the project file. Capture phase, so it wins over the tool shortcuts. */
 function useSaveAsKey() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey || e.code !== 'KeyS') return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.code !== 'KeyS') return;
       if (useViewer.getState().numPages === 0) return;
       e.preventDefault();
       e.stopPropagation();
-      saveAsMarked();
+      saveProjectFile();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);

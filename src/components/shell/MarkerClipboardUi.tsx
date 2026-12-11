@@ -36,50 +36,20 @@ export function MarkerClipboardUi() {
   const clip = useMarkerClip((s) => s.clip);
   const page = useViewer((s) => s.currentPage);
   const measurements = useViewer((s) => s.measurements);
-  const drawing = useViewer((s) => s.draft.length > 0 || s.tool === 'count');
 
   const pageItems = useMemo(() => measurements.filter((m) => m.page === page && isCopyable(m)), [measurements, page]);
   const picked = selectionCount(sel, pageItems) + whole.filter((id) => pageItems.some((m) => m.id === id)).length;
 
   if (!editMode) return null;
-  const showCopy = pageItems.length > 0 && !drawing;
-  const showPaste = !!clip && !drawing;
-
+  // No buttons (owner's request): Ctrl+C copies the selection, Ctrl+V pastes in place on this page
+  // and leaves it selected to drag into place; Ctrl+Shift+V picks several pages.
   return (
     <>
-      {(showCopy || showPaste || notice) && (
+      {notice && (
         <div className="pointer-events-none flex flex-col items-center gap-1.5" data-viewer-ui dir="rtl">
-          {notice && (
-            <div role="status" data-testid="marker-clip-notice" className="max-w-[calc(100vw-2rem)] rounded-md bg-slate-900/95 px-3 py-1.5 text-center text-xs text-slate-100 shadow-lg ring-1 ring-slate-600">
-              {notice}
-            </div>
-          )}
-          {(showCopy || showPaste) && (
-            <div className="pointer-events-auto flex gap-2">
-              {showCopy && (
-                <button
-                  type="button"
-                  data-testid="marker-copy"
-                  onClick={() => useMarkerClip.getState().openDialog('copy')}
-                  title="העתקה לקומות אחרות (Ctrl+C). Shift+גרירה = תיבת בחירה, Shift+לחיצה = סימון בודד."
-                  className="rounded-md bg-sky-700 px-3 py-2 text-sm font-bold text-white shadow-lg shadow-black/40 ring-2 ring-white/70 hover:bg-sky-600 active:scale-95"
-                >
-                  ⧉ העתק{picked ? ` (${picked} נבחרו)` : ''}
-                </button>
-              )}
-              {showPaste && (
-                <button
-                  type="button"
-                  data-testid="marker-paste"
-                  onClick={() => useMarkerClip.getState().openDialog('paste')}
-                  title="הדבקה באותו מקום בעמודים שתבחר (Ctrl+V = לעמוד הזה, Ctrl+Shift+V = לבחירת עמודים)"
-                  className="rounded-md bg-emerald-700 px-3 py-2 text-sm font-bold text-white shadow-lg shadow-black/40 ring-2 ring-white/70 hover:bg-emerald-600 active:scale-95"
-                >
-                  📋 הדבק ({clipMarkerCount(clip!)})
-                </button>
-              )}
-            </div>
-          )}
+          <div role="status" data-testid="marker-clip-notice" className="max-w-[calc(100vw-2rem)] rounded-md bg-slate-900/95 px-3 py-1.5 text-center text-xs text-slate-100 shadow-lg ring-1 ring-slate-600">
+            {notice}
+          </div>
         </div>
       )}
       {dialog === 'copy' && <CopyDialog picked={picked} />}

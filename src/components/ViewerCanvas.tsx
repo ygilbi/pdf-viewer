@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUi } from '../state/uiStore';
 import { useViewer } from '../state/store';
 import { pasteHere, quickCopyMarkers, useMarkerClip } from '../state/markerClipboardStore';
-import { selectInBox } from '../core/markerClipboard';
+import { hitsSelection, moveSelection, selectInBox } from '../core/markerClipboard';
+import { historyGroup } from '../state/history';
 import { getPdfClient, getPageSnapGeometry, getPageText } from '../core/pdfClient';
 import { SNAP_INTERSECTION, SNAP_MIDPOINT, SnapIndex, nearestExtra, pickSnap, projectOnRay, type SnapHit } from '../core/snapIndex';
 import { useSnap } from '../state/snapStore';
@@ -29,10 +30,14 @@ import {
   polygonAreaM2,
   polylineLengthMeters,
   snapAngle,
+  labelAnchor,
+  colorVariant,
+  areaBadgeText,
+  areaBadgeHalfWidth,
 } from '../core/measurementEngine';
 import { ViewportController } from './viewer/Viewport';
 import { PageLayers } from './viewer/TileLayer';
-import { LINK_COLOR, MeasureOverlay, OVERLAY_WARN_COLOR } from './viewer/MeasureOverlay';
+import { LINK_COLOR, MARKER_R, MeasureOverlay, OVERLAY_WARN_COLOR, type LiveOverride } from './viewer/MeasureOverlay';
 import { emitSettled, emitZoom, registerViewer, takePendingFocus } from './viewer/commands';
 import { TextHighlights } from './text/TextHighlights';
 import { CompareHighlights } from '../compare/CompareHighlights';
@@ -100,6 +105,8 @@ const TARGET_MS = 70;
 const PAN_RENDER_MS = 150;
 const CLOSE_PX = 10; // close polygon when clicking this close to the first vertex
 const VERTEX_PX = 9; // vertex-handle hit radius
+/** Count-marker / area-name circle hit radius (screen px): the drawn circle (MARKER_R) plus a little. */
+const MARKER_PX = MARKER_R + 2;
 const DRAG_PX_MOUSE = 4;
 const DRAG_PX_TOUCH = 9;
 const DBL_MS = 350;
@@ -123,7 +130,11 @@ type Gesture =
   /** Rectangle area / opening by dragging (rectArea tool, or Alt + deduct). */
   | { kind: 'rect'; id: number; a: Point; mk: 'area' | 'deduct'; sx: number; sy: number; moved: boolean; threshold: number }
   /** Shift + drag with the hand in edit mode: selection box for copy (Ctrl+C) to other floors. */
-  | { kind: 'marquee'; id: number; sx: number; sy: number; moved: boolean; threshold: number };
+  | { kind: 'marquee'; id: number; sx: number; sy: number; moved: boolean; threshold: number }
+  /** Dragging everything picked with the selection box / Shift+click (or just pasted) together. */
+  | { kind: 'group'; id: number; sx: number; sy: number; moved: boolean; threshold: number; patch: LiveOverride | null }
+  /** Dragging an area's name circle. */
+  | { kind: 'label'; id: number; mid: string; sx: number; sy: number; orig: Point; at: Point; moved: boolean; threshold: number };
 
 function isTypingTarget(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
@@ -193,10 +204,14 @@ function newMeasurementStyle(s: StoreState, kind: MeasurementKind | MarkupKind):
     const color = picked ?? (kind === 'highlight' ? HIGHLIGHT_COLOR : (cat?.color ?? MARKUP_COLOR));
     return cat ? { color, category: cat.id } : { color };
   }
+  // Every new item / area / line gets its own shade: the category's colour family, or the next palette colour.
+  const takeoff = s.measurements.filter((m) => !m.temp && !isMarkupKind(kindOf(m)) && kindOf(m) !== 'deduct');
   const color =
     kind === 'deduct'
       ? DEDUCT_COLOR
-      : (cat?.color ?? MEASUREMENT_COLORS[s.measurements.length % MEASUREMENT_COLORS.length]);
+      : cat
+        ? colorVariant(cat.color, takeoff.filter((m) => m.category === cat.id).length)
+        : MEASUREMENT_COLORS[takeoff.filter((m) => !m.category).length % MEASUREMENT_COLORS.length];
   return cat ? { color, category: cat.id } : { color };
 }
 
@@ -275,7 +290,7 @@ export default function ViewerCanvas() {
   const pageNotes = useMemo(() => pageMeasurements.filter((m) => m.kind === 'note'), [pageMeasurements]);
   const editing = editingId ? pageMeasurements.find((m) => m.id === editingId) : undefined;
 
-  const [override, setOverride] = useState<{ id: string; points: Point[] } | null>(null);
+  const [override, setOverride] = useState<LiveOverride | null>(null);
 
   const [vp] = useState(() => new ViewportController());
   const containerRef = useRef<HTMLDivElement>(null);
@@ -321,7 +336,7 @@ export default function ViewerCanvas() {
     let settleTimer = 0;
     let lastViewKey = '';
     let overrideFrame = 0;
-    let pendingOverride: { id: string; points: Point[] } | null = null;
+    let pendingOverride: LiveOverride | null = null;
     let interacting = false;
     /** Markup under the mouse (pan tool cursor + note hover bubble). */
     let hoverId: string | null = null;
@@ -663,6 +678,28 @@ export default function ViewerCanvas() {
       const m = s.measurements.find((x) => x.id === s.selectedId && x.page === s.currentPage);
       return !!m && !noHandles(m) && nearestVertex(vp.toPage(cursor.x, cursor.y), m.points, VERTEX_PX / vp.zoom) >= 0;
     };
+    /** Area whose name circle is under `p` (page units), topmost first. */
+    const labelHit = (p: Point): AreaMeasurement | undefined => {
+      const s = st();
+      const z = vp.zoom;
+      return s.measurements
+        .filter((m) => m.page === s.currentPage && kindOf(m) === 'area' && m.points.length >= 3)
+        .reverse()
+        .find((m) => {
+          const c = labelAnchor(m);
+          const hw = areaBadgeHalfWidth(areaBadgeText(m), MARKER_R) + 2;
+          return Math.abs(p.x - c.x) <= hw / z && Math.abs(p.y - c.y) <= MARKER_PX / z;
+        });
+    };
+    /** Edit mode, hand tool: is the mouse over something that can be dragged (the selection, an area's name circle)? */
+    const hoverGrab = (): boolean => {
+      if (!cursor || !useUi.getState().editMode) return false;
+      const s = st();
+      const p = vp.toPage(cursor.x, cursor.y);
+      const c = useMarkerClip.getState();
+      const onPage = s.measurements.filter((m) => m.page === s.currentPage);
+      return hitsSelection(onPage, c.sel, c.whole, p, MARKER_PX / vp.zoom) || !!labelHit(p);
+    };
     /** Track the markup under the mouse: pan-tool cursor + note comment bubble on hover. */
     const updateHover = () => {
       const s = st();
@@ -807,10 +844,10 @@ export default function ViewerCanvas() {
       let c: string;
       const tl = st().tool;
       if (gesture.kind === 'pan' && (gesture.moved || tl === 'pan')) c = 'grabbing';
-      else if (gesture.kind === 'vertex' || gesture.kind === 'move') c = 'move';
+      else if (gesture.kind === 'vertex' || gesture.kind === 'move' || gesture.kind === 'group' || gesture.kind === 'label') c = 'move';
       else if (gesture.kind === 'draw' || gesture.kind === 'rect' || gesture.kind === 'marquee') c = 'crosshair';
       else if (space) c = 'grab';
-      else if (hoverVertex()) c = 'move';
+      else if (hoverVertex() || (tl === 'pan' && hoverGrab())) c = 'move';
       else if (tl === 'pan' && hoverId) c = st().measurements.find((x) => x.id === hoverId)?.kind === 'link' ? 'pointer' : 'move';
       else if ((tl === 'note' || tl === 'text' || tl === 'link') && hoverId) c = 'pointer';
       else if (tl === 'textEdit' && (hoverRun >= 0 || st().measurements.find((x) => x.id === hoverId)?.kind === 'textEdit')) c = 'text';
@@ -904,7 +941,7 @@ export default function ViewerCanvas() {
       if (s.tool === 'pan') {
         // Clean viewing mode: the hand only pans (and follows links); selecting is an edit-mode thing.
         const edit = useUi.getState().editMode;
-        const hit = edit ? hitTest(raw, s.measurements, s.currentPage, LINE_HIT_PX / vp.zoom, VERTEX_PX / vp.zoom, vp.zoom) : null;
+        const hit = edit ? hitTest(raw, s.measurements, s.currentPage, LINE_HIT_PX / vp.zoom, MARKER_PX / vp.zoom, vp.zoom) : null;
         // The calibration line can be selected (and deleted) too — over an area / opening it wins,
         // since those are hit anywhere inside, the line only along itself.
         const cal = edit ? s.calibrations[s.currentPage] : undefined;
@@ -916,7 +953,7 @@ export default function ViewerCanvas() {
         }
         // Shift+click on a count marker picks / unpicks that single marker (to copy it to other floors).
         if (edit && shift && hit && hitKind === 'count') {
-          const idx = nearestVertex(raw, hit.points, VERTEX_PX / vp.zoom);
+          const idx = nearestVertex(raw, hit.points, MARKER_PX / vp.zoom);
           if (idx >= 0) {
             useMarkerClip.getState().toggleMarker(hit.id, idx);
             return;
@@ -1095,7 +1132,7 @@ export default function ViewerCanvas() {
       overrideFrame = 0;
       setOverride(pendingOverride);
     };
-    const queueOverride = (o: { id: string; points: Point[] } | null) => {
+    const queueOverride = (o: LiveOverride | null) => {
       pendingOverride = o;
       if (o === null) {
         cancelAnimationFrame(overrideFrame);
@@ -1205,7 +1242,7 @@ export default function ViewerCanvas() {
         if (g) {
           rect = container.getBoundingClientRect();
           const q0 = local(e);
-          const idx = nearestVertex(vp.toPage(q0.x, q0.y), g.points, VERTEX_PX / vp.zoom);
+          const idx = nearestVertex(vp.toPage(q0.x, q0.y), g.points, MARKER_PX / vp.zoom);
           if (idx >= 0) {
             e.preventDefault();
             removeMarker(s, g, idx);
@@ -1228,7 +1265,7 @@ export default function ViewerCanvas() {
       }
 
       if (pointers.size === 2) {
-        if (gesture.kind === 'vertex' || gesture.kind === 'move') queueOverride(null);
+        if (gesture.kind === 'vertex' || gesture.kind === 'move' || gesture.kind === 'group' || gesture.kind === 'label') queueOverride(null);
         if (gesture.kind === 'draw') updateLive(null);
         startPinch();
         updateBand();
@@ -1252,7 +1289,8 @@ export default function ViewerCanvas() {
       if (!space && s.draft.length === 0 && s.selectedId) {
         const m = s.measurements.find((x) => x.id === s.selectedId && x.page === s.currentPage);
         if (m && !noHandles(m) && !(m.kind === 'link' && s.tool === 'pan')) { // hand tool: links are clicked / dragged whole
-          const slop = (e.pointerType === 'touch' ? VERTEX_PX * 1.8 : VERTEX_PX) / vp.zoom;
+          const base = kindOf(m) === 'count' ? MARKER_PX : VERTEX_PX;
+          const slop = (e.pointerType === 'touch' ? base * 1.8 : base) / vp.zoom;
           const idx = nearestVertex(vp.toPage(q.x, q.y), m.points, slop);
           if (idx >= 0) {
             gesture = { kind: 'vertex', id: e.pointerId, mid: m.id, index: idx, points: m.points.slice() };
@@ -1275,6 +1313,26 @@ export default function ViewerCanvas() {
           gesture = { kind: 'move', id: e.pointerId, mid: lk.id, sx: q.x, sy: q.y, orig, points: orig, moved: false, ...(head ? { only: 2 } : {}) };
           updateCursor();
           updateBand();
+          return;
+        }
+      }
+      if (!space && s.tool === 'pan' && !e.shiftKey && e.button === 0 && useUi.getState().editMode) {
+        const pp = vp.toPage(q.x, q.y);
+        const threshold = e.pointerType === 'touch' ? DRAG_PX_TOUCH : DRAG_PX_MOUSE;
+        // Grab the selection (box / Shift+click / just pasted) → move it all together.
+        const c = useMarkerClip.getState();
+        const onPage = s.measurements.filter((m) => m.page === s.currentPage);
+        if (hitsSelection(onPage, c.sel, c.whole, pp, (e.pointerType === 'touch' ? MARKER_PX * 1.5 : MARKER_PX) / vp.zoom)) {
+          gesture = { kind: 'group', id: e.pointerId, sx: q.x, sy: q.y, moved: false, threshold, patch: null };
+          updateCursor();
+          return;
+        }
+        // Grab an area's name circle → move just the circle.
+        const lm = labelHit(pp);
+        if (lm) {
+          const at = labelAnchor(lm);
+          gesture = { kind: 'label', id: e.pointerId, mid: lm.id, sx: q.x, sy: q.y, orig: at, at, moved: false, threshold };
+          updateCursor();
           return;
         }
       }
@@ -1452,7 +1510,7 @@ export default function ViewerCanvas() {
             pts[g.index] = resizeLocked(anchor, pts[g.index], vp.toPage(q.x, q.y), aspect, 12 / vp.zoom);
           } else pts[g.index] = vp.toPage(q.x, q.y);
           g.points = pts;
-          queueOverride({ id: g.mid, points: pts });
+          queueOverride({ [g.mid]: { points: pts } });
           return;
         }
         case 'draw': {
@@ -1497,6 +1555,24 @@ export default function ViewerCanvas() {
           updateLive(g);
           return;
         }
+        case 'group': {
+          if (e.pointerId !== g.id) return;
+          if (!g.moved && Math.hypot(q.x - g.sx, q.y - g.sy) <= g.threshold) return;
+          g.moved = true;
+          const s = st();
+          const c = useMarkerClip.getState();
+          g.patch = moveSelection(s.measurements.filter((m) => m.page === s.currentPage), c.sel, c.whole, (q.x - g.sx) / vp.zoom, (q.y - g.sy) / vp.zoom);
+          queueOverride(g.patch);
+          return;
+        }
+        case 'label': {
+          if (e.pointerId !== g.id) return;
+          if (!g.moved && Math.hypot(q.x - g.sx, q.y - g.sy) <= g.threshold) return;
+          g.moved = true;
+          g.at = { x: g.orig.x + (q.x - g.sx) / vp.zoom, y: g.orig.y + (q.y - g.sy) / vp.zoom };
+          queueOverride({ [g.mid]: { labelAt: g.at } });
+          return;
+        }
         case 'move': {
           if (e.pointerId !== g.id) return;
           if (!g.moved && Math.hypot(q.x - g.sx, q.y - g.sy) <= (e.pointerType === 'touch' ? DRAG_PX_TOUCH : DRAG_PX_MOUSE)) return;
@@ -1506,7 +1582,7 @@ export default function ViewerCanvas() {
             pts[g.only] = { x: g.orig[g.only].x + (q.x - g.sx) / vp.zoom, y: g.orig[g.only].y + (q.y - g.sy) / vp.zoom };
             g.points = pts;
           } else g.points = translatePoints(g.orig, (q.x - g.sx) / vp.zoom, (q.y - g.sy) / vp.zoom);
-          queueOverride({ id: g.mid, points: g.points });
+          queueOverride({ [g.mid]: { points: g.points } });
           return;
         }
         case 'none':
@@ -1543,6 +1619,20 @@ export default function ViewerCanvas() {
           }
         }
         updateCursor();
+      } else if (g.kind === 'group' && g.id === e.pointerId) {
+        gesture = { kind: 'none' };
+        if (!cancelled && g.moved && g.patch) {
+          const patch = g.patch;
+          historyGroup(() => Object.entries(patch).forEach(([id, p]) => st().updateMeasurement(id, p)));
+        } else if (!cancelled && !g.moved) click(q.x, q.y);
+        if (g.moved) queueOverride(null);
+      } else if (g.kind === 'label' && g.id === e.pointerId) {
+        gesture = { kind: 'none' };
+        if (!cancelled && g.moved) {
+          st().updateMeasurement(g.mid, { labelAt: g.at });
+          st().select(g.mid);
+        } else if (!cancelled) click(q.x, q.y);
+        if (g.moved) queueOverride(null);
       } else if (g.kind === 'rect' && g.id === e.pointerId) {
         gesture = { kind: 'none' };
         if (!cancelled) {

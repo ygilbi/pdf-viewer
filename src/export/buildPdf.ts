@@ -23,21 +23,18 @@ import fontkit from '@pdf-lib/fontkit';
 import type { AreaMeasurement, Category, Point } from '../core/types';
 import {
   DEDUCT_COLOR,
-  centroid,
-  computeNetAreas,
-  assignDeductions,
-  formatArea,
   formatLength,
   isMarkupKind,
   kindOf,
   categoryKey,
   categoryName,
-  polygonAreaM2,
   polylineLengthMeters,
   polylineMidpoint,
   badgeFontScale,
   countBadge,
   displayLabel,
+  labelAnchor,
+  areaBadgeText,
 } from '../core/measurementEngine';
 import {
   DEFAULT_STROKE_WIDTH,
@@ -72,7 +69,6 @@ import {
   textEditFontSize,
 } from '../core/docTools';
 import { decodeDataUrl } from '../core/signatureImage';
-import { hatchSegments } from './hatch';
 import { pageGeometry, placement, viewportSize, viewportToPdf, type PageGeometry } from './pageTransform';
 import { BLACK, WHITE, hexColor, shape, svgNum as f, type FontPair } from './pdfCommon';
 import { writeItems, writeSummary } from './pdfSummary';
@@ -144,6 +140,24 @@ function circleD(cx: number, cy: number, r: number): string {
   );
 }
 
+/** Pill (rounded ends) centred on (cx, cy): half width `hw` ≥ r, half height r. hw = r → circle. */
+function pillD(cx: number, cy: number, hw: number, r: number): string {
+  if (hw <= r) return circleD(cx, cy, r);
+  const k = 0.5523 * r;
+  const l = cx - hw + r, rt = cx + hw - r;
+  return (
+    `M${f(l)} ${f(cy - r)}L${f(rt)} ${f(cy - r)}` +
+    `C${f(rt + k)} ${f(cy - r)} ${f(rt + r)} ${f(cy - k)} ${f(rt + r)} ${f(cy)}` +
+    `C${f(rt + r)} ${f(cy + k)} ${f(rt + k)} ${f(cy + r)} ${f(rt)} ${f(cy + r)}` +
+    `L${f(l)} ${f(cy + r)}` +
+    `C${f(l - k)} ${f(cy + r)} ${f(l - r)} ${f(cy + k)} ${f(l - r)} ${f(cy)}` +
+    `C${f(l - r)} ${f(cy - k)} ${f(l - k)} ${f(cy - r)} ${f(l)} ${f(cy - r)}Z`
+  );
+}
+
+/** Count-marker / area-name badge radius in PDF points (× the page scale). */
+const BADGE_R = 7.3;
+
 /** Draw a single line of text; (x, baseline) in viewport space; align relative to x. */
 function text(
   c: Ctx,
@@ -182,7 +196,7 @@ function label(c: Ctx, lines: { t: string; bold?: boolean }[], at: Point, color:
 
 const isTakeoff = (m: AreaMeasurement) => !isMarkupKind(m.kind);
 
-function drawTakeoff(c: Ctx, ms: AreaMeasurement[], ppm: number | null, nets: ReturnType<typeof computeNetAreas>) {
+function drawTakeoff(c: Ctx, ms: AreaMeasurement[], ppm: number | null) {
   const s = c.s;
   const labels: (() => void)[] = [];
   const order = ['area', 'deduct', 'length', 'count'];
@@ -193,19 +207,20 @@ function drawTakeoff(c: Ctx, ms: AreaMeasurement[], ppm: number | null, nets: Re
     const col = hexColor(kind === 'deduct' ? DEDUCT_COLOR : m.color);
     if (kind === 'area' && pts.length >= 3) {
       path(c, polyD(pts, true), { fill: col, opacity: 0.22, stroke: col, width: 1.4 * s, round: true });
-      const net = nets.get(m.id);
-      const area = net ? (net.deductM2 > 0 ? `נטו ${formatArea(net.netM2)}` : formatArea(net.grossM2)) : 'לא מכויל';
-      labels.push(() => label(c, [{ t: displayLabel(m), bold: true }, { t: area }], centroid(pts), col));
+      // Name badge (like a count item's circle), where the user put it; the m² are in the summary.
+      const at = P(c, labelAnchor(m));
+      const bt = areaBadgeText(m);
+      labels.push(() => {
+        const r = BADGE_R * s;
+        const fs = r * 1.15;
+        const w = shape(c.fonts.bold, bt, fs).width;
+        const hw = [...bt].length <= 2 ? r : Math.max(r, w / 2 + r * 0.6);
+        path(c, pillD(at.x, at.y, hw, r), { fill: col, stroke: WHITE, width: 0.8 * s });
+        text(c, bt, at.x, at.y + fs * 0.36, fs, { bold: true, color: WHITE, align: 'center' });
+      });
     } else if (kind === 'deduct' && pts.length >= 3) {
-      path(c, polyD(pts, true), { fill: col, opacity: 0.16 });
-      const segs = hatchSegments(pts, 5 * s);
-      if (segs.length) {
-        const d = segs.map(([a, b]) => `M${f(a.x)} ${f(a.y)}L${f(b.x)} ${f(b.y)}`).join('');
-        path(c, d, { stroke: col, width: 0.5 * s, strokeOpacity: 0.8 });
-      }
+      // Opening: outline only — no fill, no text (subtracted in the tables).
       path(c, polyD(pts, true), { stroke: col, width: 1.1 * s, round: true });
-      const a = ppm ? `-${formatArea(polygonAreaM2(m.points, ppm))}` : 'לא מכויל';
-      labels.push(() => label(c, [{ t: displayLabel(m), bold: true }, { t: a }], centroid(pts), col));
     } else if (kind === 'length' && pts.length >= 2) {
       path(c, polyD(pts, false), { stroke: col, width: 1.6 * s, round: true });
       for (const [p, q] of [
@@ -221,7 +236,7 @@ function drawTakeoff(c: Ctx, ms: AreaMeasurement[], ppm: number | null, nets: Re
       const mid = polylineMidpoint(pts);
       labels.push(() => label(c, [{ t: `${displayLabel(m)}: ${l}`, bold: false }], { x: mid.x, y: mid.y - 9 * s }, col));
     } else if (kind === 'count' && pts.length >= 1) {
-      const r = 5.5 * s;
+      const r = BADGE_R * s;
       // Item number only in each circle; quantities are in the summary page.
       const badge = countBadge(m);
       const fs = r * 1.15 * badgeFontScale(badge);
@@ -463,7 +478,6 @@ export async function buildExportPdf(
 
   const pageSet = new Set(pages.map((p) => p.globalPage));
   const selected = input.measurements.filter((m) => pageSet.has(m.page));
-  const nets = computeNetAreas(selected.filter(isTakeoff), input.calibrations, assignDeductions(selected.filter(isTakeoff)));
   const notes = numberNotes({ pages, measurements: selected });
 
   // 1) Load sources + copy pages, batched per consecutive run of the same doc
@@ -528,7 +542,7 @@ export async function buildExportPdf(
     const ppm = cal && cal.pixelsPerMeter > 0 ? cal.pixelsPerMeter : null;
     const labels: (() => void)[] = [];
     for (const m of ms) if (isDocEdit(m)) await drawDocEdit(c, m, images, out);
-    if (o.measurements) labels.push(...drawTakeoff(c, takeoff, ppm, nets));
+    if (o.measurements) labels.push(...drawTakeoff(c, takeoff, ppm));
     if (o.calibration && cal) labels.push(drawCalibration(c, cal));
     if (o.markup) for (const m of ms) if (isMarkupKind(m.kind) && !isDocEdit(m)) drawMarkup(c, m, notes.get(m.id));
     // Link areas become real PDF links when their target page is part of this export.
