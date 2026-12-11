@@ -72,4 +72,15 @@ describe('ALOO: items only (the items table rows)', () => {
     expect(p.measurements[1]).toMatchObject({ category: 'מעקות', lengthM: 2.5, count: null });
     expect(p.measurements[2]).toMatchObject({ category: '', areaM2: 11, widthM: 4, heightM: 3 }); // 12 m² minus the 1 m² opening
   });
+  it('an area named the same on several floors sends only the total (no width × height)', async () => {
+    const { buildAlooItemsPayload } = await import('./gilboaExport');
+    const cal2: Record<number, Calibration> = { ...cal, 2: cal[1] };
+    const ms: AreaMeasurement[] = [
+      { id: 'a1', page: 1, label: 'חזית 1', kind: 'area', itemName: 'CW-1', points: rect(0, 0, 400, 300), color: '#f00' },
+      { id: 'a2', page: 2, label: 'חזית 1', kind: 'area', itemName: 'CW-1', points: rect(0, 0, 200, 200), color: '#f00' },
+    ];
+    const p = buildAlooItemsPayload(ms, cal2, [], null);
+    expect(p.measurements).toHaveLength(1);
+    expect(p.measurements[0]).toMatchObject({ kind: 'area', label: 'CW-1', areaM2: 16, widthM: null, heightM: null });
+  });
 });

@@ -144,8 +144,11 @@ export function buildAlooItemsPayload(
   const out: GilboaMeasure[] = [];
   for (const g of table.groups)
     for (const r of g.rows) {
-      const w = r.widthM ?? null;
-      const h = r.heightM ?? null;
+      // An area/length row merging several shapes (same name on several floors) has no single
+      // width × height — the first shape's size would be wrong; send only the total.
+      const merged = r.kind !== 'count' && r.ids.length > 1;
+      const w = merged ? null : (r.widthM ?? null);
+      const h = merged ? null : (r.heightM ?? null);
       out.push({
         kind: r.kind,
         label: r.name,
