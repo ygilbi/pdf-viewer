@@ -8,6 +8,7 @@ import { FLOORS_COLUMN, floorsText } from '../core/pageNames';
 import regularFontUrl from './fonts/Alef-Regular.ttf?url';
 import boldFontUrl from './fonts/Alef-Bold.ttf?url';
 import { useViewer } from '../state/store';
+import { displayOrder } from '../state/pageOrder';
 import { downloadBlob } from '../components/ui/util';
 import { buildExportCsv } from './csvExport';
 import { docBytes, pageSizeMap, pageSpecs } from './sources';
@@ -156,7 +157,8 @@ export function startExport(req: ExportRequest, onProgress: ProgressCb = () => {
     // View-mode quick checks (temp) are never exported.
     const measurements = persistentMeasurements(s.measurements);
     const docs = s.docs;
-    const pages = pageSpecs(docs, req.pages);
+    // PDF: pages in the pages panel's display order (dragged there, or the tab order).
+    const pages = pageSpecs(docs, req.pages, req.format === 'pdf' ? displayOrder() : undefined);
     if (!pages.length) throw new Error('לא נבחרו דפים לייצוא');
     let blob: Blob;
     if (req.format === 'csv') {

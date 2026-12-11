@@ -7,6 +7,7 @@ import { IconFilePdf, IconPanel, IconX } from './ui/icons';
 import { persistentMeasurements } from '../core/tempMeasurements';
 import { useShallow } from 'zustand/react/shallow';
 import { pageChanges, useCompare } from '../compare/compareStore';
+import { movePageTo, resetPageOrder, useDisplayOrder, usePageOrder } from '../state/pageOrder';
 
 // ---------------------------------------------------------------------------
 // Layout constants
@@ -134,6 +135,13 @@ interface ThumbProps {
   /** The page's user name ("קומה א"), '' when none. */
   name: string;
   onSelect(page: number): void;
+  /** Drag to reorder (display order). */
+  dragging: boolean;
+  dropMark: 'before' | 'after' | null;
+  onDragStartPage(page: number): void;
+  onDragOverPage(page: number, after: boolean): void;
+  onDropPage(page: number, after: boolean): void;
+  onDragEndPage(): void;
 }
 
 const Thumb = memo(function Thumb({
@@ -151,6 +159,12 @@ const Thumb = memo(function Thumb({
   calibrated,
   name,
   onSelect,
+  dragging,
+  dropMark,
+  onDragStartPage,
+  onDragOverPage,
+  onDropPage,
+  onDragEndPage,
 }: ThumbProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [drawn, setDrawn] = useState(false);
@@ -210,7 +224,38 @@ const Thumb = memo(function Thumb({
   }, [page, cacheKey, ready, w, h, pageWidth]);
 
   return (
-    <div className="absolute inset-x-0 flex flex-col items-center" style={{ top, paddingTop: ITEM_PAD }}>
+    <div
+      className={'absolute inset-x-0 flex flex-col items-center transition-opacity ' + (dragging ? 'opacity-40' : '')}
+      style={{ top, paddingTop: ITEM_PAD }}
+      data-testid="thumb"
+      data-page={page}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('application/x-apdf-page', String(page));
+        onDragStartPage(page);
+      }}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes('application/x-apdf-page')) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        const r = e.currentTarget.getBoundingClientRect();
+        onDragOverPage(page, e.clientY > r.top + r.height / 2);
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.types.includes('application/x-apdf-page')) return;
+        e.preventDefault();
+        const r = e.currentTarget.getBoundingClientRect();
+        onDropPage(page, e.clientY > r.top + r.height / 2);
+      }}
+      onDragEnd={onDragEndPage}
+    >
+      {dropMark && (
+        <div
+          data-testid="page-drop-indicator"
+          className={'pointer-events-none absolute inset-x-3 h-1 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.9)] ' + (dropMark === 'before' ? 'top-0' : '-bottom-1')}
+        />
+      )}
       <button
         type="button"
         onClick={() => onSelect(page)}
@@ -433,42 +478,59 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
     };
   }, [firstDocId]);
 
-  // Layout: per-file header + per-page slot offsets, then the footer.
+  // Layout in display order (files in tab order, or as the pages were dragged): a file header
+  // above each run of pages from one file, per-slot offsets, then the footer.
+  const order = useDisplayOrder();
   const layout = useMemo(() => {
+    const fallback: WorkspaceDoc = { id: 'doc', name: '', numPages, pageOffset: 0, pageSizes };
+    const seq = docs.length ? order.filter((p) => p >= 1 && p <= numPages) : Array.from({ length: numPages }, (_, k) => k + 1);
+    const inSeq = new Set(seq);
+    for (let p = 1; p <= numPages; p++) if (!inSeq.has(p)) seq.push(p); // defensive: pages not covered by docs
+    const n = seq.length;
     const sizes: { w: number; h: number }[] = [];
-    const offsets = new Float64Array(numPages + 1);
-    /** Per global page index: owning doc + local page. */
-    const owner: { doc: WorkspaceDoc; local: number }[] = [];
-    const headers: { doc: WorkspaceDoc; top: number }[] = [];
+    const offsets = new Float64Array(n + 1);
+    /** Per slot: owning doc + local page, and whether a file header sits right above it. */
+    const owner: { doc: WorkspaceDoc; local: number; runStart: boolean }[] = [];
+    const headers: { doc: WorkspaceDoc; top: number; key: string; first: number }[] = [];
+    const slotOf = new Map<number, number>();
     let y = 0;
-    let i = 0;
-    const groups: WorkspaceDoc[] = docs.length
-      ? docs
-      : [{ id: 'doc', name: '', numPages, pageOffset: 0, pageSizes }];
-    for (const d of groups) {
-      if (docs.length) {
-        headers.push({ doc: d, top: y });
+    let prev: WorkspaceDoc | null = null;
+    seq.forEach((page, i) => {
+      const doc = docs.find((d) => page > d.pageOffset && page <= d.pageOffset + d.numPages) ?? docs[docs.length - 1] ?? fallback;
+      const runStart = docs.length > 0 && doc !== prev;
+      if (runStart) {
+        headers.push({ doc, top: y, key: `h:${doc.id}:${i}`, first: page });
         y += HEADER_H;
       }
-      for (let k = 0; k < d.numPages && i < numPages; k++, i++) {
-        const s = thumbSize(pageSizes[i]);
-        sizes.push(s);
-        owner.push({ doc: d, local: k + 1 });
-        offsets[i] = y;
-        y += ITEM_PAD + s.h + LABEL_H + 4;
-      }
-    }
-    for (; i < numPages; i++) {
-      // Defensive: pages not covered by docs (should not happen).
-      const s = thumbSize(pageSizes[i]);
+      prev = doc;
+      const s = thumbSize(pageSizes[page - 1]);
       sizes.push(s);
-      owner.push({ doc: groups[groups.length - 1], local: i + 1 });
+      owner.push({ doc, local: page - doc.pageOffset, runStart });
+      slotOf.set(page, i);
       offsets[i] = y;
       y += ITEM_PAD + s.h + LABEL_H + 4;
-    }
-    offsets[numPages] = y;
-    return { sizes, offsets, owner, headers, footerTop: y + ITEM_PAD, total: y + ITEM_PAD };
-  }, [numPages, pageSizes, docs]);
+    });
+    offsets[n] = y;
+    return { pages: seq, count: n, sizes, offsets, owner, headers, slotOf, footerTop: y + ITEM_PAD, total: y + ITEM_PAD };
+  }, [numPages, pageSizes, docs, order]);
+  const customOrder = usePageOrder((st) => st.keys.length > 0);
+
+  // Drag a thumbnail onto another one to change the display order.
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dropAt, setDropAt] = useState<{ page: number; after: boolean } | null>(null);
+  const onThumbDragOver = useCallback((page: number, after: boolean) => setDropAt((d) => (d && d.page === page && d.after === after ? d : { page, after })), []);
+  const onThumbDrop = useCallback(
+    (page: number, after: boolean) => {
+      if (dragFrom != null && dragFrom !== page) movePageTo(dragFrom, page, after);
+      setDragFrom(null);
+      setDropAt(null);
+    },
+    [dragFrom],
+  );
+  const onThumbDragEnd = useCallback(() => {
+    setDragFrom(null);
+    setDropAt(null);
+  }, []);
 
   const counts = useMemo(() => {
     const m = new Map<number, number>();
@@ -504,9 +566,9 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || numPages === 0) return;
-    const i = currentPage - 1;
-    // Include the file header when the page is its file's first page.
-    const top = layout.owner[i]?.local === 1 ? layout.offsets[i] - HEADER_H : layout.offsets[i];
+    const i = layout.slotOf.get(currentPage) ?? currentPage - 1;
+    // Include the file header when the page starts a run of its file.
+    const top = layout.owner[i]?.runStart ? layout.offsets[i] - HEADER_H : layout.offsets[i];
     const bottom = layout.offsets[i + 1];
     if (top < el.scrollTop || bottom > el.scrollTop + el.clientHeight) {
       el.scrollTop = Math.max(0, top - (el.clientHeight - (bottom - top)) / 2);
@@ -516,12 +578,12 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
 
   // Visible window (binary search on offsets).
   const range = useMemo(() => {
-    if (numPages === 0) return [0, -1] as const;
+    if (layout.count === 0) return [0, -1] as const;
     const lo = Math.max(0, scrollTop - OVERSCAN_PX);
     const hi = scrollTop + viewportH + OVERSCAN_PX;
     const find = (y: number) => {
       let a = 0;
-      let b = numPages - 1;
+      let b = layout.count - 1;
       while (a < b) {
         const m = (a + b + 1) >> 1;
         if (layout.offsets[m] <= y) a = m;
@@ -530,7 +592,7 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
       return a;
     };
     return [find(lo), find(hi)] as const;
-  }, [scrollTop, viewportH, layout, numPages]);
+  }, [scrollTop, viewportH, layout]);
 
   const addFiles = useFileQueue((s) => s.addFiles);
   const removeDoc = useFileQueue((s) => s.removeDoc);
@@ -583,7 +645,7 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
   const cmpChanges = (docId: string, local: number): number | null => pageChanges(cmp, docId, local);
   const items = [];
   for (let i = range[0]; i <= range[1]; i++) {
-    const page = i + 1;
+    const page = layout.pages[i];
     const s = layout.sizes[i];
     const own = layout.owner[i];
     const cacheKey = `${own.doc.id}:${own.local}`;
@@ -596,7 +658,7 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
         top={layout.offsets[i]}
         w={s.w}
         h={s.h}
-        pageWidth={pageSizes[i]?.width || 612}
+        pageWidth={pageSizes[page - 1]?.width || 612}
         ready={ready}
         active={page === currentPage}
         count={counts.get(page) ?? 0}
@@ -604,16 +666,22 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
         calibrated={!!calibrations[page]}
         name={own.doc.pageNames?.[own.local] ?? ''}
         onSelect={setPage}
+        dragging={dragFrom === page}
+        dropMark={dropAt && dropAt.page === page && dragFrom != null && dragFrom !== page ? (dropAt.after ? 'after' : 'before') : null}
+        onDragStartPage={setDragFrom}
+        onDragOverPage={onThumbDragOver}
+        onDropPage={onThumbDrop}
+        onDragEndPage={onThumbDragEnd}
       />,
     );
   }
   // Headers are few (one per file): render all of them.
-  for (const { doc, top } of layout.headers) {
+  for (const { doc, top, key, first } of layout.headers) {
     let measured = 0;
     for (let p = doc.pageOffset + 1; p <= doc.pageOffset + doc.numPages; p++) measured += counts.get(p) ?? 0;
     items.push(
       <FileHeader
-        key={`h:${doc.id}`}
+        key={key}
         doc={doc}
         top={top}
         active={currentPage > doc.pageOffset && currentPage <= doc.pageOffset + doc.numPages}
@@ -625,7 +693,7 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
           setConfirmId(null);
           removeDoc(doc.id);
         }}
-        onSelect={() => setPage(doc.pageOffset + 1)}
+        onSelect={() => setPage(first)}
       />,
     );
   }
@@ -638,6 +706,17 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
           דפים ({numPages}){docs.length > 1 ? ` · ${docs.length} קבצים` : ''}
         </span>
         <div className="flex-1" />
+        {customOrder && (
+          <button
+            type="button"
+            onClick={resetPageOrder}
+            data-testid="page-order-reset"
+            title="החזר את הדפים לסדר המקורי של הקבצים"
+            className="shrink-0 whitespace-nowrap rounded px-1 text-[10px] text-sky-300 hover:bg-slate-700 hover:text-white"
+          >
+            סדר מקורי
+          </button>
+        )}
         {headerActions}
         <button
           type="button"

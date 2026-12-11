@@ -2,6 +2,7 @@
  * Where export gets the open files from: the store's workspace docs (reactive,
  * global page numbering) and the workspace client's original file bytes.
  */
+import { sortByOrder } from '../core/pageOrder';
 import type { PageSize, WorkspaceDoc } from '../core/types';
 import { getWorkspaceClient } from '../core/pdfClient';
 import { locatePage } from '../core/workspaceMap';
@@ -10,9 +11,11 @@ import type { ExportPageSpec } from './types';
 export type ExportDoc = Pick<WorkspaceDoc, 'id' | 'name' | 'numPages' | 'pageOffset'>;
 
 /** Global pages → output page specs (sorted, i.e. in workspace order). */
-export function pageSpecs(docs: readonly ExportDoc[], globalPages: Iterable<number>): ExportPageSpec[] {
+export function pageSpecs(docs: readonly ExportDoc[], globalPages: Iterable<number>, order?: readonly number[]): ExportPageSpec[] {
   const out: ExportPageSpec[] = [];
-  for (const g of [...new Set(globalPages)].sort((a, b) => a - b)) {
+  // `order`: the pages panel's display order (pages dragged there come out in that order).
+  const sorted = order ? sortByOrder(globalPages, order) : [...new Set(globalPages)].sort((a, b) => a - b);
+  for (const g of sorted) {
     const loc = locatePage(docs, g);
     if (loc) out.push({ globalPage: g, docId: loc.docId, localPage: loc.localPage });
   }
