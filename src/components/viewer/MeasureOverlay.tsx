@@ -1,6 +1,7 @@
 import { memo, useMemo, type ReactNode, type Ref } from 'react';
 import { useMarkerClip } from '../../state/markerClipboardStore';
 import type { AreaMeasurement, Calibration, Point, Rect, ToolId } from '../../core/types';
+import { areaWithHolesD, outlineOutsideHoles } from '../../core/holes';
 import {
   DEFAULT_STROKE_WIDTH,
   HIGHLIGHT_OPACITY,
@@ -44,6 +45,7 @@ import {
   countBadge,
   displayLabel,
   labelAnchor,
+  assignDeductions,
   areaBadgeText,
   areaBadgeHalfWidth,
 } from '../../core/measurementEngine';
@@ -177,11 +179,21 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
 
   // Live geometry (vertex drag) + paint order + net areas. Recomputed only when
   // measurement data changes — never on pan/zoom.
-  const { ordered, nets } = useMemo(() => {
+  const { ordered, nets, holes, owned } = useMemo(() => {
     const live = override ? measurements.map((m) => (override[m.id] ? { ...m, ...override[m.id] } : m)) : measurements;
     const ordered = [...live].sort((a, b) => KIND_ORDER[kindOf(a)] - KIND_ORDER[kindOf(b)]);
     const nets = calibration ? computeNetAreas(live, { [live[0]?.page ?? 0]: calibration }) : null;
-    return { ordered, nets };
+    // Openings cut holes in the area they belong to (fill and outline).
+    const holes = new Map<string, Point[][]>();
+    const owned = new Set<string>();
+    for (const [did, aid] of assignDeductions(live)) {
+      if (!aid) continue;
+      const d = live.find((x) => x.id === did);
+      if (!d || d.points.length < 3) continue;
+      owned.add(did);
+      holes.set(aid, [...(holes.get(aid) ?? []), d.points]);
+    }
+    return { ordered, nets, holes, owned };
   }, [measurements, override, calibration]);
   const dc = draftColor(tool);
   const polyTool = tool === 'area' || tool === 'deduct';
@@ -342,23 +354,25 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
         const bad = isSelfIntersecting(points);
         const deduct = kind === 'deduct';
         if (deduct) {
-          // Opening: outline only — no fill, no text (its area is subtracted in the tables).
+          // Opening: a hole in its area — nothing drawn of its own. A dashed outline only while
+          // selected (to edit it), or when it lies in no area (so it can still be found).
+          const show = selected || bad || !owned.has(m.id);
           return (
-            <g key={m.id} data-measurement-id={m.id} data-kind={kind} data-temp={m.temp ? 'true' : undefined}>
-              <polygon
-                points={pts(points)}
-                fill="transparent"
-                stroke={bad ? WARN : m.color}
-                strokeLinejoin="round"
-                style={{
-                  strokeWidth: px(selected ? 2.5 : 1.5),
-                  strokeDasharray: bad ? dash(6, 4) : m.temp ? dash(8, 5) : undefined,
-                }}
-              />
+            <g key={m.id} data-measurement-id={m.id} data-kind={kind} data-temp={m.temp ? 'true' : undefined} data-hole={owned.has(m.id) ? 'true' : undefined}>
+              {show && (
+                <polygon
+                  points={pts(points)}
+                  fill="none"
+                  stroke={bad ? WARN : m.color}
+                  strokeLinejoin="round"
+                  style={{ strokeWidth: px(selected ? 2 : 1.25), strokeDasharray: dash(6, 4) }}
+                />
+              )}
               {handles}
             </g>
           );
         }
+        const myHoles = holes.get(m.id);
         const a = ppm ? polygonAreaM2(points, ppm) : null;
         const net = nets?.get(m.id);
         const areaText = a === null ? 'לא מכויל' : net && net.deductIds.length ? `נטו ${formatArea(net.netM2)}` : formatArea(a);
@@ -367,17 +381,40 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
         const hw = areaBadgeHalfWidth(badge, MARKER_R);
         return (
           <g key={m.id} data-measurement-id={m.id} data-kind={kind} data-temp={m.temp ? 'true' : undefined}>
-            <polygon
-              points={pts(points)}
-              fill={m.color}
-              fillOpacity={selected ? 0.32 : 0.18}
-              stroke={bad ? WARN : m.color}
-              strokeLinejoin="round"
-              style={{
-                strokeWidth: px(selected ? 2.5 : 1.75),
-                strokeDasharray: bad ? dash(6, 4) : m.temp ? dash(8, 5) : undefined,
-              }}
-            />
+            {myHoles ? (
+              <>
+                <clipPath id={`area-clip-${m.id}`}>
+                  <polygon points={pts(points)} />
+                </clipPath>
+                <path d={areaWithHolesD(points, myHoles)} fill={m.color} fillOpacity={selected ? 0.32 : 0.18} clipPath={`url(#area-clip-${m.id})`} data-testid="area-fill-holed" />
+                {outlineOutsideHoles(points, myHoles).map((pl, i) => (
+                  <polyline
+                    key={i}
+                    points={pts(pl)}
+                    fill="none"
+                    stroke={bad ? WARN : m.color}
+                    strokeLinejoin="round"
+                    data-testid="area-outline-part"
+                    style={{
+                      strokeWidth: px(selected ? 2.5 : 1.75),
+                      strokeDasharray: bad ? dash(6, 4) : m.temp ? dash(8, 5) : undefined,
+                    }}
+                  />
+                ))}
+              </>
+            ) : (
+              <polygon
+                points={pts(points)}
+                fill={m.color}
+                fillOpacity={selected ? 0.32 : 0.18}
+                stroke={bad ? WARN : m.color}
+                strokeLinejoin="round"
+                style={{
+                  strokeWidth: px(selected ? 2.5 : 1.75),
+                  strokeDasharray: bad ? dash(6, 4) : m.temp ? dash(8, 5) : undefined,
+                }}
+              />
+            )}
             {/* Name circle (like a count item's marker); drag it in edit mode. Area: tooltip + tables. */}
             <g data-testid="area-badge" data-name={displayLabel(m)} style={{ transform: `translate(${at.x}px, ${at.y}px) scale(var(--inv-zoom, 1))`, cursor: 'move' }}>
               <title>{`${displayLabel(m)} · ${areaText}`}</title>

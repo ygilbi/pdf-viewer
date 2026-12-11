@@ -13,6 +13,14 @@ import {
   degrees,
   popGraphicsState,
   pushGraphicsState,
+  translate,
+  rotateDegrees,
+  scale,
+  moveTo,
+  lineTo,
+  closePath,
+  clip,
+  endPath,
   setLineJoin,
   LineJoinStyle,
   type PDFImage,
@@ -35,6 +43,7 @@ import {
   displayLabel,
   labelAnchor,
   areaBadgeText,
+  assignDeductions,
 } from '../core/measurementEngine';
 import {
   DEFAULT_STROKE_WIDTH,
@@ -72,6 +81,7 @@ import { decodeDataUrl } from '../core/signatureImage';
 import { pageGeometry, placement, viewportSize, viewportToPdf, type PageGeometry } from './pageTransform';
 import { BLACK, WHITE, hexColor, shape, svgNum as f, type FontPair } from './pdfCommon';
 import { writeItems, writeSummary } from './pdfSummary';
+import { areaWithHolesD, outlineOutsideHoles } from '../core/holes';
 import { buildItemTable } from '../core/itemTable';
 import type { PdfBuildInput, ProgressFn } from './types';
 
@@ -155,6 +165,29 @@ function pillD(cx: number, cy: number, hw: number, r: number): string {
   );
 }
 
+/** Runs `draw` clipped to the polygon `pts` (viewport space, like `path`). */
+function clipped(c: Ctx, pts: Point[], draw: () => void) {
+  const { tx, ty, rotate } = c.pl;
+  // Same transform drawSvgPath uses, only for building the clip path — then undone, so the
+  // clip stays and `draw` (drawSvgPath) applies its own transform as usual.
+  c.page.pushOperators(
+    pushGraphicsState(),
+    translate(tx, ty),
+    rotateDegrees(rotate),
+    scale(1, -1),
+    moveTo(pts[0].x, pts[0].y),
+    ...pts.slice(1).map((p) => lineTo(p.x, p.y)),
+    closePath(),
+    clip(),
+    endPath(),
+    scale(1, -1),
+    rotateDegrees(-rotate),
+    translate(-tx, -ty),
+  );
+  draw();
+  c.page.pushOperators(popGraphicsState());
+}
+
 /** Count-marker / area-name badge radius in PDF points (× the page scale). */
 const BADGE_R = 7.3;
 
@@ -201,12 +234,26 @@ function drawTakeoff(c: Ctx, ms: AreaMeasurement[], ppm: number | null) {
   const labels: (() => void)[] = [];
   const order = ['area', 'deduct', 'length', 'count'];
   const sorted = [...ms].sort((a, b) => order.indexOf(kindOf(a)) - order.indexOf(kindOf(b)));
+  // Openings cut holes in their area (no fill, no outline there); they draw nothing of their own.
+  const holes = new Map<string, Point[][]>();
+  const owned = new Set<string>();
+  for (const [did, aid] of assignDeductions(ms)) {
+    const d = aid ? ms.find((x) => x.id === did) : undefined;
+    if (!aid || !d || d.points.length < 3) continue;
+    owned.add(did);
+    holes.set(aid, [...(holes.get(aid) ?? []), d.points.map((p) => P(c, p))]);
+  }
   for (const m of sorted) {
     const kind = kindOf(m);
     const pts = m.points.map((p) => P(c, p));
     const col = hexColor(kind === 'deduct' ? DEDUCT_COLOR : m.color);
     if (kind === 'area' && pts.length >= 3) {
-      path(c, polyD(pts, true), { fill: col, opacity: 0.22, stroke: col, width: 1.4 * s, round: true });
+      const hs = holes.get(m.id);
+      if (!hs) path(c, polyD(pts, true), { fill: col, opacity: 0.22, stroke: col, width: 1.4 * s, round: true });
+      else {
+        clipped(c, pts, () => path(c, areaWithHolesD(pts, hs, f), { fill: col, opacity: 0.22 }));
+        for (const pl of outlineOutsideHoles(pts, hs, 0.5 * s)) path(c, polyD(pl, false), { stroke: col, width: 1.4 * s, round: true });
+      }
       // Name badge (like a count item's circle), where the user put it; the m² are in the summary.
       const at = P(c, labelAnchor(m));
       const bt = areaBadgeText(m);
@@ -219,8 +266,8 @@ function drawTakeoff(c: Ctx, ms: AreaMeasurement[], ppm: number | null) {
         text(c, bt, at.x, at.y + fs * 0.36, fs, { bold: true, color: WHITE, align: 'center' });
       });
     } else if (kind === 'deduct' && pts.length >= 3) {
-      // Opening: outline only — no fill, no text (subtracted in the tables).
-      path(c, polyD(pts, true), { stroke: col, width: 1.1 * s, round: true });
+      // Opening: a hole in its area (drawn there). One in no area: a thin dashed outline.
+      if (!owned.has(m.id)) path(c, polyD(pts, true), { stroke: col, width: 0.8 * s, dash: [4 * s, 3 * s] });
     } else if (kind === 'length' && pts.length >= 2) {
       path(c, polyD(pts, false), { stroke: col, width: 1.6 * s, round: true });
       for (const [p, q] of [
