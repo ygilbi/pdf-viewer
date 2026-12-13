@@ -16,6 +16,7 @@ import { useMarkerClip } from '../../state/markerClipboardStore';
 import { revealOnPage } from '../viewer/commands';
 import { useItemFocus } from '../../state/itemFocus';
 import { useUnits, setUnit } from '../../state/units';
+import { nextSort, viewItemGroups, type ItemSort, type ItemSortKey } from '../../core/itemView';
 import { LEN_UNITS, UNIT_SUFFIX, cmTextTo, sizeUnit, textToCm, type LenUnit } from '../../core/units';
 
 type TextField = 'itemName' | 'system' | 'widthText' | 'heightText' | 'qtyText' | 'extra';
@@ -337,6 +338,38 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
   const selectedId = useViewer((s) => s.selectedId);
   const unit = useUnits((u) => u.unit);
   const su = sizeUnit(unit);
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<ItemSort | null>(null);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const view = useMemo(() => viewItemGroups(table.groups, { query, sort, collapsed }), [table.groups, query, sort, collapsed]);
+  const shownCount = view.reduce((a, g) => a + g.matches, 0);
+  const toggleGroup = (key: string) =>
+    setCollapsed((c) => {
+      const n = new Set(c);
+      if (!n.delete(key)) n.add(key);
+      return n;
+    });
+  // a row picked on the drawing (double-click) is never hidden by the search or a collapsed category
+  useEffect(() => {
+    if (!flashId) return;
+    const g = table.groups.find((x) => x.rows.some((r) => r.id === flashId));
+    const visible = view.some((x) => x.shown.some((r) => r.id === flashId));
+    if (!g || visible) return;
+    setQuery('');
+    setCollapsed((c) => {
+      const n = new Set(c);
+      n.delete(g.key);
+      return n;
+    });
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        document.querySelector(`[data-row-id="${CSS.escape(flashId)}"]`)?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }),
+      ),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flashId]);
+  const SORT_KEYS: (ItemSortKey | null)[] = ['name', null, 'system', 'width', 'height', 'm2', 'qty', 'extra', null];
+  const sortMark = (k: ItemSortKey | null) => (k && sort?.key === k ? (sort.dir === 1 ? ' ▲' : ' ▼') : '');
 
   return (
     <section
@@ -346,7 +379,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
     >
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-700 px-2 py-1.5 text-[11px]">
         <span className="text-sm font-semibold text-slate-100">טבלת פריטים</span>
-        <span className="text-slate-400">({rowsCount})</span>
+        <span className="text-slate-400" data-testid="items-count">({query ? `${shownCount} מתוך ${rowsCount}` : rowsCount})</span>
         <button
           type="button"
           onClick={startNewCountItem}
@@ -372,6 +405,20 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
           </select>
         )}
         <div className="flex-1" />
+        {rowsCount > 0 && (
+          <span className="relative">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setQuery(''))}
+              placeholder="חיפוש פריט…"
+              aria-label="חיפוש בטבלת הפריטים (שם, מערכת, תיאור, קטגוריה)"
+              data-testid="items-search"
+              className="w-[9.5rem] rounded border border-slate-600 bg-slate-900 px-1.5 py-0.5 text-[11px] text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+            />
+          </span>
+        )}
         <select
           value={unit}
           onChange={(e) => setUnit(e.target.value as LenUnit)}
@@ -408,15 +455,32 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
             <thead className="sticky top-0 z-10 bg-slate-900 text-[11px] text-slate-400">
               <tr>
                 {['שם פריט', 'קטגוריה', 'מערכת', `רוחב (${UNIT_SUFFIX[su]})`, `גובה (${UNIT_SUFFIX[su]})`, 'מ״ר', 'כמות', 'תיאור', ''].map((h, i) => (
-                  <th key={i} className={`border-b border-slate-700 px-1.5 py-1 text-start font-semibold ${i === 0 ? 'sticky right-0 z-20 bg-slate-900 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.6)]' : ''}`}>
-                    {h}
+                  <th
+                    key={i}
+                    aria-sort={SORT_KEYS[i] && sort?.key === SORT_KEYS[i] ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
+                    className={`border-b border-slate-700 px-1.5 py-1 text-start font-semibold ${i === 0 ? 'sticky right-0 z-20 bg-slate-900 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.6)]' : ''}`}
+                  >
+                    {SORT_KEYS[i] ? (
+                      <button
+                        type="button"
+                        data-testid={`items-sort-${SORT_KEYS[i]}`}
+                        title="מיון לפי העמודה (בתוך כל קטגוריה) · לחיצה נוספת הופכת / מבטלת"
+                        onClick={() => setSort((cur) => nextSort(cur, SORT_KEYS[i]!))}
+                        className={`rounded px-0.5 text-start hover:text-slate-100 ${sort?.key === SORT_KEYS[i] ? 'text-sky-300' : ''}`}
+                      >
+                        {h}
+                        {sortMark(SORT_KEYS[i])}
+                      </button>
+                    ) : (
+                      h
+                    )}
                   </th>
                 ))}
               </tr>
             </thead>
-            {table.groups.map((g) => (
+            {view.map((g) => (
               <tbody key={g.key} data-testid="items-group">
-                {g.rows.map((r) => (
+                {g.shown.map((r) => (
                   <tr key={r.id} data-row-id={r.id} onClick={rowClick(r)} title="לחיצה על השורה מציגה את הפריט בשרטוט" className={`cursor-pointer border-b border-slate-700/60 align-top transition-colors duration-500 hover:bg-slate-700/30 ${flashId === r.id ? 'item-flash' : selectedId && r.ids.includes(selectedId) ? 'item-current' : ''}`} data-testid="items-row">
                     <td className="sticky right-0 z-[5] w-[15%] bg-slate-800 p-1 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.6)]"><div className="flex items-start gap-1"><ColorSwatch ids={r.ids} color={r.color} /><Cell ids={r.ids} field="itemName" value={r.name} custom={r.custom.name} label="שם פריט" /></div></td>
                     <td className="w-[12%] p-1"><MeasurementCategorySelect id={r.id} ids={r.ids} value={r.categoryKey} /></td>
@@ -429,10 +493,18 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
                     <td className="w-px p-1"><RowActions r={r} /></td>
                   </tr>
                 ))}
-                <tr className="bg-slate-900/80 font-semibold text-sky-200" data-testid="items-subtotal">
+                <tr
+                  className="cursor-pointer bg-slate-900/80 font-semibold text-sky-200 hover:bg-slate-900"
+                  data-testid="items-subtotal"
+                  onClick={() => toggleGroup(g.key)}
+                  title={g.collapsed ? 'הצג את פריטי הקטגוריה' : 'קפל את הקטגוריה'}
+                  aria-expanded={!g.collapsed}
+                >
                   <td className="sticky right-0 z-[5] bg-slate-900 px-2 py-1.5" colSpan={5}>
+                    <span className={`me-1 inline-block text-[10px] text-slate-400 transition-transform ${g.collapsed ? 'rotate-90' : ''}`} aria-hidden>▾</span>
                     <span className="me-1.5 inline-block h-2.5 w-2.5 rounded-full border border-slate-500 align-middle" style={{ background: g.color ?? 'transparent' }} />
                     סה״כ {g.name}
+                    {g.collapsed && <span className="ms-1.5 font-normal text-slate-400">({g.matches} פריטים מקופלים)</span>}
                   </td>
                   <td className="px-2 py-1.5 text-center font-mono tabular-nums" data-testid="subtotal-m2">{formatM2(g.subtotal.m2) || '—'}</td>
                   <td className="px-2 py-1.5 text-center font-mono tabular-nums">{formatQtySubtotal(g.subtotal) || '—'}</td>
@@ -443,9 +515,9 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
           </table>
         ) : (
           <div className="space-y-3 p-2">
-            {table.groups.map((g) => (
+            {view.map((g) => (
               <div key={g.key} data-testid="items-group">
-                {g.rows.map((r) => (
+                {g.shown.map((r) => (
                   <div key={r.id} data-row-id={r.id} onClick={rowClick(r)} className={`mb-2 cursor-pointer space-y-1 rounded-lg border border-slate-700 bg-slate-900/40 p-2 transition-colors duration-500 ${flashId === r.id ? 'item-flash' : selectedId && r.ids.includes(selectedId) ? 'item-current' : ''}`} data-testid="items-row">
                     <div className="flex items-center gap-1">
                       <ColorSwatch ids={r.ids} color={r.color} />
@@ -467,15 +539,30 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
                     <Cell ids={r.ids} field="extra" value={r.extra} custom={r.custom.extra} label="תיאור" multiline />
                   </div>
                 ))}
-                <div className="flex items-center justify-between rounded-lg bg-slate-900/80 px-2 py-1.5 text-xs font-semibold text-sky-200" data-testid="items-subtotal">
+                <div
+                  className="flex cursor-pointer items-center justify-between rounded-lg bg-slate-900/80 px-2 py-1.5 text-xs font-semibold text-sky-200"
+                  data-testid="items-subtotal"
+                  onClick={() => toggleGroup(g.key)}
+                  aria-expanded={!g.collapsed}
+                >
                   <span>
+                    <span className={`me-1 inline-block text-[10px] text-slate-400 transition-transform ${g.collapsed ? 'rotate-90' : ''}`} aria-hidden>▾</span>
                     <span className="me-1.5 inline-block h-2.5 w-2.5 rounded-full border border-slate-500 align-middle" style={{ background: g.color ?? 'transparent' }} />
                     סה״כ {g.name}
+                    {g.collapsed && <span className="ms-1.5 font-normal text-slate-400">({g.matches})</span>}
                   </span>
                   <span className="font-mono tabular-nums" data-testid="subtotal-m2">{totals(g.subtotal)}</span>
                 </div>
               </div>
             ))}
+          </div>
+        )}
+        {rowsCount > 0 && view.length === 0 && (
+          <div className="p-4 text-sm text-slate-400" data-testid="items-no-match">
+            אין פריטים שמתאימים ל"{query}".{' '}
+            <button type="button" className="text-sky-300 underline" onClick={() => setQuery('')}>
+              נקה חיפוש
+            </button>
           </div>
         )}
         {rowsCount > 0 && (

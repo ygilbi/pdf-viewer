@@ -65,3 +65,4 @@ Decisions, commands, paths and numbers worth keeping across long sessions (compa
 | Wheel / PageUp/Down / arrows / top-bar arrows step in the pages-panel display order (stepPage, neighbourPage in viewer/commands.ts) | QA idea 4, approved 2026-12 | If the user wants page-number order back |
 | Thumbnail, file-header and file-tab clicks keep zoom + spot (goToPageKeepingView) | QA idea 12, approved | If a click should fit the page instead |
 | .apdf manifest.pageOrder = [file index, local page][]; restored after the files open (restorePageOrderOnOpen, matched by name, 60 s) | Keeps the dragged order in the project | If docs get stable ids across sessions |
+| Items table: search (name/system/description/category), sort by column header (asc→desc→off, inside each category), click a category total row to collapse it; display only (core/itemView.ts) | QA idea 5, approved | If sort/collapse should be saved per project |
