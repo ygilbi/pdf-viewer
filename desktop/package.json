@@ -56,6 +56,14 @@
         "role": "Viewer",
         "mimeType": "application/pdf",
         "rank": "Default"
+      },
+      {
+        "ext": "apdf",
+        "name": "PDFViewer.Project",
+        "description": "Advanced PDF Project",
+        "icon": "icon.ico",
+        "role": "Editor",
+        "mimeType": "application/x-advanced-pdf-project"
       }
     ],
     "win": {

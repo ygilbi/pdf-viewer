@@ -144,12 +144,15 @@ let pending = [];
 /** Folder of the last PDF opened from Explorer / the command line (default folder of "שמור בשם"). */
 let lastOpenDir = null;
 
-/** PDF paths among command-line args (Chromium switches and the app path are skipped). */
+/** Files the app opens from Explorer / the command line: PDFs and saved projects. */
+const OPENABLE_RE = /\.(pdf|apdf)$/i;
+
+/** PDF and project (.apdf) paths among command-line args (Chromium switches and the app path are skipped). */
 function pdfPathsFromArgv(argv, cwd) {
   const args = argv.slice(app.isPackaged ? 1 : 2);
   const out = [];
   for (const a of args) {
-    if (!a || a.startsWith('--') || !/\.pdf$/i.test(a)) continue;
+    if (!a || a.startsWith('--') || !OPENABLE_RE.test(a)) continue;
     const p = path.resolve(cwd || process.cwd(), a);
     try {
       if (fs.statSync(p).isFile()) out.push(p);
