@@ -5,7 +5,7 @@ import { orderDocs } from './docTabs';
 import { useViewer } from './store';
 import { markEdited } from './history';
 import { orderedDocs, useTabOrder } from './tabOrder';
-import { displayPages, keysOf, movePage } from '../core/pageOrder';
+import { displayPages, keysOf, movePage, pageKey } from '../core/pageOrder';
 
 export const usePageOrder = create<{ keys: string[] }>(() => ({ keys: [] }));
 
@@ -33,4 +33,33 @@ export function movePageTo(from: number, to: number, after: boolean): void {
 export function resetPageOrder(): void {
   if (usePageOrder.getState().keys.length) markEdited();
   usePageOrder.setState({ keys: [] });
+}
+
+/**
+ * A project file's saved page order ([file index, local page]) once its files are open: the files
+ * are matched by name among the docs that were not open before (`before`). Gives up after a minute.
+ */
+export function restorePageOrderOnOpen(before: ReadonlySet<string>, names: readonly string[], order: readonly [number, number][]): void {
+  const apply = (docs: ReturnType<typeof useViewer.getState>['docs']): boolean => {
+    const fresh = docs.filter((d) => !before.has(d.id));
+    const used = new Set<string>();
+    const ids: string[] = [];
+    for (const n of names) {
+      const d = fresh.find((x) => x.name === n && !used.has(x.id));
+      if (!d) return false;
+      used.add(d.id);
+      ids.push(d.id);
+    }
+    usePageOrder.setState({ keys: order.filter(([i]) => i < ids.length).map(([i, p]) => pageKey(ids[i], p)) });
+    return true;
+  };
+  if (apply(useViewer.getState().docs)) return;
+  const stop = useViewer.subscribe((s, prev) => {
+    if (s.docs !== prev.docs && apply(s.docs)) done();
+  });
+  const timer = setTimeout(() => stop(), 60_000);
+  const done = () => {
+    stop();
+    clearTimeout(timer);
+  };
 }

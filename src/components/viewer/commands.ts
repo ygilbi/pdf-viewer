@@ -18,6 +18,8 @@
  * All calls are safe no-ops while no viewer is mounted.
  */
 import { useSyncExternalStore } from 'react';
+import { useViewer } from '../../state/store';
+import { displayOrder } from '../../state/pageOrder';
 import type { Rect } from '../../core/types';
 
 export interface ViewerZoomInfo {
@@ -119,6 +121,23 @@ export function goToPageKeepingView(page: number, setPage: (n: number) => void, 
   if (page < 1 || page > numPages || page === current) return;
   keepViewOnPageChange(page);
   setPage(page);
+}
+
+/** The page `step` places away from `current` in the pages panel's display order (null at an end). */
+export function neighbourPage(current: number, step: 1 | -1, order: readonly number[] = displayOrder()): number | null {
+  const i = order.indexOf(current);
+  if (i < 0) return null;
+  return order[i + step] ?? null;
+}
+
+/**
+ * Next / previous page (wheel, PageUp / PageDown, arrows, the top bar buttons) in the display
+ * order — the order the pages panel shows (dragged pages, file tabs) — keeping zoom and spot.
+ */
+export function stepPage(step: 1 | -1): void {
+  const s = useViewer.getState();
+  const to = neighbourPage(s.currentPage, step);
+  if (to !== null) goToPageKeepingView(to, s.setPage, s.numPages, s.currentPage);
 }
 
 // ---- focus a rect (text search results) -----------------------------------

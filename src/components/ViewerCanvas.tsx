@@ -38,7 +38,7 @@ import {
 import { ViewportController } from './viewer/Viewport';
 import { PageLayers } from './viewer/TileLayer';
 import { LINK_COLOR, MARKER_R, MeasureOverlay, OVERLAY_WARN_COLOR, type LiveOverride } from './viewer/MeasureOverlay';
-import { emitSettled, emitZoom, goToPageKeepingView, registerViewer, takeKeepView, takePendingFocus, takePendingReveal } from './viewer/commands';
+import { emitSettled, emitZoom, registerViewer, stepPage, takeKeepView, takePendingFocus, takePendingReveal } from './viewer/commands';
 import { focusItemRow } from '../state/itemFocus';
 import { TextHighlights } from './text/TextHighlights';
 import { CompareHighlights } from '../compare/CompareHighlights';
@@ -1754,10 +1754,7 @@ export default function ViewerCanvas() {
           return;
         }
         const step = wheelPager.push(dy, performance.now());
-        if (step) {
-          const s = st();
-          goToPageKeepingView(s.currentPage + step, s.setPage, s.numPages, s.currentPage);
-        }
+        if (step) stepPage(step > 0 ? 1 : -1);
       }
     };
 

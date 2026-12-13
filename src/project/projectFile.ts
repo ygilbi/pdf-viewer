@@ -32,6 +32,8 @@ export interface ProjectManifest {
   savedAt: string;
   categories: Category[];
   docs: ProjectDoc[];
+  /** Pages panel display order when the user dragged pages: [file index in docs, local page]. */
+  pageOrder?: [number, number][];
 }
 
 
@@ -42,6 +44,7 @@ export function buildManifest(
   calibrations: Readonly<Record<number, Calibration>>,
   categories: Category[],
   savedAt = new Date().toISOString(),
+  pageOrder: readonly string[] = [],
 ): ProjectManifest {
   const keep = persistentMeasurements([...measurements]);
   return {
@@ -59,7 +62,21 @@ export function buildManifest(
         ...(d.pageNames && Object.keys(d.pageNames).length ? { pageNames: { ...d.pageNames } } : {}),
       };
     }),
+    ...orderEntry(docs, pageOrder),
   };
+}
+
+/** Page order keys ("docId:local") as [file index, local page] (dropped when empty). */
+function orderEntry(docs: readonly WorkspaceDoc[], keys: readonly string[]): { pageOrder?: [number, number][] } {
+  const index = new Map(docs.map((d, i) => [d.id, i]));
+  const out: [number, number][] = [];
+  for (const k of keys) {
+    const at = k.lastIndexOf(':');
+    const i = index.get(k.slice(0, at));
+    const local = Number(k.slice(at + 1));
+    if (i !== undefined && Number.isInteger(local) && local >= 1 && local <= docs[i].numPages) out.push([i, local]);
+  }
+  return out.length ? { pageOrder: out } : {};
 }
 
 export async function packProject(manifest: ProjectManifest, pdfs: ArrayBuffer[]): Promise<Blob> {
@@ -108,7 +125,22 @@ export async function unpackProject(data: Blob | ArrayBuffer): Promise<UnpackedP
     });
   }
   if (!files.length) throw new Error('בקובץ הפרויקט אין קובצי PDF');
-  return { manifest: { ...m, docs, categories: Array.isArray(m.categories) ? m.categories : [] }, files };
+  // pageOrder indexes m.docs; re-index to the docs kept (entries of skipped files are dropped)
+  const kept = new Map<number, number>();
+  m.docs.forEach((d, i) => {
+    const j = docs.findIndex((x) => x.file === d?.file);
+    if (j >= 0) kept.set(i, j);
+  });
+  const pageOrder = Array.isArray(m.pageOrder)
+    ? m.pageOrder
+        .filter((e): e is [number, number] => Array.isArray(e) && kept.has(e[0]) && Number.isInteger(e[1]) && e[1] >= 1)
+        .map(([i, p]): [number, number] => [kept.get(i)!, p])
+    : [];
+  const { pageOrder: _drop, ...rest } = m;
+  return {
+    manifest: { ...rest, docs, categories: Array.isArray(m.categories) ? m.categories : [], ...(pageOrder.length ? { pageOrder } : {}) },
+    files,
+  };
 }
 
 /** Page names of a project doc, validated against its page count (known once the PDF is open). */

@@ -1,6 +1,7 @@
 /** Saving / opening project files (.apdf) in the app. See projectFile.ts for the format. */
 import { useViewer } from '../state/store';
 import { orderedDocs } from '../state/tabOrder';
+import { restorePageOrderOnOpen, usePageOrder } from '../state/pageOrder';
 import { docBytes } from '../export/sources';
 import { downloadBlob } from '../components/ui/util';
 import { fingerprintFile, readStoredRecord, writeStoredRecord } from '../state/persistence';
@@ -65,7 +66,7 @@ export async function saveProject(
   onProgress('אוסף את הקבצים…');
   const pdfs = await Promise.all(docs.map((d) => docBytes(d.id)));
   onProgress('אורז…');
-  const blob = await packProject(buildManifest(docs, s.measurements, s.calibrations, s.categories), pdfs);
+  const blob = await packProject(buildManifest(docs, s.measurements, s.calibrations, s.categories, undefined, usePageOrder.getState().keys), pdfs);
   const saved = (target: SaveTarget | null) => {
     setProjectTarget(fileName, target);
     // edits made while packing stay unsaved
@@ -131,7 +132,9 @@ export async function openProject(file: File, addFiles: (files: File[]) => void)
     console.warn('[project] storing the project data failed', e);
     throw new Error('לא ניתן לשמור את נתוני הפרויקט בדפדפן (ייתכן שהאחסון חסום או במצב גלישה פרטית)');
   }
+  const before = new Set(useViewer.getState().docs.map((d) => d.id));
   addFiles(files);
+  if (manifest.pageOrder) restorePageOrderOnOpen(before, files.map((f) => f.name), manifest.pageOrder);
   // Desktop app: a project picked with the app's own "פתח קובץ" gets a token for its path too.
   let target = fileSaveTarget(file) ?? null;
   if (!target) {

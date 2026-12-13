@@ -33,6 +33,14 @@ describe('project file', () => {
     expect(back.manifest.docs[0].pageNames).toEqual({ 2: 'קומה א' });
     expect(back.manifest.categories[0].name).toBe('חלונות');
   });
+  it('keeps the dragged page order as [file index, local page] and drops stale keys', async () => {
+    const m = buildManifest(docs, [], {}, [], 'T', ['a:1', 'b:2', 'gone:1', 'b:9', 'b:1']);
+    expect(m.pageOrder).toEqual([[1, 1], [0, 2], [0, 1]]);
+    expect(buildManifest(docs, [], {}, [], 'T').pageOrder).toBeUndefined();
+    const pdf = new TextEncoder().encode('%PDF-1').buffer;
+    const back = await unpackProject(await (await packProject(m, [pdf, pdf])).arrayBuffer());
+    expect(back.manifest.pageOrder).toEqual([[1, 1], [0, 2], [0, 1]]);
+  });
   it('rejects files that are not projects', async () => {
     await expect(unpackProject(new TextEncoder().encode('not a zip').buffer)).rejects.toThrow('אינו קובץ פרויקט');
     expect(isProjectFile({ name: 'בניין.APDF' })).toBe(true);

@@ -1,6 +1,7 @@
 import { scrollWithin } from '../ui/scrollWithin';
 import { useEffect, useRef, useState } from 'react';
 import { useViewer } from '../../state/store';
+import { goToPageKeepingView } from '../viewer/commands';
 import { useFileQueue } from '../../state/fileQueue';
 import { activeDocId, appendedDocIds, cycleDoc, pageForTab, pruneLastPages, rememberPage, type LastPages } from '../../state/docTabs';
 import { useSearch } from '../../text/searchStore';
@@ -43,7 +44,7 @@ useViewer.subscribe((s, prev) => {
 export function activateDoc(doc: WorkspaceDoc): void {
   const v = useViewer.getState();
   if (activeDocId(v.docs, v.currentPage) === doc.id) return;
-  v.setPage(pageForTab(lastPages, doc));
+  goToPageKeepingView(pageForTab(lastPages, doc), v.setPage, Infinity, v.currentPage);
 }
 
 /** Ctrl+Tab / Ctrl+Shift+Tab (where the browser lets the page see them, e.g. the desktop app). */

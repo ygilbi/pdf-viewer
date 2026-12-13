@@ -7,6 +7,7 @@ import { IconFilePdf, IconPanel, IconX } from './ui/icons';
 import { persistentMeasurements } from '../core/tempMeasurements';
 import { useShallow } from 'zustand/react/shallow';
 import { pageChanges, useCompare } from '../compare/compareStore';
+import { goToPageKeepingView } from './viewer/commands';
 import { movePageTo, resetPageOrder, useDisplayOrder, usePageOrder } from '../state/pageOrder';
 
 // ---------------------------------------------------------------------------
@@ -665,7 +666,7 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
         changes={cmpChanges(own.doc.id, own.local)}
         calibrated={!!calibrations[page]}
         name={own.doc.pageNames?.[own.local] ?? ''}
-        onSelect={setPage}
+        onSelect={(p) => goToPageKeepingView(p, setPage, Infinity, useViewer.getState().currentPage)}
         dragging={dragFrom === page}
         dropMark={dropAt && dropAt.page === page && dragFrom != null && dragFrom !== page ? (dropAt.after ? 'after' : 'before') : null}
         onDragStartPage={setDragFrom}
@@ -693,7 +694,7 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
           setConfirmId(null);
           removeDoc(doc.id);
         }}
-        onSelect={() => setPage(first)}
+        onSelect={() => goToPageKeepingView(first, setPage, Infinity, useViewer.getState().currentPage)}
       />,
     );
   }

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { openPdfTools } from '../../tools/PdfToolsDialog';
 import { useViewer } from '../../state/store';
 import { useUi } from '../../state/uiStore';
-import { goToPageKeepingView, useZoom, viewerCommands } from '../viewer/commands';
+import { neighbourPage, stepPage, useZoom, viewerCommands } from '../viewer/commands';
+import { useDisplayOrder } from '../../state/pageOrder';
 import {
   IconChevronLeft,
   IconChevronRight,
@@ -175,6 +176,7 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
 
   // null while not editing → the input mirrors currentPage.
   const [pageText, setPageText] = useState<string | null>(null);
+  const order = useDisplayOrder();
   const commitPage = () => {
     if (pageText == null) return;
     const n = parseInt(pageText, 10);
@@ -267,8 +269,8 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
             label="הדף הקודם"
             shortcut="PageUp"
             icon={<IconChevronRight />}
-            disabled={!hasDoc || currentPage <= 1}
-            onClick={() => goToPageKeepingView(currentPage - 1, setPage, numPages, currentPage)}
+            disabled={!hasDoc || neighbourPage(currentPage, -1, order) === null}
+            onClick={() => stepPage(-1)}
           />
         );
       case 'page':
@@ -314,8 +316,8 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
             label="הדף הבא"
             shortcut="PageDown"
             icon={<IconChevronLeft />}
-            disabled={!hasDoc || currentPage >= numPages}
-            onClick={() => goToPageKeepingView(currentPage + 1, setPage, numPages, currentPage)}
+            disabled={!hasDoc || neighbourPage(currentPage, 1, order) === null}
+            onClick={() => stepPage(1)}
           />
         );
       case 'zoomOut':
