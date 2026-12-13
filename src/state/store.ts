@@ -3,7 +3,7 @@ import type { AreaMeasurement, Calibration, Category, PageSize, Point, ToolId, W
 import { withPageName } from '../core/pageNames';
 import { concatPages, layoutDocs, removeDocFromWorkspace } from './workspace';
 import { DEFAULT_CATEGORIES, MEASUREMENT_COLORS, kindOf } from '../core/measurementEngine';
-import { coalesce, withHistory, type HistoryState } from './history';
+import { coalesce, markEdited, withHistory, type HistoryState } from './history';
 import { useUi } from './uiStore';
 import { isCleanTool } from './editMode';
 import { hasTempMeasurements, persistentMeasurements } from '../core/tempMeasurements';
@@ -137,6 +137,7 @@ export const useViewer = create<ViewerState>()(
       const local = page - d.pageOffset;
       const pageNames = withPageName(d.pageNames, local, name);
       if ((d.pageNames?.[local] ?? '') === (pageNames?.[local] ?? '')) return {};
+      markEdited();
       return { docs: s.docs.map((x) => (x === d ? { ...x, pageNames } : x)) };
     }),
   removeDocument: (docId) => {

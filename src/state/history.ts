@@ -51,6 +51,19 @@ let last: { key: string; t: number } | null = null;
 let groupDepth = 0;
 let groupRecorded = false;
 let now: () => number = () => Date.now();
+/** Count of user edits (actions + undo / redo) — "unsaved changes" compares it with the value at the last save. */
+let editVersion = 0;
+const editListeners = new Set<() => void>();
+export const getEditVersion = (): number => editVersion;
+/** A user edit outside the tracked slices (page names, page order). */
+export function markEdited(): void {
+  editVersion++;
+  editListeners.forEach((l) => l());
+}
+export function onEdit(l: () => void): () => void {
+  editListeners.add(l);
+  return () => editListeners.delete(l);
+}
 
 /** Tag the NEXT tracked change: same key within COALESCE_MS of the previous one → same undo step. */
 export function coalesce(key: string | null) {
@@ -116,8 +129,10 @@ export function withHistory<T extends Tracked>(
       }
       const before = snap(get());
       (set as (p: unknown, r?: boolean) => void)(partial, replace);
-      if (differs(before, get())) record(before);
-      else nextKey = null;
+      if (differs(before, get())) {
+        record(before);
+        markEdited();
+      } else nextKey = null;
     };
 
     // External setState: not undoable; clears history when it touches tracked data.
@@ -151,6 +166,7 @@ export function withHistory<T extends Tracked>(
         selectedId: sel,
         draft: [],
       } as unknown as Partial<T>);
+      markEdited();
     };
 
     return {

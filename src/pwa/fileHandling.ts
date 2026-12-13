@@ -7,6 +7,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { COLD_START_WINDOW_MS } from './defaultApp';
+import { setFileSaveTarget, type FileHandle } from '../project/saveTarget';
 
 export interface LaunchParams {
   readonly targetURL?: string;
@@ -66,7 +67,10 @@ export function useFileLaunch(onFiles: (files: File[]) => void | Promise<void>):
       const files: File[] = [];
       for (const h of handles) {
         try {
-          files.push(await h.getFile());
+          const f = await h.getFile();
+          // A launched project: "שמור" writes back to it.
+          if (/\.apdf$/i.test(f.name)) setFileSaveTarget(f, { handle: h as unknown as FileHandle });
+          files.push(f);
         } catch (err) {
           console.error('[pwa] failed to read launched file', err);
         }

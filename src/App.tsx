@@ -1,3 +1,6 @@
+import { getDesktop } from './desktop/bridge';
+import { initUnsavedGuard } from './project/dirty';
+import { saveProjectFile } from './export/saveAs';
 import { isProjectFile } from './project/projectKind';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useViewer } from './state/store';
@@ -175,6 +178,17 @@ function Workspace() {
     useFileQueue.setState({ addFiles, removeDoc });
   }, [addFiles, removeDoc]);
 
+  // Unsaved changes: browser "leave page?" / desktop close prompt; the prompt's "שמור" saves, then closes.
+  useEffect(() => initUnsavedGuard(), []);
+  useEffect(
+    () =>
+      getDesktop()?.onSaveThenClose?.(() => {
+        void saveProjectFile('save').then((ok) => {
+          if (ok) getDesktop()?.closeNow?.();
+        });
+      }),
+    [],
+  );
   // PWA: PDFs launched via "Open with" / default app — added to an open workspace.
   useFileLaunch(addFiles);
   // Windows desktop app (Electron): PDFs double-clicked in Explorer / passed on the command line.

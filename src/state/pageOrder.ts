@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import { orderDocs } from './docTabs';
 import { useViewer } from './store';
+import { markEdited } from './history';
 import { orderedDocs, useTabOrder } from './tabOrder';
 import { displayPages, keysOf, movePage } from '../core/pageOrder';
 
@@ -25,9 +26,11 @@ export function useDisplayOrder(): number[] {
 export function movePageTo(from: number, to: number, after: boolean): void {
   const order = movePage(displayOrder(), from, to, after);
   usePageOrder.setState({ keys: keysOf(orderedDocs(), order) });
+  markEdited();
 }
 
 /** Back to the files' own order. */
 export function resetPageOrder(): void {
+  if (usePageOrder.getState().keys.length) markEdited();
   usePageOrder.setState({ keys: [] });
 }

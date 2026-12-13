@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 /** @type {Set<(files: {name: string, bytes: ArrayBuffer}[]) => void>} */
 const listeners = new Set();
@@ -39,7 +39,11 @@ ipcRenderer.on('pdf:update-ready', (_e, state) => {
 ipcRenderer.on('pdf:open-files', (_e, files) => {
   const list = (Array.isArray(files) ? files : []).map((f) => {
     const u8 = f.bytes instanceof Uint8Array ? f.bytes : new Uint8Array(f.bytes);
-    return { name: String(f.name), bytes: u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) };
+    return {
+      name: String(f.name),
+      bytes: u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength),
+      ...(typeof f.saveToken === 'string' ? { saveToken: f.saveToken } : {}),
+    };
   });
   if (!list.length) return;
   if (!listeners.size) {
@@ -76,6 +80,30 @@ contextBridge.exposeInMainWorld('pdfDesktop', {
       listeners.delete(cb);
     };
   },
+  /** Project files (.apdf): native "שמור בשם" → {token, name} or null. */
+  projectSaveChoose: (suggestedName) => ipcRenderer.invoke('pdf:project-save-choose', String(suggestedName || '')),
+  /** Writes the project bytes to a token's path (the opened / last saved project). */
+  projectWrite: (token, bytes) => ipcRenderer.invoke('pdf:project-write', String(token), bytes),
+  /** Token for a .apdf the user picked in the app (its real path, via webUtils); null otherwise. */
+  projectTokenForFile: (file) => {
+    let p = '';
+    try {
+      p = webUtils.getPathForFile(file) || '';
+    } catch {
+      p = '';
+    }
+    return p ? ipcRenderer.invoke('pdf:project-register', p) : Promise.resolve(null);
+  },
+  /** Unsaved changes, for the close prompt. */
+  setDirty: (dirty) => ipcRenderer.send('pdf:set-dirty', !!dirty),
+  /** The close prompt chose "שמור": save, then call closeNow(). Returns unsubscribe. */
+  onSaveThenClose(cb) {
+    if (typeof cb !== 'function') return () => {};
+    const h = () => cb();
+    ipcRenderer.on('pdf:save-then-close', h);
+    return () => ipcRenderer.removeListener('pdf:save-then-close', h);
+  },
+  closeNow: () => ipcRenderer.send('pdf:close-now'),
   /** Writes an exported file (xlsx / csv / pdf) to a temp folder and opens it with its Windows program. */
   openWithSystem: (name, bytes) => ipcRenderer.invoke('pdf:open-with-system', String(name), bytes),
   /** Opens Settings › Apps › Default apps › Advanced PDF (Windows 10/11). */

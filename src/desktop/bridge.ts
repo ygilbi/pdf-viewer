@@ -2,11 +2,14 @@
  * Bridge to the Windows desktop shell (Electron, desktop/preload.cjs).
  * In the browser / PWA `window.pdfDesktop` is undefined and every helper here is a no-op.
  */
+import { setFileSaveTarget } from '../project/saveTarget';
 import { useEffect, useRef } from 'react';
 
 export interface DesktopOpenedFile {
   name: string;
   bytes: ArrayBuffer;
+  /** .apdf opened from Explorer: token for "שמור" to write back to it (newer installers only). */
+  saveToken?: string;
 }
 
 export interface PdfDesktopApi {
@@ -46,6 +49,15 @@ export interface PdfDesktopApi {
   saveAsChoose?(suggestedName: string): Promise<DesktopSaveTarget | null>;
   /** Writes the bytes to the path chosen with saveAsChoose. */
   saveAsWrite?(token: string, bytes: ArrayBuffer): Promise<void>;
+  /** Project files: native "שמור בשם" (→ token for its path), write to a token, token of a picked file. Newer installers only. */
+  projectSaveChoose?(suggestedName: string): Promise<DesktopSaveTarget | null>;
+  projectWrite?(token: string, bytes: ArrayBuffer): Promise<void>;
+  projectTokenForFile?(file: File): Promise<string | null>;
+  /** Unsaved changes (the window's close prompt asks to save). */
+  setDirty?(dirty: boolean): void;
+  /** The close prompt chose "שמור": save, then closeNow(). Returns unsubscribe. */
+  onSaveThenClose?(cb: () => void): () => void;
+  closeNow?(): void;
   /** Opens an exported file (xlsx / csv / pdf) with its Windows program (written to a temp folder). Optional: newer installers only. */
   openWithSystem?(name: string, bytes: ArrayBuffer): Promise<void>;
   /**
@@ -143,7 +155,11 @@ export const isDesktopApp = (): boolean => getDesktop() !== null;
 
 /** Wraps the bytes the desktop shell read from disk as File objects. */
 export function toFiles(files: readonly DesktopOpenedFile[]): File[] {
-  return files.map((f) => new File([f.bytes], f.name, { type: 'application/pdf' }));
+  return files.map((f) => {
+    const file = new File([f.bytes], f.name, { type: 'application/pdf' });
+    if (f.saveToken) setFileSaveTarget(file, { token: f.saveToken });
+    return file;
+  });
 }
 
 /** Delivers PDFs opened through the desktop shell via `onFiles` (desktop counterpart of useFileLaunch). */

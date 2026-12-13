@@ -8,6 +8,7 @@ import { itemsTableAvailable } from '../../state/editMode';
 export type TopMenuItemId =
   | 'open'
   | 'saveAs'
+  | 'saveCopy'
   | 'compare'
   | 'prevPage'
   | 'page'
@@ -37,7 +38,7 @@ export interface TopMenuGroup {
 }
 
 export const TOP_MENU_GROUPS: readonly TopMenuGroup[] = [
-  { id: 'file', label: 'קובץ', items: ['open', 'saveAs', 'compare'] },
+  { id: 'file', label: 'קובץ', items: ['open', 'saveAs', 'saveCopy', 'compare'] },
   { id: 'pages', label: 'דפים', items: ['prevPage', 'page', 'nextPage'] },
   { id: 'zoom', label: 'זום', items: ['zoomOut', 'zoomLevel', 'zoomIn', 'fit'] },
   { id: 'search', label: 'חיפוש', items: ['search'] },

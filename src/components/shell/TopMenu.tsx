@@ -17,6 +17,8 @@ import {
   IconZoomIn,
   IconZoomOut,
 } from '../ui/icons';
+import { useDirty } from '../../project/dirty';
+import { useProject } from '../../project/saveTarget';
 import { openExportDialog } from '../../export/exportUi';
 import { ActiveCategorySelect } from '../CategorySelect';
 import { fullscreenSupported, toggleFullscreen, useIsFullscreen } from '../toolActions';
@@ -41,12 +43,23 @@ export const topMenuHeight = (compact: boolean) => (compact ? TOPMENU_H_COMPACT 
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const SAVE_AS_KEYS = `${isMac ? '⌘' : 'Ctrl'}+S`;
+const SAVE_COPY_KEYS = `${isMac ? '⌘' : 'Ctrl'}+Shift+S`;
 
 const IconSave = ({ size = 16 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
     <path d="M7 3v5h8V3" />
     <path d="M7 21v-7h10v7" />
+  </svg>
+);
+
+/** Save with a pencil: "שמור בשם". */
+const IconSaveAs = ({ size = 16 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l3 3v4" />
+    <path d="M7 3v5h8V3" />
+    <path d="M7 21v-6h5" />
+    <path d="M18.5 13.5l2 2L15 21h-2v-2z" />
   </svg>
 );
 
@@ -134,6 +147,8 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
   const isFs = useIsFullscreen();
   const authUser = useAuthUser((s) => s.user);
   const saving = useSaveAs((s) => s.status?.phase === 'running');
+  const dirty = useDirty((s) => s.dirty);
+  const projectName = useProject((s) => s.name);
   const compact = useCompactLayout();
   const hasDoc = numPages > 0;
 
@@ -203,12 +218,30 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
             key={id}
             {...common}
             testId="menu-save-as"
-            label="שמור"
+            label={projectName ? `שמור (${projectName})` : 'שמור'}
             shortcut={SAVE_AS_KEYS}
-            icon={<IconSave />}
+            icon={
+              <span className="relative inline-flex">
+                <IconSave />
+                {dirty && <span className="absolute -end-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" data-testid="unsaved-dot" />}
+              </span>
+            }
             showLabel
             disabled={!hasDoc || saving}
-            onClick={saveProjectFile}
+            onClick={() => void saveProjectFile('save')}
+          />
+        );
+      case 'saveCopy':
+        return (
+          <BarButton
+            key={id}
+            {...common}
+            testId="menu-save-copy"
+            label="שמור בשם"
+            shortcut={SAVE_COPY_KEYS}
+            icon={<IconSaveAs />}
+            disabled={!hasDoc || saving}
+            onClick={() => void saveProjectFile('saveAs')}
           />
         );
       case 'compare':
@@ -438,7 +471,7 @@ function useSaveAsKey() {
       if (useViewer.getState().numPages === 0) return;
       e.preventDefault();
       e.stopPropagation();
-      saveProjectFile();
+      void saveProjectFile(e.shiftKey ? 'saveAs' : 'save');
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);

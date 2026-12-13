@@ -179,7 +179,7 @@ async function flush() {
       const st = await fs.promises.stat(p);
       if (st.size > MAX_PDF_BYTES) throw new Error('file too large');
       const buf = await fs.promises.readFile(p);
-      files.push({ name: path.basename(p), bytes: buf });
+      files.push({ name: path.basename(p), bytes: buf, ...(/\.apdf$/i.test(p) ? { saveToken: projectToken(p) } : {}) });
       lastOpenDir = path.dirname(p);
     } catch (err) {
       console.error('[desktop] cannot read', p, err);
@@ -554,7 +554,10 @@ function createWindow() {
   };
   win.on('resize', saveSoon);
   win.on('move', saveSoon);
-  win.on('close', saveWindowState);
+  win.on('close', (ev) => {
+    saveWindowState();
+    void confirmClose(ev);
+  });
   win.on('closed', () => {
     win = null;
   });
@@ -664,6 +667,110 @@ ipcMain.handle('pdf:save-as-write', async (e, token, bytes) => {
   }
   lastOpenDir = path.dirname(file);
 });
+
+// ---------------------------------------------------------------- project files (.apdf)
+// "שמור" writes over the project that was opened (or saved) — by a token for its path, so the
+// renderer never names a path; "שמור בשם" asks with the native dialog and returns a new token.
+/** token → absolute .apdf path (reusable: every "שמור" writes to it again). */
+const projectTargets = new Map();
+const APDF_RE = /\.apdf$/i;
+
+function projectToken(file) {
+  for (const [t, f] of projectTargets) if (f === file) return t;
+  const token = crypto.randomUUID();
+  projectTargets.set(token, file);
+  return token;
+}
+
+function safeProjectName(name) {
+  let base = String(name || '').split(/[\\/]/).pop() || '';
+  base = base.replace(/[:*?"<>|\u0000-\u001f]+/g, '_').replace(/[. ]+$/, '').trim().replace(/\.(apdf|pdf)$/i, '');
+  return `${base || 'פרויקט'}.apdf`;
+}
+
+ipcMain.handle('pdf:project-save-choose', async (e, suggestedName) => {
+  if (!fromApp(e) || !win) throw new Error('not allowed');
+  let dir = lastOpenDir;
+  try {
+    if (!dir || !fs.statSync(dir).isDirectory()) dir = app.getPath('documents');
+  } catch {
+    dir = app.getPath('documents');
+  }
+  const r = await dialog.showSaveDialog(win, {
+    title: 'שמור בשם',
+    defaultPath: path.join(dir, safeProjectName(suggestedName)),
+    buttonLabel: 'שמור',
+    filters: [{ name: 'פרויקט Advanced PDF', extensions: ['apdf'] }],
+    properties: ['showOverwriteConfirmation', 'createDirectory'],
+  });
+  if (r.canceled || !r.filePath) return null;
+  const file = APDF_RE.test(r.filePath) ? r.filePath : `${r.filePath}.apdf`;
+  return { token: projectToken(file), name: path.basename(file) };
+});
+
+/** A project file the user picked in the app's own "פתח קובץ" (path from preload's webUtils). */
+ipcMain.handle('pdf:project-register', async (e, file) => {
+  if (!fromApp(e)) throw new Error('not allowed');
+  const f = String(file || '');
+  if (!f || !path.isAbsolute(f) || !APDF_RE.test(f)) return null;
+  try {
+    if (!fs.statSync(f).isFile()) return null;
+  } catch {
+    return null;
+  }
+  return projectToken(f);
+});
+
+ipcMain.handle('pdf:project-write', async (e, token, bytes) => {
+  if (!fromApp(e)) throw new Error('not allowed');
+  const file = projectTargets.get(String(token));
+  if (!file || !APDF_RE.test(file)) throw new Error('unknown save target');
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (!u8.byteLength || u8.byteLength > MAX_PDF_BYTES) throw new Error('bad file size');
+  // Write next to the target, then replace it: a failed write never leaves a truncated project.
+  const tmp = `${file}.${process.pid}.tmp`;
+  try {
+    await fs.promises.writeFile(tmp, u8);
+    await fs.promises.rename(tmp, file);
+  } catch (err) {
+    await fs.promises.rm(tmp, { force: true }).catch(() => {});
+    throw err;
+  }
+  lastOpenDir = path.dirname(file);
+});
+
+// Unsaved changes: the renderer reports them; closing the window then asks שמור / אל תשמור / ביטול.
+let projectDirty = false;
+let closeAllowed = false;
+ipcMain.on('pdf:set-dirty', (e, dirty) => {
+  if (fromApp(e)) projectDirty = !!dirty;
+});
+ipcMain.on('pdf:close-now', (e) => {
+  if (!fromApp(e) || !win || win.isDestroyed()) return;
+  closeAllowed = true;
+  win.close();
+});
+
+async function confirmClose(ev) {
+  if (closeAllowed || !projectDirty || !win || win.isDestroyed()) return;
+  ev.preventDefault();
+  const r = await dialog.showMessageBox(win, {
+    type: 'question',
+    buttons: ['שמור', 'אל תשמור', 'ביטול'],
+    defaultId: 0,
+    cancelId: 2,
+    noLink: true,
+    title: 'Advanced PDF',
+    message: 'יש שינויים שלא נשמרו',
+    detail: 'לשמור את הפרויקט לפני היציאה?',
+  });
+  if (!win || win.isDestroyed()) return;
+  if (r.response === 0) win.webContents.send('pdf:save-then-close');
+  else if (r.response === 1) {
+    closeAllowed = true;
+    win.close();
+  }
+}
 
 /**
  * "פתח" after an export: the file (Excel / CSV / PDF) is written to a temp folder and opened with

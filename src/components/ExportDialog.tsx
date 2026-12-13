@@ -269,12 +269,12 @@ function ExportDialogBody() {
     setMessage(null);
     setProgress({ frac: 0.1, text: 'מתחיל…' });
     void import('../project/projectActions')
-      .then(({ saveProject }) => saveProject(fileName, usePicker && pickerOk, (text) => setProgress({ frac: 0.5, text })))
+      .then(({ saveProject }) => saveProject(fileName, 'saveAs', (text) => setProgress({ frac: 0.5, text }), usePicker && pickerOk))
       .then(
         (r) => {
           setProgress(null);
           const kb = r.blob.size > 1024 * 1024 ? `${(r.blob.size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(r.blob.size / 1024))} KB`;
-          setMessage({ kind: 'ok', text: `קובץ הפרויקט ${r.fileName} נוצר (${kb})${r.how === 'picker' ? ' ונשמר' : ' והורד'}. לפתיחה: „פתח קובץ” או גרירה לחלון.` });
+          setMessage({ kind: 'ok', text: `קובץ הפרויקט ${r.fileName} נוצר (${kb})${r.how === 'download' ? ' והורד' : ' ונשמר'}. לפתיחה: „פתח קובץ” או גרירה לחלון.` });
         },
         (e: unknown) => {
           setProgress(null);
