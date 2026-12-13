@@ -43,7 +43,7 @@ const round6 = (v: number) => Math.round(v * 1e6) / 1e6;
 
 /**
  * טבלת פריטים: A שם פריט · B קטגוריה · C מערכת · D רוחב (ס״מ) · E גובה (ס״מ) · F מ״ר · G כמות (number) ·
- * H יחידה · I מידע נוסף.
+ * H יחידה · I תיאור.
  * Quantity is a real number (with its unit next to it) unless the user typed free text that is
  * not a plain number. Each category ends with one subtotal row per unit it uses —
  * SUMIF(F,unit,E) over the category's rows, so edits in Excel recalculate — and the grand total

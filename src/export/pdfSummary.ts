@@ -262,7 +262,7 @@ export function writeSummary(
 
 /**
  * טבלת פריטים — the owner's items table on its own A4 page(s): columns (right to left) שם פריט ·
- * קטגוריה · מערכת · רוחב · גובה · מ״ר · כמות · מידע נוסף; each category's rows followed by a bold, tinted
+ * קטגוריה · מערכת · רוחב · גובה · מ״ר · כמות · תיאור; each category's rows followed by a bold, tinted
  * subtotal row; a grand total when there is more than one category.
  */
 export function writeItems(doc: PDFDocument, fonts: FontPair, input: PdfBuildInput, table: ItemTable) {

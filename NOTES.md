@@ -53,6 +53,6 @@ Decisions, commands, paths and numbers worth keeping across long sessions (compa
 | Double-click a mark (or area name circle) in edit mode → items table opens, row scrolls into view and flashes; selected mark's row has a blue edge | Drawing ↔ table link (request 2026-12) | — |
 | Click a row's empty space (or the places button) → its page, its marks selected, panned into view keeping zoom (zooms out only if they don't fit) | Same | User prefers zoom-to-fit |
 | Ctrl (or ⌘) + click / drag = Shift: adds to / removes from the selection; click A then Ctrl+click B picks both | Request | — |
-| ALOO JSON payload: system, description (= extra), location (floors); TSV columns unchanged (11) pending approval | Test pins 11 columns | User approves new TSV columns |
-| Items table header "מידע נוסף" → "תיאור" in the UI only; Excel/CSV/PDF headers unchanged pending approval | Tests pin export headers | User approves |
+| ALOO JSON + TSV carry system, description (= extra), location (floors); TSV = 14 columns, new ones at the end | User approved 2026-12-13; ALOO parser finds columns by header | ALOO needs another order |
+| "מידע נוסף" is "תיאור" everywhere (table, Excel, CSV, PDF summary) | User approved 2026-12-13 | — |
 | Floating pill centres in the drawing area left visible by open drawers (Drawer publishes width → drawerInsets store) | QA: pill hid under the items table | — |

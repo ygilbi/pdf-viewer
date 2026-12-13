@@ -11,7 +11,7 @@ import type { GilboaMeasure, GilboaPayload } from './gilboaExport';
 
 export const ALOO_KIND_LABEL: Record<GilboaMeasure['kind'], string> = { area: 'שטח', deduct: 'פתח', length: 'אורך', count: 'ספירה' };
 
-export const ALOO_COLUMNS = ['מס׳', 'סוג', 'שם', 'קטגוריה', 'עמוד', 'שטח (מ״ר)', 'היקף (מ׳)', 'אורך (מ׳)', 'כמות', 'רוחב (מ׳)', 'גובה (מ׳)'] as const;
+export const ALOO_COLUMNS = ['מס׳', 'סוג', 'שם', 'קטגוריה', 'עמוד', 'שטח (מ״ר)', 'היקף (מ׳)', 'אורך (מ׳)', 'כמות', 'רוחב (מ׳)', 'גובה (מ׳)', 'מערכת', 'תיאור', 'מיקום (קומה)'] as const;
 
 /** A cell: no tabs / line breaks inside (they would split the table). */
 const cell = (v: string | number | null | undefined) => (v == null ? '' : String(v).replace(/[\t\r\n]+/g, ' ').trim());
@@ -33,6 +33,9 @@ export function buildAlooTsv(p: GilboaPayload): string {
         m.count == null ? '' : String(m.count),
         n(m.widthM),
         n(m.heightM),
+        cell(m.system),
+        cell(m.description),
+        cell(m.location),
       ].join('\t'),
     );
   });

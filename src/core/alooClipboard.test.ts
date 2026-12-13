@@ -49,6 +49,12 @@ describe('ALOO clipboard table', () => {
   it('one row per item plus the header, tab separated', () => {
     const lines = buildAlooTsv(payload).trim().split('\n');
     expect(lines).toHaveLength(5);
-    expect(lines[0].split('\t')).toHaveLength(11);
+    expect(lines[0].split('\t')).toHaveLength(14);
+  });
+  it('ends each row with the item system, description and floors', () => {
+    const p = { ...payload, measurements: [{ ...payload.measurements[0], system: 'קליל 7000', description: 'זכוכית\tבידודית', location: 'קומת קרקע; קומה א' }] };
+    const [head, row] = buildAlooTsv(p).trim().split('\n').map((l) => l.split('\t'));
+    expect(head.slice(-3)).toEqual(['מערכת', 'תיאור', 'מיקום (קומה)']);
+    expect(row.slice(-3)).toEqual(['קליל 7000', 'זכוכית בידודית', 'קומת קרקע; קומה א']);
   });
 });

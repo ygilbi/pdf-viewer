@@ -760,7 +760,7 @@ function XlsxSummary({ pages }: { pages: Set<number> }) {
     <Section title="תוכן קובץ ה־Excel">
       <ul className="flex list-disc flex-col gap-1.5 ps-5 text-sm text-slate-300">
         <li>
-          <b className="text-slate-100">טבלת פריטים</b> — שם פריט, קטגוריה, מערכת, רוחב, גובה, מ״ר, כמות ויחידה, מידע נוסף, קומות / עמודים (שם הדף והכמות בכל קומה); סה״כ לכל קטגוריה וסה״כ כללי
+          <b className="text-slate-100">טבלת פריטים</b> — שם פריט, קטגוריה, מערכת, רוחב, גובה, מ״ר, כמות ויחידה, תיאור, קומות / עמודים (שם הדף והכמות בכל קומה); סה״כ לכל קטגוריה וסה״כ כללי
         </li>
         <li>
           <b className="text-slate-100">מדידות</b> — כל המדידות (כמו ה־CSV) כולל מידות פריטים
@@ -835,6 +835,9 @@ function AlooPanel({ pages }: { pages: Set<number> }) {
                     <th className="px-2 py-1.5 text-end font-medium">גובה (מ׳)</th>
                     <th className="px-2 py-1.5 text-end font-medium">שטח (מ״ר)</th>
                     <th className="px-2 py-1.5 text-end font-medium">כמות</th>
+                    <th className="px-2 py-1.5 text-start font-medium">מערכת</th>
+                    <th className="px-2 py-1.5 text-start font-medium">תיאור</th>
+                    <th className="px-2 py-1.5 text-start font-medium">מיקום</th>
                   </tr>
                 </thead>
                 <tbody className="tabular-nums">
@@ -848,6 +851,9 @@ function AlooPanel({ pages }: { pages: Set<number> }) {
                       <td className="whitespace-nowrap px-2 py-1 text-end text-slate-200">{fmt(x.heightM) || '—'}</td>
                       <td className="whitespace-nowrap px-2 py-1 text-end text-slate-200">{fmt(x.areaM2) || '—'}</td>
                       <td className="whitespace-nowrap px-2 py-1 text-end text-slate-200">{x.kind === 'count' ? x.count : 1}</td>
+                      <td className="max-w-[7rem] truncate px-2 py-1 text-slate-300" dir="auto" title={x.system}>{x.system || '—'}</td>
+                      <td className="max-w-[9rem] truncate px-2 py-1 text-slate-300" dir="auto" title={x.description}>{x.description || '—'}</td>
+                      <td className="max-w-[9rem] truncate px-2 py-1 text-slate-300" dir="auto" title={x.location}>{x.location || '—'}</td>
                     </tr>
                   ))}
                 </tbody>

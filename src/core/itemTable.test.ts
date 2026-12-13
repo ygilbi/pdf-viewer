@@ -50,7 +50,7 @@ describe('items table', () => {
   });
   it('builds export rows in the owner\'s column order with category subtotals', () => {
     const rows = itemTableRows(t);
-    expect(rows[0]).toEqual(['שם פריט', 'קטגוריה', 'מערכת', 'רוחב (ס״מ)', 'גובה (ס״מ)', 'מ״ר', 'כמות', 'מידע נוסף']);
+    expect(rows[0]).toEqual(['שם פריט', 'קטגוריה', 'מערכת', 'רוחב (ס״מ)', 'גובה (ס״מ)', 'מ״ר', 'כמות', 'תיאור']);
     expect(rows).toContainEqual(['סה״כ חלונות', 'חלונות', '', '', '', '6.30', '7 יח׳', '']);
     expect(rows).toContainEqual(['W1', 'חלונות', 'קליל 7000', '150', '140', '6.30', '3', '']);
     expect(rows).toContainEqual(['סה״כ קירות מסך', 'קירות מסך', '', '', '', '36.60', '', '']);

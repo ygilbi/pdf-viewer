@@ -55,7 +55,7 @@ describe('buildXlsx', () => {
     expect(ws.views[0]).toMatchObject({ rightToLeft: true, state: 'frozen', ySplit: ITEMS_HEADER_ROW });
     const h = ITEMS_HEADER_ROW;
     expect(ws.getCell('A1').value).toBe('טבלת פריטים');
-    expect((ws.getRow(h).values as unknown[]).slice(1)).toEqual(['שם פריט', 'קטגוריה', 'מערכת', 'רוחב (ס״מ)', 'גובה (ס״מ)', 'מ״ר', 'כמות', 'יחידה', 'מידע נוסף']);
+    expect((ws.getRow(h).values as unknown[]).slice(1)).toEqual(['שם פריט', 'קטגוריה', 'מערכת', 'רוחב (ס״מ)', 'גובה (ס״מ)', 'מ״ר', 'כמות', 'יחידה', 'תיאור']);
     const row = (r: number) => (ws.getRow(r).values as unknown[]).slice(1, 10);
     // columns: A name · B category · C system · D width · E height (cm, numbers) · F m² · G qty · H unit · I info
     // windows: W1 (2, numeric; 150 × 140 cm; m² = 2 × 1.5×1.4), W2 (typed text stays text)

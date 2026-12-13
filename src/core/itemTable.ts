@@ -14,12 +14,12 @@ import {
 
 /**
  * טבלת פריטים — the owner's summary table: one row per item, grouped by category with a subtotal
- * per category. Columns (in this order): שם פריט · קטגוריה · מערכת · רוחב · גובה · מ״ר · כמות · מידע נוסף.
+ * per category. Columns (in this order): שם פריט · קטגוריה · מערכת · רוחב · גובה · מ״ר · כמות · תיאור.
  * רוחב / גובה = one item's size in centimetres (a count group's item size, an area's bounding box).
  * מ״ר = the row's total area: a counted item's n × width × height, an area's net m² (lengths: none).
  * Every column except the category is free text; an empty field shows the automatic value.
  */
-export const ITEM_COLUMNS = ['שם פריט', 'קטגוריה', 'מערכת', 'רוחב (ס״מ)', 'גובה (ס״מ)', 'מ״ר', 'כמות', 'מידע נוסף'] as const;
+export const ITEM_COLUMNS = ['שם פריט', 'קטגוריה', 'מערכת', 'רוחב (ס״מ)', 'גובה (ס״מ)', 'מ״ר', 'כמות', 'תיאור'] as const;
 
 export type ItemUnit = 'יח׳' | 'מ״ר' | 'מ׳';
 
