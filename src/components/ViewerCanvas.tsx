@@ -1920,6 +1920,7 @@ export default function ViewerCanvas() {
         setPage: (n: number) => useViewer.getState().setPage(n),
         client: getPdfClient(),
         store: useViewer,
+        clip: useMarkerClip,
       };
     }
 

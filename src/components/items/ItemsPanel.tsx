@@ -16,6 +16,7 @@ import { useMarkerClip } from '../../state/markerClipboardStore';
 import { revealOnPage } from '../viewer/commands';
 import { useItemFocus } from '../../state/itemFocus';
 import { useUnits, setUnit } from '../../state/units';
+import { BulkEditBar } from './BulkEditBar';
 import { nextSort, viewItemGroups, type ItemSort, type ItemSortKey } from '../../core/itemView';
 import { LEN_UNITS, UNIT_SUFFIX, cmTextTo, sizeUnit, textToCm, type LenUnit } from '../../core/units';
 
@@ -315,10 +316,17 @@ function useFlashRow(rows: ItemRow[]): string | null {
   return flash;
 }
 
-/** Click on a row's empty space (not a field / button) → show its marks on the drawing. */
-function rowClick(r: ItemRow) {
+/**
+ * Click on a row's empty space (not a field / button) → show its marks on the drawing.
+ * Ctrl/⌘+click picks the row for bulk edit instead.
+ */
+function rowClick(r: ItemRow, onPick: (id: string) => void) {
   return (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('input,textarea,select,button,label,a')) return;
+    if (e.ctrlKey || e.metaKey) {
+      onPick(r.id);
+      return;
+    }
     goTo(r);
   };
 }
@@ -368,6 +376,24 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flashId]);
+  // bulk edit: rows picked with Ctrl+click, else the items of the marks selected on the drawing
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
+  const pick = (id: string) =>
+    setPicked((c) => {
+      const n = new Set(c);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    });
+  const allRows = useMemo(() => table.groups.flatMap((g) => g.rows), [table.groups]);
+  const clipSel = useMarkerClip((c) => c.sel);
+  const clipWhole = useMarkerClip((c) => c.whole);
+  const drawingRows = useMemo(() => {
+    const ids = new Set([...clipWhole, ...Object.keys(clipSel)]);
+    return ids.size ? allRows.filter((r) => r.ids.some((i) => ids.has(i))) : [];
+  }, [allRows, clipSel, clipWhole]);
+  const pickedRows = allRows.filter((r) => picked.has(r.id));
+  const bulkRows = pickedRows.length ? pickedRows : drawingRows.length >= 2 ? drawingRows : [];
+  const bulkIds = new Set(bulkRows.map((r) => r.id));
   const SORT_KEYS: (ItemSortKey | null)[] = ['name', null, 'system', 'width', 'height', 'm2', 'qty', 'extra', null];
   const sortMark = (k: ItemSortKey | null) => (k && sort?.key === k ? (sort.dir === 1 ? ' ▲' : ' ▼') : '');
 
@@ -443,6 +469,16 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
         {headerActions}
       </div>
 
+      {bulkRows.length > 0 && (
+        <BulkEditBar
+          rows={bulkRows}
+          fromDrawing={!pickedRows.length}
+          onClear={() => {
+            setPicked(new Set());
+            if (!pickedRows.length) useMarkerClip.getState().clearSelection();
+          }}
+        />
+      )}
       <div className="items-scroll min-h-0 flex-1 overflow-auto overscroll-contain scroll-smooth" data-testid="items-scroll">
         {rowsCount === 0 ? (
           <div className="space-y-2 p-4 text-sm leading-relaxed text-slate-400">
@@ -481,7 +517,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
             {view.map((g) => (
               <tbody key={g.key} data-testid="items-group">
                 {g.shown.map((r) => (
-                  <tr key={r.id} data-row-id={r.id} onClick={rowClick(r)} title="לחיצה על השורה מציגה את הפריט בשרטוט" className={`cursor-pointer border-b border-slate-700/60 align-top transition-colors duration-500 hover:bg-slate-700/30 ${flashId === r.id ? 'item-flash' : selectedId && r.ids.includes(selectedId) ? 'item-current' : ''}`} data-testid="items-row">
+                  <tr key={r.id} data-row-id={r.id} onClick={rowClick(r, pick)} title="לחיצה על השורה מציגה את הפריט בשרטוט · Ctrl+לחיצה בוחרת כמה פריטים לעריכה משותפת" className={`cursor-pointer border-b border-slate-700/60 align-top transition-colors duration-500 hover:bg-slate-700/30 ${flashId === r.id ? 'item-flash' : selectedId && r.ids.includes(selectedId) ? 'item-current' : ''} ${bulkIds.has(r.id) ? 'item-picked' : ''}`} data-testid="items-row">
                     <td className="sticky right-0 z-[5] w-[15%] bg-slate-800 p-1 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.6)]"><div className="flex items-start gap-1"><ColorSwatch ids={r.ids} color={r.color} /><Cell ids={r.ids} field="itemName" value={r.name} custom={r.custom.name} label="שם פריט" /></div></td>
                     <td className="w-[12%] p-1"><MeasurementCategorySelect id={r.id} ids={r.ids} value={r.categoryKey} /></td>
                     <td className="w-[12%] p-1"><Cell ids={r.ids} field="system" value={r.system} custom={!!r.system} label="מערכת" /></td>
@@ -518,7 +554,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
             {view.map((g) => (
               <div key={g.key} data-testid="items-group">
                 {g.shown.map((r) => (
-                  <div key={r.id} data-row-id={r.id} onClick={rowClick(r)} className={`mb-2 cursor-pointer space-y-1 rounded-lg border border-slate-700 bg-slate-900/40 p-2 transition-colors duration-500 ${flashId === r.id ? 'item-flash' : selectedId && r.ids.includes(selectedId) ? 'item-current' : ''}`} data-testid="items-row">
+                  <div key={r.id} data-row-id={r.id} onClick={rowClick(r, pick)} className={`mb-2 cursor-pointer space-y-1 rounded-lg border border-slate-700 bg-slate-900/40 p-2 transition-colors duration-500 ${flashId === r.id ? 'item-flash' : selectedId && r.ids.includes(selectedId) ? 'item-current' : ''} ${bulkIds.has(r.id) ? 'item-picked' : ''}`} data-testid="items-row">
                     <div className="flex items-center gap-1">
                       <ColorSwatch ids={r.ids} color={r.color} />
                       <Cell ids={r.ids} field="itemName" value={r.name} custom={r.custom.name} label="שם פריט" className="font-semibold" />

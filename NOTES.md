@@ -66,3 +66,5 @@ Decisions, commands, paths and numbers worth keeping across long sessions (compa
 | Thumbnail, file-header and file-tab clicks keep zoom + spot (goToPageKeepingView) | QA idea 12, approved | If a click should fit the page instead |
 | .apdf manifest.pageOrder = [file index, local page][]; restored after the files open (restorePageOrderOnOpen, matched by name, 60 s) | Keeps the dragged order in the project | If docs get stable ids across sessions |
 | Items table: search (name/system/description/category), sort by column header (asc→desc→off, inside each category), click a category total row to collapse it; display only (core/itemView.ts) | QA idea 5, approved | If sort/collapse should be saved per project |
+| Bulk edit (BulkEditBar): Ctrl+click rows, or ≥2 items selected on the drawing (box / Ctrl) → set category / system / description for all, one undo step; empty field = no change | QA idea 6, approved | If clearing a field for all is wanted |
+| Debug hook window.__viewer.clip = useMarkerClip (dev/?bench only) | Dynamic import in tests reads a different module instance | — |

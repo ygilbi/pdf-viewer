@@ -123,3 +123,5 @@ html, body, #root { height: 100%; margin: 0; overflow: hidden; }
 /* Items table row of the mark selected on the drawing. */
 .item-current > td:first-child { box-shadow: inset -3px 0 0 rgb(56 189 248); }
 .item-current { background-color: rgb(30 41 59 / 0.6); }
+.item-picked, .item-picked > td { background-color: rgb(12 74 110 / 0.55); }
+.item-picked > td:first-child { box-shadow: inset -3px 0 0 rgb(125 211 252); }
