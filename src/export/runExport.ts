@@ -4,7 +4,7 @@
  * fallback; CSV inline) and saves it — via the File System Access save
  * picker when available and allowed, else a Blob download.
  */
-import { FLOORS_COLUMN, floorsText } from '../core/pageNames';
+import { FLOORS_COLUMN, floorsText, pageLabel, pageName } from '../core/pageNames';
 import regularFontUrl from './fonts/Alef-Regular.ttf?url';
 import boldFontUrl from './fonts/Alef-Bold.ttf?url';
 import { useViewer } from '../state/store';
@@ -210,6 +210,14 @@ export function startExport(req: ExportRequest, onProgress: ProgressCb = () => {
         fonts,
         title: fileName.replace(/\.pdf$/i, ''),
         dateText: new Date().toLocaleDateString('he-IL'),
+        pageLabels: Object.fromEntries(
+          pages.map((p) => {
+            // several files: "upper.pdf · עמ׳ 1" unless the page has a name ("קומה א")
+            const name = docs.find((d) => d.id === p.docId)?.name;
+            const named = pageName(docs, p.globalPage);
+            return [p.globalPage, named || (docs.length > 1 && name ? `${name} · ${pageLabel(docs, p.globalPage)}` : pageLabel(docs, p.globalPage))];
+          }),
+        ),
       };
       const onStage = (stage: ProgressStage, done: number, total: number) => {
         const [a, b] = STAGE_RANGE[stage];

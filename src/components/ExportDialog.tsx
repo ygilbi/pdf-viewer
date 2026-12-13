@@ -6,7 +6,7 @@ import { isItem } from '../core/itemTable';
 import { useExportUi } from '../export/exportUi';
 import { formatPageRanges, parsePageRanges } from '../export/pageSelection';
 import { savePickerSupported, startExport, type ExportHandle } from '../export/runExport';
-import { DEFAULT_CSV_OPTIONS, DEFAULT_PDF_OPTIONS, type CsvOptions, type ExportFormat } from '../export/types';
+import { DEFAULT_CSV_OPTIONS, DEFAULT_PDF_OPTIONS, NOTES_REPORT_OPTIONS, type CsvOptions, type ExportFormat } from '../export/types';
 import { baseName } from './ui/util';
 import { IconX } from './ui/icons';
 import { persistentMeasurements } from '../core/tempMeasurements';
@@ -26,12 +26,13 @@ const KIND_OPTIONS: { id: CsvOptions['kinds'][number]; label: string }[] = [
 // PDF export: the content is fixed (drawings + measurements + markup + items table, DEFAULT_PDF_OPTIONS);
 // the window asks only which pages (owner, 2026-12-07).
 
-type Dest = ExportFormat | 'aloo' | 'project';
+type Dest = ExportFormat | 'aloo' | 'project' | 'notes';
 
 const DESTS: { id: Dest; label: string; hint: string; icon: ReactNode }[] = [
   { id: 'pdf', label: 'PDF', hint: 'שרטוט עם המדידות וטבלת פריטים', icon: <DestIcon kind="pdf" /> },
   { id: 'xlsx', label: 'Excel', hint: 'טבלת פריטים לעריכה', icon: <DestIcon kind="xlsx" /> },
   { id: 'csv', label: 'CSV', hint: 'טבלה פשוטה לכל תוכנה', icon: <DestIcon kind="csv" /> },
+  { id: 'notes', label: 'דוח הערות', hint: 'כל הערה עם תמונה מהשרטוט סביבה (PDF)', icon: <DestIcon kind="notes" /> },
   { id: 'aloo', label: 'ALOO', hint: 'העתקת פריטים להדבקה ב-ALOO', icon: <DestIcon kind="aloo" /> },
   { id: 'project', label: 'קובץ פרויקט', hint: 'כל הקבצים וכל מה שנערך בהם, לפתיחה מחדש בתוכנה', icon: <DestIcon kind="project" /> },
 ];
@@ -41,7 +42,7 @@ const DEST_KEY = 'export-last-dest';
 function lastDest(): Dest | null {
   try {
     const v = localStorage.getItem(DEST_KEY);
-    return v === 'pdf' || v === 'xlsx' || v === 'csv' || v === 'aloo' || v === 'project' ? v : null;
+    return v === 'pdf' || v === 'xlsx' || v === 'csv' || v === 'aloo' || v === 'project' || v === 'notes' ? v : null;
   } catch {
     return null;
   }
@@ -54,7 +55,7 @@ function rememberDest(d: Dest): void {
   }
 }
 
-const DEST_ACCENT: Record<Dest, string> = { pdf: '#ef4444', xlsx: '#10b981', csv: '#38bdf8', aloo: '#a78bfa', project: '#f59e0b' };
+const DEST_ACCENT: Record<Dest, string> = { notes: '#f472b6', pdf: '#ef4444', xlsx: '#10b981', csv: '#38bdf8', aloo: '#a78bfa', project: '#f59e0b' };
 
 function DestIcon({ kind }: { kind: Dest }) {
   if (kind === 'aloo')
@@ -65,7 +66,7 @@ function DestIcon({ kind }: { kind: Dest }) {
         <path d="M11.5 14h5M14 11.5v5" />
       </svg>
     );
-  const label = kind === 'xlsx' ? 'XLS' : kind === 'project' ? 'APDF' : kind.toUpperCase();
+  const label = kind === 'xlsx' ? 'XLS' : kind === 'project' ? 'APDF' : kind === 'notes' ? 'NOTE' : kind.toUpperCase();
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" aria-hidden="true">
       <path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" />
@@ -196,7 +197,7 @@ function ExportDialogBody() {
   const pagesWithData = useMemo(() => [...perPage.keys()].sort((a, b) => a - b), [perPage]);
 
   const [dest, setDest] = useState<Dest>(() => useExportUi.getState().format ?? lastDest() ?? 'pdf');
-  const format: ExportFormat = dest === 'aloo' || dest === 'project' ? 'pdf' : dest;
+  const format: ExportFormat = dest === 'aloo' || dest === 'project' || dest === 'notes' ? 'pdf' : dest;
   const isProject = dest === 'project';
   const [alooState, setAlooState] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [selected, setSelected] = useState<Set<number>>(
@@ -253,6 +254,7 @@ function ExportDialogBody() {
     );
   }, [measurements, categories]);
 
+  const notesOn = (pages: Set<number>) => measurements.filter((m) => m.kind === 'note' && pages.has(m.page)).length;
   const selectedCount = selected.size;
   const selectedMeasurements = measurements.filter((m) => selected.has(m.page)).length;
   const selectedItems = measurements.filter((m) => selected.has(m.page) && !isMarkupKind(m.kind) && isItem(m)).length;
@@ -290,10 +292,22 @@ function ExportDialogBody() {
       setMessage({ kind: 'error', text: 'בחר לפחות דף אחד' });
       return;
     }
+    const isNotes = dest === 'notes';
+    if (isNotes && !notesOn(selected)) {
+      setMessage({ kind: 'error', text: 'אין הערות בדפים שנבחרו' });
+      return;
+    }
     setMessage(null);
     setProgress({ frac: 0, text: 'מתחיל…' });
     const h = startExport(
-      { format, pages: [...selected], pdf: pdfOpts, csv: csvOpts, fileName, usePicker: usePicker && pickerOk },
+      {
+        format,
+        pages: [...selected],
+        pdf: isNotes ? NOTES_REPORT_OPTIONS : pdfOpts,
+        csv: csvOpts,
+        fileName: isNotes ? (fileName === 'ייצוא-כמויות' ? 'דוח-הערות' : fileName.replace(/-ייצוא$/, '') + '-דוח-הערות') : fileName,
+        usePicker: usePicker && pickerOk,
+      },
       (frac, text) => setProgress({ frac, text }),
     );
     handle.current = h;
@@ -362,7 +376,7 @@ function ExportDialogBody() {
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div role="radiogroup" aria-label="יעד הייצוא" className="grid grid-cols-2 gap-2 border-b border-slate-700/70 bg-slate-900/30 px-5 py-4 sm:grid-cols-3 lg:grid-cols-5">
+          <div role="radiogroup" aria-label="יעד הייצוא" className="grid grid-cols-2 gap-2 border-b border-slate-700/70 bg-slate-900/30 px-5 py-4 sm:grid-cols-3 lg:grid-cols-6">
             {DESTS.map((d) => {
               const on = dest === d.id;
               return (
@@ -554,6 +568,11 @@ function ExportDialogBody() {
               <AlooPanel pages={selected} />
             ) : format === 'xlsx' ? (
               <XlsxSummary pages={selected} />
+            ) : dest === 'notes' ? (
+              <div className="rounded border border-slate-700 bg-slate-900/50 p-2 text-xs text-slate-400" data-testid="export-notes-summary">
+                <b className="text-slate-100">{notesOn(selected)} הערות</b> בדפים שנבחרו. לכל הערה: המספר שלה, הקומה / העמוד, הטקסט, ותמונה של השרטוט
+                סביבה (עם הסימונים).
+              </div>
             ) : format === 'pdf' ? null /* PDF: only the pages are chosen; the content is fixed (owner, 2026-12-07) */ : (
               <>
                 <Section step={2} title="תוכן ה־CSV">

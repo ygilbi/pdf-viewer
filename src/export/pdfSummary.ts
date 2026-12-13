@@ -41,7 +41,7 @@ interface Cell {
   color?: RGB;
 }
 
-class Writer {
+export class Writer {
   page!: PDFPage;
   y = 0; // distance from the top
   pageNo = 0;

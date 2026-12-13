@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { PDFDocument, degrees } from 'pdf-lib';
+import { PDFDocument, PDFName, degrees } from 'pdf-lib';
 import { paragraphIsRtl, toVisual } from './bidi';
 import { pageGeometry, pdfToViewport, viewportSize, viewportToPdf } from './pageTransform';
 import { formatPageRanges, parsePageRanges } from './pageSelection';
 import { hatchSegments } from './hatch';
 import { buildExportPdf, numberNotes } from './buildPdf';
+import { cropAround } from './notesReport';
 import { buildExportCsv } from './csvExport';
 import { ITEM_COLUMNS } from '../core/itemTable';
 import { forPdfLib, shape, wrapCell } from './pdfCommon';
 import fontkit from '@pdf-lib/fontkit';
 import { DEFAULT_CATEGORIES } from '../core/measurementEngine';
-import { DEFAULT_CSV_OPTIONS, DEFAULT_PDF_OPTIONS, type PdfBuildInput } from './types';
+import { DEFAULT_CSV_OPTIONS, DEFAULT_PDF_OPTIONS, NOTES_REPORT_OPTIONS, type PdfBuildInput } from './types';
 import type { AreaMeasurement, Calibration } from '../core/types';
 
 // Node builtins without @types/node (typed as any).
@@ -219,6 +220,51 @@ describe('buildExportPdf', () => {
     const tc = await (await pd.getPage(1)).getTextContent();
     expect(tc.items.map((i: { str: string }) => i.str).join(' ')).toContain('page 1');
     await pd.destroy();
+  });
+
+  it('notes report: one page per few notes, with the drawing around each note embedded', async () => {
+    const src = await PDFDocument.create();
+    for (let i = 0; i < 2; i++) {
+      const p = src.addPage([595, 842]);
+      p.drawText(`page ${i + 1}`, { x: 190, y: 640 });
+      if (i === 1) p.setRotation(degrees(90));
+    }
+    const input: PdfBuildInput = {
+      docs: [{ id: 'doc1', name: 'test.pdf' }],
+      bytes: { doc1: await src.save() },
+      pages: [
+        { globalPage: 1, docId: 'doc1', localPage: 1 },
+        { globalPage: 2, docId: 'doc1', localPage: 2 },
+      ],
+      pageSizes: { 1: { width: 595, height: 842 }, 2: { width: 842, height: 595 } },
+      measurements: [...ms, { id: 'n2', page: 1, label: 'הערה 2', kind: 'note', color: '#dc2626', text: 'זיגוג 6 מ"מ', points: [{ x: 210, y: 210 }] }],
+      calibrations: { 1: cal, 2: cal },
+      categories: DEFAULT_CATEGORIES,
+      options: NOTES_REPORT_OPTIONS,
+      fonts: await fonts(),
+      title: 'בדיקה',
+      pageLabels: { 1: 'קומת קרקע', 2: 'קומה א' },
+    };
+    const out = await buildExportPdf(input);
+    const doc = await PDFDocument.load(out);
+    expect(doc.getPageCount()).toBe(1); // report only: both notes fit on one page
+    const xobjects = doc.getPage(0).node.Resources()?.lookup(PDFName.of('XObject'));
+    expect((xobjects as { keys(): unknown[] } | undefined)?.keys().length).toBe(2); // one picture source per drawing page
+    const pd = await (await pdfjs()).getDocument({ data: out }).promise;
+    const text = (await (await pd.getPage(1)).getTextContent()).items.map((i: { str: string }) => i.str).join(' ');
+    expect(text).toContain('page 1'); // the drawing near the note is inside the picture
+    expect(text).toContain('120');
+    await pd.destroy();
+  });
+
+  it('cropAround keeps the picture inside the page', () => {
+    const r = cropAround({ x: 5, y: 5 }, { width: 600, height: 400 });
+    expect(r.x).toBe(0);
+    expect(r.y).toBe(0);
+    expect(r.width).toBeCloseTo(100);
+    const e = cropAround({ x: 599, y: 399 }, { width: 600, height: 400 });
+    expect(e.x + e.width).toBeCloseTo(600);
+    expect(e.y + e.height).toBeCloseTo(400);
   });
 
   it('blank pages when drawings are off; cancel aborts', async () => {

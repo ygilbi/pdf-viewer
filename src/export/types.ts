@@ -20,7 +20,24 @@ export interface PdfContentOptions {
   summary: boolean;
   /** Category legend (on every drawing page and in the summary). */
   legend: boolean;
+  /** Notes report pages: each note with a picture of the drawing around it (notesReport.ts). */
+  notesReport?: boolean;
+  /** Only the report pages (the drawing pages are built for the pictures, then left out). */
+  reportOnly?: boolean;
 }
+
+/** "דוח הערות" export: just the notes report. */
+export const NOTES_REPORT_OPTIONS: PdfContentOptions = {
+  drawings: true,
+  measurements: true,
+  markup: true,
+  calibration: false,
+  items: false,
+  summary: false,
+  legend: false,
+  notesReport: true,
+  reportOnly: true,
+};
 
 export const DEFAULT_PDF_OPTIONS: PdfContentOptions = {
   drawings: true,
@@ -64,6 +81,8 @@ export interface PdfBuildInput {
   title: string;
   /** Preformatted export date for the summary header. */
   dateText?: string;
+  /** Page names ("קומת קרקע") or "עמ׳ N" per global page, for the notes report. */
+  pageLabels?: Record<number, string>;
 }
 
 export type ProgressStage = 'load' | 'pages' | 'summary' | 'save';

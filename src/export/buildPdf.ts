@@ -6,6 +6,7 @@
  * Pure (no DOM): runs in the export Web Worker, on the main thread as a
  * fallback, and in vitest.
  */
+import { writeNotesReport, type ReportPage } from './notesReport';
 import {
   BlendMode,
   LineCapStyle,
@@ -566,6 +567,7 @@ export async function buildExportPdf(
   const pageIndex = new Map(pages.map((p, i) => [p.globalPage, i]));
   /** Signature images, embedded once per distinct data URL. */
   const images = new Map<string, Promise<PDFImage | null>>();
+  const reportPages: ReportPage[] = [];
   // 2) Overlay per page.
   for (let i = 0; i < pages.length; i++) {
     check();
@@ -583,6 +585,7 @@ export async function buildExportPdf(
       s: Math.min(8, Math.max(0.7, Math.max(vs.width, vs.height) / 1190)),
       fonts,
     };
+    reportPages.push({ page, g, sx: c.sx, sy: c.sy, s: c.s });
     const ms = selected.filter((m) => m.page === spec.globalPage);
     const takeoff = ms.filter(isTakeoff);
     const cal = input.calibrations[spec.globalPage];
@@ -600,7 +603,20 @@ export async function buildExportPdf(
     if (i % 4 === 3) await yieldNow();
   }
 
-  // 3) Items table, then the generic summary pages.
+  // 3) Notes report (needs the finished drawing pages), items table, then the generic summary pages.
+  if (o.notesReport) {
+    check();
+    onProgress('summary', 0, 1);
+    const list = [...notes.entries()]
+      .sort((a, b) => a[1] - b[1])
+      .map(([id, no]) => {
+        const m = selected.find((x) => x.id === id)!;
+        return { m, no, pageIdx: pageIndex.get(m.page)! };
+      });
+    await writeNotesReport(out, fonts, input, list, reportPages, !o.markup);
+    if (o.reportOnly) for (let i = outPages.length - 1; i >= 0; i--) out.removePage(i);
+  }
+  // Items table, then the generic summary pages.
   if (o.items) {
     check();
     onProgress('summary', 0, 1);
