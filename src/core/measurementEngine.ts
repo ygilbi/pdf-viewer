@@ -2,6 +2,7 @@
  * Pure measurement math. All geometry is in PDF page units (see types.ts).
  * `pixelsPerMeter` = page units per real-world meter.
  */
+import { UNIT_SUFFIX, drawingUnit, metersTo, unitDecimals, type LenUnit } from './units';
 import type { AreaMeasurement, Calibration, Category, ItemDims, MarkupKind, MeasurementKind, Point } from './types';
 
 const EPS = 1e-9;
@@ -209,8 +210,16 @@ export function formatArea(m2: number): string {
   return `${formatNumber(m2)} מ״ר`;
 }
 
+let displayUnit: LenUnit = 'auto';
+/** Display unit chosen in the settings (state/units.ts keeps it in sync). */
+export function setDisplayUnit(u: LenUnit): void {
+  displayUnit = u;
+}
+export const getDisplayUnit = (): LenUnit => displayUnit;
+
 export function formatLength(m: number): string {
-  return `${formatNumber(m)} מ׳`;
+  const u = drawingUnit(displayUnit);
+  return `${formatNumber(metersTo(m, u), unitDecimals(u))} ${UNIT_SUFFIX[u]}`;
 }
 
 const UNIT_FACTORS: Array<[RegExp, number]> = [

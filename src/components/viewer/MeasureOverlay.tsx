@@ -1,3 +1,4 @@
+import { useUnits } from '../../state/units';
 import { memo, useMemo, type ReactNode, type Ref } from 'react';
 import { useMarkerClip } from '../../state/markerClipboardStore';
 import type { AreaMeasurement, Calibration, Point, Rect, ToolId } from '../../core/types';
@@ -172,6 +173,7 @@ const labelStyle = (size: number) => ({
 function MeasureOverlayImpl({ width, height, measurements, selectedId, calibration, calibrationSelected, draft, tool, override, band }: Props) {
   const W = Math.ceil(width);
   const H = Math.ceil(height);
+  useUnits((u) => u.unit); // lengths follow the display-unit setting
   const ppm = calibration?.pixelsPerMeter;
   // Count markers picked with Shift+click for copy (Ctrl+C) to other floors.
   const markerSel = useMarkerClip((s) => s.sel);

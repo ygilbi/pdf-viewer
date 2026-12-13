@@ -15,6 +15,8 @@ import { historyGroup } from '../../state/history';
 import { useMarkerClip } from '../../state/markerClipboardStore';
 import { revealOnPage } from '../viewer/commands';
 import { useItemFocus } from '../../state/itemFocus';
+import { useUnits, setUnit } from '../../state/units';
+import { LEN_UNITS, UNIT_SUFFIX, cmTextTo, sizeUnit, textToCm, type LenUnit } from '../../core/units';
 
 type TextField = 'itemName' | 'system' | 'widthText' | 'heightText' | 'qtyText' | 'extra';
 
@@ -57,6 +59,10 @@ function Cell({
   // Item name: edited as a draft and saved on Enter / leaving the field — saving on every key
   // would merge this row into "CW-1" while "CW-12" is still being typed.
   const isName = field === 'itemName';
+  // Width / height in mm or m: typed as a draft (converted to the stored centimetres on Enter / leaving).
+  const su = sizeUnit(useUnits((u) => u.unit));
+  const convert = isDim && su !== 'cm';
+  const drafted = isName || convert;
   const [draft, setDraft] = useState<string | null>(null);
   const cancelled = useRef(false);
   const stored = useViewer((s) => {
@@ -77,50 +83,61 @@ function Cell({
       if (c) for (const id of ids) s.updateMeasurement(id, { color: c });
     });
   };
+  const writeDim = (v: string | undefined) => {
+    const s = useViewer.getState();
+    historyGroup(() => {
+      for (const id of ids) {
+        // Width / height: store both (moving an older "גודל" value into the two fields).
+        const x = useViewer.getState().measurements.find((y) => y.id === id);
+        const cur = x ? itemSizeText(x) : { w: '', h: '' };
+        s.updateMeasurement(id, {
+          widthText: field === 'widthText' ? v : cur.w || undefined,
+          heightText: field === 'heightText' ? v : cur.h || undefined,
+          sizeText: undefined,
+        });
+      }
+    });
+  };
+  const shown = convert ? cmTextTo(stored, su) : stored;
+  const auto = convert && value ? cmTextTo(value, su) : value;
   const common = {
-    value: isName && draft !== null ? draft : stored,
+    value: drafted && draft !== null ? draft : shown,
     dir,
-    placeholder: custom ? '' : value || label,
+    placeholder: custom ? '' : auto || label,
     'aria-label': label,
-    title: !custom && value ? `אוטומטי: ${value}` : label,
+    title: !custom && auto ? `אוטומטי: ${auto}` : label,
     'data-testid': `item-${field}`,
     onChange: (e: { target: { value: string } }) => {
-      if (isName) {
+      if (drafted) {
         setDraft(e.target.value);
         return;
       }
       const v = e.target.value || undefined;
+      if (isDim) {
+        writeDim(v);
+        return;
+      }
       const s = useViewer.getState();
       historyGroup(() => {
-        for (const id of ids) {
-          if (!isDim) {
-            s.updateMeasurement(id, { [field]: v });
-            continue;
-          }
-          // Width / height: store both (moving an older "גודל" value into the two fields).
-          const x = useViewer.getState().measurements.find((y) => y.id === id);
-          const cur = x ? itemSizeText(x) : { w: '', h: '' };
-          s.updateMeasurement(id, {
-            widthText: field === 'widthText' ? v : cur.w || undefined,
-            heightText: field === 'heightText' ? v : cur.h || undefined,
-            sizeText: undefined,
-          });
-        }
+        for (const id of ids) s.updateMeasurement(id, { [field]: v });
       });
     },
     onKeyDown: (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       e.stopPropagation();
-      if (!isName) return;
+      if (!drafted) return;
       if (e.key === 'Enter') e.currentTarget.blur();
       else if (e.key === 'Escape') {
         cancelled.current = true;
         e.currentTarget.blur();
       }
     },
-    onFocus: isName ? () => (cancelled.current = false) : undefined,
-    onBlur: isName
+    onFocus: drafted ? () => (cancelled.current = false) : undefined,
+    onBlur: drafted
       ? () => {
-          if (draft !== null && !cancelled.current) save(draft);
+          if (draft !== null && !cancelled.current) {
+            if (isName) save(draft);
+            else if (draft.trim() !== shown.trim()) writeDim(draft.trim() ? textToCm(draft.trim(), su) : undefined);
+          }
           setDraft(null);
         }
       : undefined,
@@ -318,6 +335,8 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
   const rowsCount = table.groups.reduce((a, g) => a + g.rows.length, 0);
   const flashId = useFlashRow(table.groups.flatMap((g) => g.rows));
   const selectedId = useViewer((s) => s.selectedId);
+  const unit = useUnits((u) => u.unit);
+  const su = sizeUnit(unit);
 
   return (
     <section
@@ -353,6 +372,20 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
           </select>
         )}
         <div className="flex-1" />
+        <select
+          value={unit}
+          onChange={(e) => setUnit(e.target.value as LenUnit)}
+          aria-label="יחידות מידה"
+          title="יחידות להצגת מידות (גם בשרטוט)"
+          data-testid="items-units"
+          className="rounded border border-slate-600 bg-slate-900 px-1 py-0.5 text-[11px] text-slate-200"
+        >
+          {LEN_UNITS.map((u) => (
+            <option key={u} value={u}>
+              {u === 'auto' ? 'יחידות: ברירת מחדל' : `יחידות: ${UNIT_SUFFIX[u]}`}
+            </option>
+          ))}
+        </select>
         <button
           type="button"
           onClick={() => openExportDialog('pdf')}
@@ -374,7 +407,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
           <table className="w-full min-w-[54rem] border-collapse text-[13px]">
             <thead className="sticky top-0 z-10 bg-slate-900 text-[11px] text-slate-400">
               <tr>
-                {['שם פריט', 'קטגוריה', 'מערכת', 'רוחב (ס״מ)', 'גובה (ס״מ)', 'מ״ר', 'כמות', 'תיאור', ''].map((h, i) => (
+                {['שם פריט', 'קטגוריה', 'מערכת', `רוחב (${UNIT_SUFFIX[su]})`, `גובה (${UNIT_SUFFIX[su]})`, 'מ״ר', 'כמות', 'תיאור', ''].map((h, i) => (
                   <th key={i} className={`border-b border-slate-700 px-1.5 py-1 text-start font-semibold ${i === 0 ? 'sticky right-0 z-20 bg-slate-900 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.6)]' : ''}`}>
                     {h}
                   </th>
@@ -422,8 +455,8 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
                     <div className="grid grid-cols-2 gap-x-1 gap-y-1.5">
                       <Labeled text="קטגוריה"><MeasurementCategorySelect id={r.id} ids={r.ids} value={r.categoryKey} /></Labeled>
                       <Labeled text="מערכת"><Cell ids={r.ids} field="system" value={r.system} custom={!!r.system} label="מערכת" /></Labeled>
-                      <Labeled text="רוחב (ס״מ)"><Cell ids={r.ids} field="widthText" value={r.width} custom={r.custom.width} label="רוחב (ס״מ)" dir="ltr" /></Labeled>
-                      <Labeled text="גובה (ס״מ)"><Cell ids={r.ids} field="heightText" value={r.height} custom={r.custom.height} label="גובה (ס״מ)" dir="ltr" /></Labeled>
+                      <Labeled text={`רוחב (${UNIT_SUFFIX[su]})`}><Cell ids={r.ids} field="widthText" value={r.width} custom={r.custom.width} label={`רוחב (${UNIT_SUFFIX[su]})`} dir="ltr" /></Labeled>
+                      <Labeled text={`גובה (${UNIT_SUFFIX[su]})`}><Cell ids={r.ids} field="heightText" value={r.height} custom={r.custom.height} label={`גובה (${UNIT_SUFFIX[su]})`} dir="ltr" /></Labeled>
                       <Labeled text="כמות"><QtyCell r={r} /></Labeled>
                     </div>
                     {r.m2 ? (

@@ -22,6 +22,7 @@ import { FileTabBar, tabBarHeight } from './components/shell/FileTabBar';
 import { TopMenu, topMenuHeight } from './components/shell/TopMenu';
 import { useCompactLayout } from './components/shell/layout';
 import { CrashReportCard } from './diag/CrashReportCard';
+import './state/units'; // applies the saved display unit before anything is drawn
 
 function isPdf(file: File) {
   return file.type === 'application/pdf' || /\.pdf$/i.test(file.name);

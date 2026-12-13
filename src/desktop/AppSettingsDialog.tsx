@@ -27,6 +27,8 @@ import {
 } from './shellUpdates';
 import { openDefaultAppDialog } from '../pwa/DefaultAppPrompt';
 import { WINDOWS_DOWNLOAD_URL } from '../pwa/desktopDownload';
+import { setUnit, useUnits } from '../state/units';
+import { LEN_UNITS, UNIT_CHOICE_LABEL } from '../core/units';
 
 const btn =
   'touch-hit min-h-9 rounded-md px-3 py-1.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 disabled:cursor-not-allowed disabled:opacity-50';
@@ -161,12 +163,34 @@ function AppSettingsDialog() {
           </button>
         </div>
         <div className="space-y-5 overflow-y-auto px-4 py-4">
+          <UnitsSection />
           <UpdatesSection />
           <DefaultAppSection />
         </div>
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** תצוגת מידות: mm / cm / m for lengths on the drawing and item sizes (also in the items table header). */
+function UnitsSection() {
+  const unit = useUnits((u) => u.unit);
+  return (
+    <section aria-labelledby="units-title" data-testid="app-units" className="space-y-2">
+      <h3 id="units-title" className="text-sm font-semibold text-slate-300">
+        תצוגת מידות
+      </h3>
+      <div role="radiogroup" aria-labelledby="units-title" className="grid gap-1">
+        {LEN_UNITS.map((u) => (
+          <label key={u} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-slate-700/60">
+            <input type="radio" name="len-unit" value={u} checked={unit === u} onChange={() => setUnit(u)} className="accent-sky-500" />
+            {UNIT_CHOICE_LABEL[u]}
+          </label>
+        ))}
+      </div>
+      <p className="text-xs text-slate-400">אורכים בשרטוט ורוחב / גובה בטבלת הפריטים. הקבצים המיוצאים (Excel, ALOO) לא משתנים.</p>
+    </section>
   );
 }
 

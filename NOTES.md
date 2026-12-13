@@ -56,3 +56,5 @@ Decisions, commands, paths and numbers worth keeping across long sessions (compa
 | ALOO JSON + TSV carry system, description (= extra), location (floors); TSV = 14 columns, new ones at the end | User approved 2026-12-13; ALOO parser finds columns by header | ALOO needs another order |
 | "מידע נוסף" is "תיאור" everywhere (table, Excel, CSV, PDF summary) | User approved 2026-12-13 | — |
 | Floating pill centres in the drawing area left visible by open drawers (Drawer publishes width → drawerInsets store) | QA: pill hid under the items table | — |
+| Display unit setting (auto / mm / cm / m): drawing lengths + PDF drawing labels + items-table width/height; stored values stay cm text / metres; Excel, CSV, ALOO unchanged; per viewer (localStorage aluminum-units-v1) | Request 2026-12-13; "auto" = old display (m drawing, cm items) | User wants exports in the chosen unit too |
+| Desktop: argv accepts .pdf and .apdf; .apdf registered as PDFViewer.Project (electron-builder fileAssociations) | Double-clicked .apdf opened an empty app (argv filter was .pdf only) | — |
