@@ -1,9 +1,10 @@
 /**
- * Excel (.xlsx) export: "טבלת פריטים" (the owner's items table, first sheet), "מדידות" (every
- * measurement row, like the CSV) and "הערות". exceljs is loaded lazily — this
+ * Excel (.xlsx) export: "טבלת פריטים" (the owner's items table, first sheet), "תכלול" (every
+ * item × every floor: how many of each item on each floor) and "הערות". exceljs is loaded lazily — this
  * module itself is only reached through a dynamic import from runExport.
  */
 import type { Workbook, Worksheet, Fill } from 'exceljs';
+import type { FloorMatrix } from '../core/floorMatrix';
 import { ITEM_COLUMNS, type ItemRow, type ItemSubtotal, type ItemTable, type ItemUnit } from '../core/itemTable';
 
 export interface XlsxInput {
@@ -11,8 +12,8 @@ export interface XlsxInput {
   items?: ItemTable;
   /** Where each item is ("קומת קרקע: 3; קומה א: 2") — adds column J "קומות / עמודים". */
   floors?: { header: string; text(r: ItemRow): string };
-  /** buildMeasurementRows output (header first; numbers as strings). */
-  measurementRows: string[][];
+  /** תכלול: items × floors (sheet omitted when absent). */
+  matrix?: FloorMatrix;
   /** Notes / text markup: [no, kind, label, category, page, text]. */
   notes: string[][];
   title: string;
@@ -37,7 +38,7 @@ const SUBTOTAL_FILL: Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb
 const UNIT_FIELD: Record<ItemUnit, keyof ItemSubtotal> = { 'יח׳': 'units', 'מ״ר': 'm2', 'מ׳': 'm' };
 /** טבלת פריטים column numbers (1-based) and letters (for formulas). J = where (floors), when given. */
 const IC = { name: 1, cat: 2, sys: 3, w: 4, h: 5, m2: 6, qty: 7, unit: 8, extra: 9, floors: 10 } as const;
-const L = (c: number) => String.fromCharCode(64 + c);
+const L = (c: number): string => (c > 26 ? L(Math.floor((c - 1) / 26)) : '') + String.fromCharCode(65 + ((c - 1) % 26));
 /** Drops float noise (1.5 × 1.4 × 2 = 4.199999…) from the cached results. */
 const round6 = (v: number) => Math.round(v * 1e6) / 1e6;
 
@@ -227,6 +228,60 @@ function tableSheet(wb: Workbook, name: string, rows: string[][], widths: number
   return ws;
 }
 
+/**
+ * תכלול: A שם פריט · B קטגוריה · C מערכת · D יחידה · one column per floor · סה״כ (live SUM).
+ * The last row adds up the counted items (יח׳) per floor with SUMIF, so edits recalculate.
+ */
+function matrixSheet(wb: Workbook, m: FloorMatrix): Worksheet {
+  const F0 = 5;
+  const totCol = F0 + m.floors.length;
+  const ws = wb.addWorksheet('תכלול', {
+    views: [{ rightToLeft: true, state: 'frozen', ySplit: 1, xSplit: 1 }],
+    pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 },
+  });
+  ws.columns = [{ width: 26 }, { width: 14 }, { width: 18 }, { width: 7 }, ...m.floors.map((f) => ({ width: Math.max(10, Math.min(22, f.length + 4)) })), { width: 11 }];
+  const head = ws.getRow(1);
+  head.values = ['שם פריט', 'קטגוריה', 'מערכת', 'יחידה', ...m.floors, 'סה״כ'];
+  head.font = { bold: true };
+  head.eachCell((c) => {
+    c.fill = HEADER_FILL;
+    c.border = BORDER;
+    c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  });
+  const last = m.rows.length + 1;
+  m.rows.forEach((r, i) => {
+    const row = ws.getRow(i + 2);
+    row.getCell(1).value = r.name;
+    row.getCell(2).value = r.categoryName;
+    row.getCell(3).value = r.system || null;
+    row.getCell(4).value = r.unit;
+    r.perFloor.forEach((v, k) => {
+      const c = row.getCell(F0 + k);
+      c.value = v;
+      if (v !== null && !Number.isInteger(v)) c.numFmt = NUM;
+    });
+    const t = row.getCell(totCol);
+    t.value = m.floors.length ? { formula: `SUM(${L(F0)}${i + 2}:${L(totCol - 1)}${i + 2})`, result: r.total ?? 0 } : null;
+    if (r.total !== null && !Number.isInteger(r.total)) t.numFmt = NUM;
+    t.font = { bold: true };
+  });
+  if (m.rows.length) {
+    const row = ws.getRow(last + 1);
+    row.getCell(1).value = 'סה״כ יחידות (יח׳)';
+    for (let c = F0; c <= totCol; c++) {
+      const result = c === totCol
+        ? m.rows.filter((r) => r.unit === 'יח׳').reduce((a, r) => a + (r.total ?? 0), 0)
+        : m.rows.filter((r) => r.unit === 'יח׳').reduce((a, r) => a + (r.perFloor[c - F0] ?? 0), 0);
+      row.getCell(c).value = { formula: `SUMIF(D2:D${last},"יח׳",${L(c)}2:${L(c)}${last})`, result: round6(result) };
+    }
+    row.font = { bold: true };
+    row.eachCell((c) => (c.fill = TOTAL_FILL));
+  }
+  for (let r = 1; r <= last + (m.rows.length ? 1 : 0); r++)
+    for (let c = F0; c <= totCol; c++) ws.getRow(r).getCell(c).alignment = { horizontal: 'center' };
+  return ws;
+}
+
 export async function buildXlsx(input: XlsxInput): Promise<Uint8Array> {
   const ExcelJS = await loadExcel();
   const wb = new ExcelJS.Workbook();
@@ -234,7 +289,7 @@ export async function buildXlsx(input: XlsxInput): Promise<Uint8Array> {
   wb.created = new Date();
   wb.calcProperties.fullCalcOnLoad = true;
   if (input.items) itemsSheet(wb, input, input.items);
-  tableSheet(wb, 'מדידות', input.measurementRows, [6, 9, 22, 14, 7, 12, 11, 11, 8, 10, 16, 16, 14, 14]);
+  if (input.matrix) matrixSheet(wb, input.matrix);
   const notes = input.notes.length ? [['מס׳', 'סוג', 'שם', 'קטגוריה', 'דף', 'טקסט'], ...input.notes] : [['הערות'], ['אין הערות בדפים שנבחרו']];
   const ns = tableSheet(wb, 'הערות', notes, [6, 9, 18, 14, 6, 70], 99);
   ns.getColumn(6).alignment = { wrapText: true, vertical: 'top' };

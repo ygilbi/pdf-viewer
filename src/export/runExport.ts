@@ -9,11 +9,12 @@ import regularFontUrl from './fonts/Alef-Regular.ttf?url';
 import boldFontUrl from './fonts/Alef-Bold.ttf?url';
 import { useViewer } from '../state/store';
 import { displayOrder } from '../state/pageOrder';
+import { buildFloorMatrix } from '../core/floorMatrix';
 import { downloadBlob } from '../components/ui/util';
 import { buildExportCsv } from './csvExport';
 import { docBytes, pageSizeMap, pageSpecs } from './sources';
 import type { CsvOptions, ExportFormat, PdfBuildInput, PdfContentOptions, ProgressStage } from './types';
-import { buildMeasurementRows, categoryKey, categoryName, kindOf, takeoffOnly, KIND_LABELS } from '../core/measurementEngine';
+import { categoryKey, categoryName, kindOf, KIND_LABELS } from '../core/measurementEngine';
 import { buildItemTable } from '../core/itemTable';
 import { persistentMeasurements } from '../core/tempMeasurements';
 
@@ -178,10 +179,15 @@ export function startExport(req: ExportRequest, onProgress: ProgressCb = () => {
           const k = categoryKey(m);
           return [String(i + 1), KIND_LABELS[kindOf(m)], m.label, k ? categoryName(k, s.categories) : '', String(m.page), (m.text ?? '').trim()];
         });
+      const items = buildItemTable(onPages, s.calibrations, s.categories);
       const out = await buildXlsx({
-        items: buildItemTable(onPages, s.calibrations, s.categories),
+        items,
         floors: { header: FLOORS_COLUMN, text: (r) => floorsText(docs, r.byPage) },
-        measurementRows: buildMeasurementRows(takeoffOnly(onPages), s.calibrations, s.categories),
+        matrix: buildFloorMatrix(items, (p) => {
+          const name = pageName(docs, p);
+          if (name || docs.length < 2) return name || pageLabel(docs, p);
+          return `${docs.find((d) => p > d.pageOffset && p <= d.pageOffset + d.numPages)?.name ?? ''} · ${pageLabel(docs, p)}`;
+        }, displayOrder()),
         notes,
         title: fileName.replace(/\.xlsx$/i, ''),
         dateText: new Date().toLocaleDateString('he-IL'),

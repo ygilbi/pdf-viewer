@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
 import type { AreaMeasurement, Calibration, Point } from '../core/types';
-import { DEFAULT_CATEGORIES, buildMeasurementRows } from '../core/measurementEngine';
+import { DEFAULT_CATEGORIES } from '../core/measurementEngine';
+import { buildFloorMatrix } from '../core/floorMatrix';
 import { ITEMS_HEADER_ROW, buildXlsx } from './xlsxExport';
 import { buildItemTable } from '../core/itemTable';
 
@@ -13,9 +14,16 @@ const ms: AreaMeasurement[] = [
 ];
 
 describe('buildXlsx', () => {
-  it('writes RTL measurement and notes sheets (no items sheet when no items table is given)', async () => {
+  it('writes RTL תכלול (items × floors) and notes sheets (no items sheet when no items table is given)', async () => {
+    const items: AreaMeasurement[] = [
+      { id: 'a', page: 1, kind: 'count', label: 'פריט 1', itemName: 'W1', points: [P(1, 1), P(2, 2), P(3, 3)], color: '#000', category: 'windows' },
+      { id: 'b', page: 2, kind: 'count', label: 'פריט 1', itemName: 'W1', points: [P(1, 1), P(2, 2)], color: '#000', category: 'windows' },
+      { id: 'c', page: 2, kind: 'count', label: 'פריט 2', itemName: 'D1', system: 'קליל', points: [P(1, 1)], color: '#000', category: 'doors' },
+      ms[0],
+    ];
+    const names: Record<number, string> = { 1: 'קומת קרקע', 2: 'קומה א' };
     const bytes = await buildXlsx({
-      measurementRows: buildMeasurementRows(ms, { 1: cal }),
+      matrix: buildFloorMatrix(buildItemTable(items, { 1: cal }, DEFAULT_CATEGORIES), (p) => names[p]),
       notes: [['1', 'הערה', 'n', '', '1', 'שלום']],
       title: 't',
       dateText: '1.1.2026',
@@ -23,13 +31,21 @@ describe('buildXlsx', () => {
     });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(bytes.buffer as ArrayBuffer);
-    expect(wb.worksheets.map((w) => w.name)).toEqual(['מדידות', 'הערות']);
-    expect(wb.getWorksheet('מדידות')!.views[0].rightToLeft).toBe(true);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['תכלול', 'הערות']);
     expect(wb.getWorksheet('הערות')!.getCell('F2').value).toBe('שלום');
-    const meas = wb.getWorksheet('מדידות')!;
-    expect(meas.getCell('A1').value).toBe('מס׳');
-    expect(meas.getCell('F2').value).toBe(336);
-    expect(meas.getCell('M3').value).toBe(4.2);
+    const ws = wb.getWorksheet('תכלול')!;
+    expect(ws.views[0].rightToLeft).toBe(true);
+    const row = (r: number) => (ws.getRow(r).values as unknown[]).slice(1);
+    expect(row(1)).toEqual(['שם פריט', 'קטגוריה', 'מערכת', 'יחידה', 'קומת קרקע', 'קומה א', 'סה״כ']);
+    expect(row(2).slice(0, 6)).toEqual(['W1', 'חלונות', undefined, 'יח׳', 3, 2]);
+    expect(ws.getCell('G2').value).toMatchObject({ formula: 'SUM(E2:F2)', result: 5 });
+    expect(row(3).slice(0, 6)).toEqual(['D1', 'דלתות', 'קליל', 'יח׳', undefined, 1]);
+    // the area item (m²) is listed with its unit and left out of the units total
+    expect(row(4).slice(3, 5)).toEqual(['מ״ר', 336]);
+    expect(ws.getCell('A5').value).toBe('סה״כ יחידות (יח׳)');
+    expect(ws.getCell('E5').value).toMatchObject({ formula: 'SUMIF(D2:D4,"יח׳",E2:E4)', result: 3 });
+    expect(ws.getCell('F5').value).toMatchObject({ result: 3 });
+    expect(ws.getCell('G5').value).toMatchObject({ result: 6 });
   });
 
   it('puts the items table (טבלת פריטים) first: owner\'s columns + unit, numeric quantities, SUMIF subtotals (+ counted items\' area), grand total', async () => {
@@ -42,7 +58,7 @@ describe('buildXlsx', () => {
     ];
     const bytes = await buildXlsx({
       items: buildItemTable(items, { 1: cal }, DEFAULT_CATEGORIES),
-      measurementRows: buildMeasurementRows(items, { 1: cal }),
+      matrix: buildFloorMatrix(buildItemTable(items, { 1: cal }, DEFAULT_CATEGORIES), (p) => `עמ׳ ${p}`),
       notes: [],
       title: 'פרויקט',
       dateText: '1.1.2026',
@@ -50,7 +66,7 @@ describe('buildXlsx', () => {
     });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(bytes.buffer as ArrayBuffer);
-    expect(wb.worksheets.map((w) => w.name)).toEqual(['טבלת פריטים', 'מדידות', 'הערות']);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['טבלת פריטים', 'תכלול', 'הערות']);
     const ws = wb.getWorksheet('טבלת פריטים')!;
     expect(ws.views[0]).toMatchObject({ rightToLeft: true, state: 'frozen', ySplit: ITEMS_HEADER_ROW });
     const h = ITEMS_HEADER_ROW;
@@ -95,7 +111,6 @@ describe('buildXlsx: where each item is', () => {
     const bytes = await buildXlsx({
       items: buildItemTable(both, {}, DEFAULT_CATEGORIES),
       floors: { header: FLOORS_COLUMN, text: (r) => floorsText(docs, r.byPage) },
-      measurementRows: buildMeasurementRows(both, {}),
       notes: [],
       title: 't',
       dateText: '',

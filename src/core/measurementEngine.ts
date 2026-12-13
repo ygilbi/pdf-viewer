@@ -724,7 +724,7 @@ export function computeDocumentSummary(
   return summarize(measurements, calibrations);
 }
 
-/** Column headers of {@link buildMeasurementRows} (CSV / TSV / Excel "מדידות" sheet). */
+/** Column headers of {@link buildMeasurementRows} (CSV / TSV / clipboard). */
 export const MEASUREMENT_COLUMNS = [
   'מס׳',
   'סוג',
