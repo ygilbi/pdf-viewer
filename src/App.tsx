@@ -1,3 +1,4 @@
+import { AboutDialog } from './pwa/AboutDialog';
 import { getDesktop } from './desktop/bridge';
 import { initUnsavedGuard } from './project/dirty';
 import { saveProjectFile } from './export/saveAs';
@@ -303,6 +304,7 @@ function Workspace() {
       <RestoreToast />
       <DefaultAppPrompt />
       <UpdateToast />
+      <AboutDialog />
       <AppSettings />
       <PdfToolsDialog />
       <CrashReportCard />

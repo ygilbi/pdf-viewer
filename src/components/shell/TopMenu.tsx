@@ -35,6 +35,7 @@ import { IconCompare } from '../../compare/ComparePanel';
 import { openCompareDialog, useCompare } from '../../compare/compareStore';
 import { isDesktopApp } from '../../desktop/bridge';
 import { openAppSettings, useShellUpdates } from '../../desktop/shellUpdates';
+import { openAbout } from '../../pwa/AboutDialog';
 
 
 /** Bar height: slim on desktop, 44px touch targets (+ padding) on phones / touch. */
@@ -364,6 +365,22 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
             showLabel
             active={isFs}
             onClick={toggleFullscreen}
+          />
+        );
+      case 'about':
+        return (
+          <BarButton
+            key={id}
+            {...common}
+            testId="menu-about"
+            label="אודות ועדכונים"
+            icon={
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5M12 8h.01" />
+              </svg>
+            }
+            onClick={openAbout}
           />
         );
       case 'appSettings':

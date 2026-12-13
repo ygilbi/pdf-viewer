@@ -25,6 +25,7 @@ export type TopMenuItemId =
   | 'items'
   | 'fullscreen'
   | 'appSettings'
+  | 'about'
   | 'user'
   | 'logout';
 
@@ -45,7 +46,7 @@ export const TOP_MENU_GROUPS: readonly TopMenuGroup[] = [
   { id: 'export', label: 'ייצוא', items: ['export', 'pdfTools'] },
   // Category of NEW measurements: no other control sets it, so it stays here — edit mode only.
   { id: 'category', label: 'קטגוריה', items: ['category'] },
-  { id: 'view', label: 'תצוגה', items: ['thumbs', 'items', 'fullscreen'] },
+  { id: 'view', label: 'תצוגה', items: ['thumbs', 'items', 'fullscreen', 'about'] },
   // appSettings: the desktop app's "הגדרות התוכנה" (update manager + default PDF app) — desktop app only.
   { id: 'user', label: 'משתמש', items: ['appSettings', 'user', 'logout'] },
 ];
