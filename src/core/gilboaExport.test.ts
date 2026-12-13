@@ -83,4 +83,18 @@ describe('ALOO: items only (the items table rows)', () => {
     expect(p.measurements).toHaveLength(1);
     expect(p.measurements[0]).toMatchObject({ kind: 'area', label: 'CW-1', areaM2: 16, widthM: null, heightM: null });
   });
+  it('sends the item description, system and floors', async () => {
+    const { buildAlooItemsPayload } = await import('./gilboaExport');
+    const cal2: Record<number, Calibration> = { ...cal, 2: cal[1] };
+    const ms: AreaMeasurement[] = [
+      { id: 'a1', page: 1, label: 'חזית 1', kind: 'area', itemName: 'CW-1', system: 'קליל 7000', extra: 'זכוכית בידודית', points: rect(0, 0, 400, 300), color: '#f00' },
+      { id: 'a2', page: 2, label: 'חזית 1', kind: 'area', itemName: 'CW-1', points: rect(0, 0, 200, 200), color: '#f00' },
+    ];
+    const docs = [{ id: 'd', name: 'x.pdf', pageOffset: 0, numPages: 2, pageNames: { 1: 'קומת קרקע', 2: 'קומה א' } }];
+    const p = buildAlooItemsPayload(ms, cal2, [], null, docs as never);
+    expect(p.measurements[0]).toMatchObject({ system: 'קליל 7000', description: 'זכוכית בידודית' });
+    expect(p.measurements[0].location).toContain('קומת קרקע');
+    expect(p.measurements[0].location).toContain('קומה א');
+  });
 });
+

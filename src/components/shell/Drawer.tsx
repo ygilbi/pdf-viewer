@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useUi, type DrawerId } from '../../state/uiStore';
 import { IconPin } from '../ui/icons';
+import { useDrawerInsets } from '../../state/drawerInsets';
 
 const ANIM_MS = 180;
 
@@ -58,6 +59,24 @@ export function Drawer({
     document.addEventListener('pointerdown', onDown, true);
     return () => document.removeEventListener('pointerdown', onDown, true);
   }, [open, pinned, id]);
+
+  // Publish the open drawer's width (the floating pill centres on the drawing it leaves visible).
+  useEffect(() => {
+    const el = ref.current;
+    const put = (w: number) => useDrawerInsets.setState({ [side]: w } as { left: number } | { right: number });
+    if (!shown || !el) {
+      put(0);
+      return;
+    }
+    put(el.offsetWidth);
+    if (typeof ResizeObserver !== 'function') return () => put(0);
+    const ro = new ResizeObserver(() => put(el.offsetWidth));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      put(0);
+    };
+  }, [shown, side]);
 
   if (!mounted) return null;
 

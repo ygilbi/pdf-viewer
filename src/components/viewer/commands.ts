@@ -40,6 +40,8 @@ export interface ViewerImpl {
   zoomToScale(scale: number): void;
   /** Zoom/pan to a rect of the current page (page units). Optional: added for text search. */
   zoomToRect?(rect: Rect): void;
+  /** Bring a rect of the current page into view without zooming in (items table → drawing). */
+  revealRect?(rect: Rect): void;
   /** Client (window) coordinates → page units of the current page. */
   screenToPage?(clientX: number, clientY: number): { x: number; y: number } | null;
 }
@@ -93,6 +95,32 @@ export function emitZoom(scale: number, fitScale: number, minScale: number, maxS
   for (const cb of subscribers) cb(info.percent, info);
 }
 
+// ---- keep the view across a page change (floor to floor) ------------------
+
+let keepView: number | null = null;
+
+/**
+ * The next page change keeps the zoom and the spot on the page (wheel / PageUp / PageDown / ← →
+ * / prev-next buttons): on architectural sets the same corner of the next floor shows up.
+ */
+export function keepViewOnPageChange(toPage: number): void {
+  keepView = toPage;
+}
+
+/** Called by ViewerCanvas when it shows `page`: was the change to it asked to keep the view? */
+export function takeKeepView(page: number): boolean {
+  const k = keepView === page;
+  keepView = null;
+  return k;
+}
+
+/** Go to `page` keeping the zoom and the spot (see keepViewOnPageChange). */
+export function goToPageKeepingView(page: number, setPage: (n: number) => void, numPages: number, current: number): void {
+  if (page < 1 || page > numPages || page === current) return;
+  keepViewOnPageChange(page);
+  setPage(page);
+}
+
 // ---- focus a rect (text search results) -----------------------------------
 
 let pendingFocus: { page: number; rect: Rect } | null = null;
@@ -112,6 +140,32 @@ export function takePendingFocus(page: number): Rect | null {
   if (!pendingFocus || pendingFocus.page !== page) return null;
   const r = pendingFocus.rect;
   pendingFocus = null;
+  return r;
+}
+
+// ---- reveal items (items table → drawing) ---------------------------------
+
+let pendingReveal: { page: number; rect: Rect } | null = null;
+
+/**
+ * Show `rect` of `page`: on the current page it pans (zooming out only if needed); on another page
+ * the zoom and spot are kept across the change and then the rect is brought into view.
+ */
+export function revealOnPage(page: number, rect: Rect, current: number, setPage: (n: number) => void): void {
+  if (page === current) {
+    impl?.revealRect?.(rect);
+    return;
+  }
+  pendingReveal = { page, rect };
+  keepViewOnPageChange(page);
+  setPage(page);
+}
+
+/** Called by ViewerCanvas after it laid out a newly shown page. */
+export function takePendingReveal(page: number): Rect | null {
+  if (!pendingReveal || pendingReveal.page !== page) return null;
+  const r = pendingReveal.rect;
+  pendingReveal = null;
   return r;
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { openPdfTools } from '../../tools/PdfToolsDialog';
 import { useViewer } from '../../state/store';
 import { useUi } from '../../state/uiStore';
-import { useZoom, viewerCommands } from '../viewer/commands';
+import { goToPageKeepingView, useZoom, viewerCommands } from '../viewer/commands';
 import {
   IconChevronLeft,
   IconChevronRight,
@@ -235,7 +235,7 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
             shortcut="PageUp"
             icon={<IconChevronRight />}
             disabled={!hasDoc || currentPage <= 1}
-            onClick={() => setPage(currentPage - 1)}
+            onClick={() => goToPageKeepingView(currentPage - 1, setPage, numPages, currentPage)}
           />
         );
       case 'page':
@@ -282,7 +282,7 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
             shortcut="PageDown"
             icon={<IconChevronLeft />}
             disabled={!hasDoc || currentPage >= numPages}
-            onClick={() => setPage(currentPage + 1)}
+            onClick={() => goToPageKeepingView(currentPage + 1, setPage, numPages, currentPage)}
           />
         );
       case 'zoomOut':

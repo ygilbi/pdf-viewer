@@ -6,8 +6,10 @@ import { TOOLS } from '../toolActions';
 import { PillEditButtons } from './PillEditButtons';
 import { ScaleChip } from '../text/ScaleChip';
 import { useCompactLayout } from './layout';
+import { useDrawerInsets } from '../../state/drawerInsets';
 
 const IDLE_MS = 2500;
+
 /** Pointer moves within this many px of the top edge wake the controls. */
 const WAKE_ZONE_PX = 96;
 
@@ -102,6 +104,7 @@ export function FloatingChrome() {
   const { awake, bind } = useAwake(menuOpen || (editMode && !calibrated));
   const t = TOOLS.find((x) => x.id === tool) ?? TOOLS[0];
   const fade = fadeCls(awake);
+  const inset = useDrawerInsets();
 
   return (
     <>
@@ -110,6 +113,7 @@ export function FloatingChrome() {
         {...bind}
         data-testid="floating-pill"
         data-awake={awake ? 'true' : 'false'}
+        style={inset.left || inset.right ? { left: `calc(50% + ${(inset.left - inset.right) / 2}px)`, maxWidth: `calc(100% - 6.5rem - ${inset.left + inset.right}px)` } : undefined}
         className={
           // max-width: never reaches the corner handles (36px + 8px gap on each side).
           'absolute left-1/2 top-2 z-20 flex max-w-[calc(100%-6.5rem)] -translate-x-1/2 items-center gap-0.5 rounded-full border border-slate-600/70 ' +

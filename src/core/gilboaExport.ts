@@ -1,3 +1,4 @@
+import { floorsText } from './pageNames';
 import type { AreaMeasurement, Calibration, Category } from './types';
 import { buildItemTable, itemSizeText } from './itemTable';
 import { categoryKey, categoryName, itemOf, kindOf, polygonAreaM2, polygonPerimeterMeters, polylineLengthMeters } from './measurementEngine';
@@ -18,6 +19,10 @@ export interface GilboaMeasure {
   count: number | null;
   widthM: number | null;
   heightM: number | null;
+  /** Items export: the item's system (מערכת), description (תיאור) and where it is (floor / page names). */
+  system?: string;
+  description?: string;
+  location?: string;
 }
 
 export interface GilboaPayload {
@@ -139,6 +144,7 @@ export function buildAlooItemsPayload(
   calibrations: Record<number, Calibration>,
   categories: Category[],
   fileName: string | null,
+  docs: Parameters<typeof floorsText>[0] = [],
 ): GilboaPayload {
   const table = buildItemTable(measurements, calibrations, categories);
   const out: GilboaMeasure[] = [];
@@ -160,6 +166,9 @@ export function buildAlooItemsPayload(
         count: r.kind === 'count' ? (r.qty === null ? null : Math.round(r.qty * 1000) / 1000) : null,
         widthM: w == null ? null : r3(w),
         heightM: h == null ? null : r3(h),
+        system: r.system,
+        description: r.extra,
+        location: floorsText(docs, r.byPage),
       });
     }
   return { v: 1, source: 'pdf-takeoff', file: fileName, measurements: out };

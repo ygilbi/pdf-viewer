@@ -1,3 +1,4 @@
+import { goToPageKeepingView } from './viewer/commands';
 import { useEffect, useSyncExternalStore, type ReactElement } from 'react';
 import { useViewer } from '../state/store';
 import type { ToolId } from '../core/types';
@@ -135,19 +136,19 @@ export function useToolShortcuts() {
       }
       switch (e.code) {
         case 'PageUp':
-          s.setPage(s.currentPage - 1);
+          goToPageKeepingView(s.currentPage - 1, s.setPage, s.numPages, s.currentPage);
           break;
         case 'PageDown':
-          s.setPage(s.currentPage + 1);
+          goToPageKeepingView(s.currentPage + 1, s.setPage, s.numPages, s.currentPage);
           break;
         // RTL reading order: ← next page, → previous page.
         case 'ArrowLeft':
           if (e.shiftKey) return;
-          s.setPage(s.currentPage + 1);
+          goToPageKeepingView(s.currentPage + 1, s.setPage, s.numPages, s.currentPage);
           break;
         case 'ArrowRight':
           if (e.shiftKey) return;
-          s.setPage(s.currentPage - 1);
+          goToPageKeepingView(s.currentPage - 1, s.setPage, s.numPages, s.currentPage);
           break;
         default:
           return;

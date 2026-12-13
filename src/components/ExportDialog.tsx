@@ -780,7 +780,7 @@ function XlsxSummary({ pages }: { pages: Set<number> }) {
 function alooPayload(pages: Set<number>): GilboaPayload {
   const s = useViewer.getState();
   const ms = persistentMeasurements(s.measurements).filter((m) => pages.has(m.page));
-  return buildAlooItemsPayload(ms, s.calibrations, s.categories, s.fileName);
+  return buildAlooItemsPayload(ms, s.calibrations, s.categories, s.fileName, s.docs);
 }
 const alooItemsOn = (pages: Set<number>) => alooPayload(pages).measurements;
 

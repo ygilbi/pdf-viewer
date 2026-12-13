@@ -39,6 +39,8 @@ interface MarkerClipState {
   /** Short result line ("הועתקו…" / "הודבקו…"), cleared after a few seconds. */
   notice: string | null;
   toggleMarker(id: string, index: number): void;
+  /** Adds / removes one whole shape (Shift/Ctrl+click). */
+  toggleWhole(id: string): void;
   /** Adds a selection-box result to the selection. */
   addToSelection(markers: MarkerSelection, whole: string[]): void;
   clearSelection(): void;
@@ -65,6 +67,7 @@ export const useMarkerClip = create<MarkerClipState>((set) => ({
       else delete sel[id];
       return { sel };
     }),
+  toggleWhole: (id) => set((s) => ({ whole: s.whole.includes(id) ? s.whole.filter((w) => w !== id) : [...s.whole, id] })),
   addToSelection: (markers, whole) =>
     set((s) => {
       const sel = { ...s.sel };

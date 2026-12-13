@@ -168,6 +168,47 @@ export class ViewportController {
     this.fitted = true;
   }
 
+  /** The view as a page point at the viewport centre + zoom (to keep the same spot on another page). */
+  viewState(): { zoom: number; cx: number; cy: number; pw: number; ph: number; fitted: boolean } {
+    const c = this.toPage(this.cw / 2, this.ch / 2);
+    return { zoom: this.zoom, cx: c.x, cy: c.y, pw: this.pw, ph: this.ph, fitted: this.fitted };
+  }
+
+  /**
+   * Bring page rect `r` into view: nothing moves when it is already on screen; otherwise the view
+   * centres on it, zooming out only as far as needed to fit it (never zooming in).
+   */
+  showRect(r: Rect, animate = true): void {
+    if (!(this.cw > 0 && this.ch > 0)) return;
+    const a = this.toPage(0, 0);
+    const b = this.toPage(this.cw, this.ch);
+    const m = 8 / this.zoom;
+    if (r.x >= a.x + m && r.y >= a.y + m && r.x + r.width <= b.x - m && r.y + r.height <= b.y - m) return;
+    const pad = 1.3;
+    const z = this.clampZoom(Math.max(this.fitZoom, Math.min(this.zoom, this.cw / Math.max(r.width * pad, 1), this.ch / Math.max(r.height * pad, 1))));
+    const cx = r.x + r.width / 2;
+    const cy = r.y + r.height / 2;
+    const [px, py] = this.clampedPan(z, this.cw / 2 - cx * z, this.ch / 2 - cy * z);
+    this.fitted = false;
+    if (animate) this.tweenTo(z, px, py, null);
+    else {
+      this.anim = null;
+      this.zoom = z;
+      this.panX = px;
+      this.panY = py;
+      this.invalidate();
+    }
+  }
+
+  /** Show page point (cx, cy) at the viewport centre at zoom `z`, immediately. */
+  centerOn(z: number, cx: number, cy: number): void {
+    this.anim = null;
+    this.zoom = this.clampZoom(z);
+    [this.panX, this.panY] = this.clampedPan(this.zoom, this.cw / 2 - cx * this.zoom, this.ch / 2 - cy * this.zoom);
+    this.fitted = false;
+    this.invalidate();
+  }
+
   /** Immediate zoom about a screen point (pinch, trackpad). */
   zoomAt(factor: number, sx: number, sy: number): void {
     if (this.anim?.kind === 'tween') this.anim = null;

@@ -12,6 +12,9 @@ import { openExportDialog } from '../../export/exportUi';
 import type { AreaMeasurement } from '../../core/types';
 import { persistentMeasurements } from '../../core/tempMeasurements';
 import { historyGroup } from '../../state/history';
+import { useMarkerClip } from '../../state/markerClipboardStore';
+import { revealOnPage } from '../viewer/commands';
+import { useItemFocus } from '../../state/itemFocus';
 
 type TextField = 'itemName' | 'system' | 'widthText' | 'heightText' | 'qtyText' | 'extra';
 
@@ -166,13 +169,28 @@ function totals(t: ItemSubtotal): string {
 }
 
 /** Shows the item on the drawing; a row on several pages goes to the next of them on each click. */
+/**
+ * Items table → drawing: go to the row's page (the next one on each click when it spans several),
+ * select its marks there and bring them into view — keeping the zoom unless they don't fit.
+ */
 function goTo(r: ItemRow) {
   const s = useViewer.getState();
   const i = r.pages.indexOf(s.currentPage);
-  const page = i >= 0 ? r.pages[(i + 1) % r.pages.length] : r.page;
-  const id = r.ids.find((x) => s.measurements.find((m) => m.id === x)?.page === page) ?? r.id;
-  if (s.currentPage !== page) s.setPage(page);
-  s.select(id);
+  const page = i >= 0 && r.pages.length > 1 ? r.pages[(i + 1) % r.pages.length] : i >= 0 ? s.currentPage : r.page;
+  const onPage = s.measurements.filter((m) => r.ids.includes(m.id) && m.page === page);
+  const id = onPage[0]?.id ?? r.id;
+  const clip = useMarkerClip.getState();
+  clip.clearSelection();
+  if (onPage.length > 1) clip.addToSelection({}, onPage.map((m) => m.id));
+  const pts = onPage.flatMap((m) => m.points);
+  if (pts.length) {
+    const xs = pts.map((p) => p.x);
+    const ys = pts.map((p) => p.y);
+    const x = Math.min(...xs);
+    const y = Math.min(...ys);
+    revealOnPage(page, { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }, s.currentPage, s.setPage);
+  } else if (s.currentPage !== page) s.setPage(page);
+  useViewer.getState().select(id);
 }
 
 /** "1, 3–5" */
@@ -250,6 +268,43 @@ function RowActions({ r }: { r: ItemRow }) {
   );
 }
 
+/**
+ * Double-click on the drawing → scroll to that mark's row and flash it. Returns the flashed row id.
+ */
+function useFlashRow(rows: ItemRow[]): string | null {
+  const at = useItemFocus((f) => f.at);
+  const [flash, setFlash] = useState<string | null>(null);
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  useEffect(() => {
+    const { id } = useItemFocus.getState();
+    if (!id || Date.now() - at > 5000) return;
+    useItemFocus.setState({ id: null });
+    const rowId = rowsRef.current.find((r) => r.ids.includes(id))?.id;
+    if (!rowId) return;
+    setFlash(rowId);
+    // the drawer may still be sliding in: wait a frame, then scroll the row into view
+    requestAnimationFrame(() =>
+      document.querySelector(`[data-row-id="${CSS.escape(rowId)}"]`)?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }),
+    );
+  }, [at]);
+  // the flash fades after a moment (its own effect, so re-running the one above can't cancel it)
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 2200);
+    return () => clearTimeout(t);
+  }, [flash, at]);
+  return flash;
+}
+
+/** Click on a row's empty space (not a field / button) → show its marks on the drawing. */
+function rowClick(r: ItemRow) {
+  return (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('input,textarea,select,button,label,a')) return;
+    goTo(r);
+  };
+}
+
 export default function ItemsPanel({ headerActions }: { onHide?: () => void; headerActions?: ReactNode }) {
   const measurements = useViewer((s) => persistentMeasurements(s.measurements));
   const calibrations = useViewer((s) => s.calibrations);
@@ -261,6 +316,8 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
     [measurements],
   );
   const rowsCount = table.groups.reduce((a, g) => a + g.rows.length, 0);
+  const flashId = useFlashRow(table.groups.flatMap((g) => g.rows));
+  const selectedId = useViewer((s) => s.selectedId);
 
   return (
     <section
@@ -317,7 +374,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
           <table className="w-full min-w-[54rem] border-collapse text-[13px]">
             <thead className="sticky top-0 z-10 bg-slate-900 text-[11px] text-slate-400">
               <tr>
-                {['שם פריט', 'קטגוריה', 'מערכת', 'רוחב (ס״מ)', 'גובה (ס״מ)', 'מ״ר', 'כמות', 'מידע נוסף', ''].map((h, i) => (
+                {['שם פריט', 'קטגוריה', 'מערכת', 'רוחב (ס״מ)', 'גובה (ס״מ)', 'מ״ר', 'כמות', 'תיאור', ''].map((h, i) => (
                   <th key={i} className={`border-b border-slate-700 px-1.5 py-1 text-start font-semibold ${i === 0 ? 'sticky right-0 z-20 bg-slate-900 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.6)]' : ''}`}>
                     {h}
                   </th>
@@ -327,7 +384,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
             {table.groups.map((g) => (
               <tbody key={g.key} data-testid="items-group">
                 {g.rows.map((r) => (
-                  <tr key={r.id} className="border-b border-slate-700/60 align-top" data-testid="items-row">
+                  <tr key={r.id} data-row-id={r.id} onClick={rowClick(r)} title="לחיצה על השורה מציגה את הפריט בשרטוט" className={`cursor-pointer border-b border-slate-700/60 align-top transition-colors duration-500 hover:bg-slate-700/30 ${flashId === r.id ? 'item-flash' : selectedId && r.ids.includes(selectedId) ? 'item-current' : ''}`} data-testid="items-row">
                     <td className="sticky right-0 z-[5] w-[15%] bg-slate-800 p-1 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.6)]"><div className="flex items-start gap-1"><ColorSwatch ids={r.ids} color={r.color} /><Cell ids={r.ids} field="itemName" value={r.name} custom={r.custom.name} label="שם פריט" /></div></td>
                     <td className="w-[12%] p-1"><MeasurementCategorySelect id={r.id} ids={r.ids} value={r.categoryKey} /></td>
                     <td className="w-[12%] p-1"><Cell ids={r.ids} field="system" value={r.system} custom={!!r.system} label="מערכת" /></td>
@@ -335,7 +392,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
                     <td className="w-[8%] p-1"><Cell ids={r.ids} field="heightText" value={r.height} custom={r.custom.height} label="גובה" className="text-center" dir="ltr" /></td>
                     <td className="w-[8%] p-1 pt-2 text-center font-mono tabular-nums text-slate-300" data-testid="item-m2">{formatM2(r.m2) || '—'}</td>
                     <td className="w-[10%] p-1"><QtyCell r={r} className="text-center" /></td>
-                    <td className="p-1"><Cell ids={r.ids} field="extra" value={r.extra} custom={r.custom.extra} label="מידע נוסף" multiline /></td>
+                    <td className="p-1"><Cell ids={r.ids} field="extra" value={r.extra} custom={r.custom.extra} label="תיאור" multiline /></td>
                     <td className="w-px p-1"><RowActions r={r} /></td>
                   </tr>
                 ))}
@@ -356,7 +413,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
             {table.groups.map((g) => (
               <div key={g.key} data-testid="items-group">
                 {g.rows.map((r) => (
-                  <div key={r.id} className="mb-2 space-y-1 rounded-lg border border-slate-700 bg-slate-900/40 p-2" data-testid="items-row">
+                  <div key={r.id} data-row-id={r.id} onClick={rowClick(r)} className={`mb-2 cursor-pointer space-y-1 rounded-lg border border-slate-700 bg-slate-900/40 p-2 transition-colors duration-500 ${flashId === r.id ? 'item-flash' : selectedId && r.ids.includes(selectedId) ? 'item-current' : ''}`} data-testid="items-row">
                     <div className="flex items-center gap-1">
                       <ColorSwatch ids={r.ids} color={r.color} />
                       <Cell ids={r.ids} field="itemName" value={r.name} custom={r.custom.name} label="שם פריט" className="font-semibold" />
@@ -374,7 +431,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
                         שטח: <span className="font-mono tabular-nums text-slate-200">{formatM2(r.m2)} מ״ר</span>
                       </div>
                     ) : null}
-                    <Cell ids={r.ids} field="extra" value={r.extra} custom={r.custom.extra} label="מידע נוסף" multiline />
+                    <Cell ids={r.ids} field="extra" value={r.extra} custom={r.custom.extra} label="תיאור" multiline />
                   </div>
                 ))}
                 <div className="flex items-center justify-between rounded-lg bg-slate-900/80 px-2 py-1.5 text-xs font-semibold text-sky-200" data-testid="items-subtotal">

@@ -38,7 +38,8 @@ import {
 import { ViewportController } from './viewer/Viewport';
 import { PageLayers } from './viewer/TileLayer';
 import { LINK_COLOR, MARKER_R, MeasureOverlay, OVERLAY_WARN_COLOR, type LiveOverride } from './viewer/MeasureOverlay';
-import { emitSettled, emitZoom, registerViewer, takePendingFocus } from './viewer/commands';
+import { emitSettled, emitZoom, goToPageKeepingView, registerViewer, takeKeepView, takePendingFocus, takePendingReveal } from './viewer/commands';
+import { focusItemRow } from '../state/itemFocus';
 import { TextHighlights } from './text/TextHighlights';
 import { CompareHighlights } from '../compare/CompareHighlights';
 import { FormaLayers } from '../compare/FormaLayers';
@@ -341,6 +342,8 @@ export default function ViewerCanvas() {
     /** Markup under the mouse (pan tool cursor + note hover bubble). */
     let hoverId: string | null = null;
     let lastMarkupClick: { t: number; id: string } | null = null;
+    /** Last plain click on a takeoff mark (double-click → its row in the items table). */
+    let lastItemClick: { t: number; id: string } | null = null;
     // ---- edit-text / signature tools ----
     /** Text layer of the current page (edit-text tool); items null while loading. */
     let pageText: { page: number; items: TextItem[] | null } = { page: 0, items: null };
@@ -440,6 +443,7 @@ export default function ViewerCanvas() {
       zoomOut: () => vp.zoomBy(1 / ZOOM_STEP),
       zoomToScale: (z) => vp.zoomToAnimated(z),
       zoomToRect: (r) => vp.zoomToRect(r),
+      revealRect: (r) => vp.showRect(r),
       screenToPage: (cx, cy) => {
         const r = container.getBoundingClientRect();
         return vp.toPage(cx - r.left, cy - r.top);
@@ -951,16 +955,37 @@ export default function ViewerCanvas() {
           s.selectCalibration(s.currentPage);
           return;
         }
-        // Shift+click on a count marker picks / unpicks that single marker (to copy it to other floors).
-        if (edit && shift && hit && hitKind === 'count') {
+        // Shift/Ctrl+click on a count marker picks / unpicks that single marker (to copy it to other floors).
+        const additive = shift || ctrl;
+        if (edit && additive && hit && hitKind === 'count') {
           const idx = nearestVertex(raw, hit.points, MARKER_PX / vp.zoom);
           if (idx >= 0) {
             useMarkerClip.getState().toggleMarker(hit.id, idx);
             return;
           }
         }
-        if (!shift) useMarkerClip.getState().clearSelection();
-        s.select(hit ? hit.id : null);
+        // Shift/Ctrl+click on a shape adds it to (or removes it from) the selection; the shape that
+        // was selected with a plain click joins too, so click A, Ctrl+click B picks both.
+        if (edit && additive && hit) {
+          const c = useMarkerClip.getState();
+          const prev = s.selectedId && s.selectedId !== hit.id ? s.measurements.find((m) => m.id === s.selectedId && m.page === s.currentPage) : undefined;
+          if (prev && kindOf(prev) !== 'count' && !c.whole.includes(prev.id)) c.addToSelection({}, [prev.id]);
+          c.toggleWhole(hit.id);
+          s.select(useMarkerClip.getState().whole.includes(hit.id) ? hit.id : null);
+          return;
+        }
+        if (!additive) useMarkerClip.getState().clearSelection();
+        // Double-click on a mark (or an area's name circle) → open its row in the items table.
+        const target = hit ?? (edit ? labelHit(raw) : undefined);
+        const now = performance.now();
+        if (edit && target && lastItemClick?.id === target.id && now - lastItemClick.t < DBL_MS) {
+          lastItemClick = null;
+          s.select(target.id);
+          focusItemRow(target.id);
+          return;
+        }
+        lastItemClick = target ? { t: now, id: target.id } : null;
+        s.select(target ? target.id : null);
         if (!hit && s.selectedCalibration != null) s.selectCalibration(null);
         return;
       }
@@ -1316,7 +1341,7 @@ export default function ViewerCanvas() {
           return;
         }
       }
-      if (!space && s.tool === 'pan' && !e.shiftKey && e.button === 0 && useUi.getState().editMode) {
+      if (!space && s.tool === 'pan' && !e.shiftKey && !e.ctrlKey && !e.metaKey && e.button === 0 && useUi.getState().editMode) {
         const pp = vp.toPage(q.x, q.y);
         const threshold = e.pointerType === 'touch' ? DRAG_PX_TOUCH : DRAG_PX_MOUSE;
         // Grab the selection (box / Shift+click / just pasted) → move it all together.
@@ -1336,8 +1361,8 @@ export default function ViewerCanvas() {
           return;
         }
       }
-      if (!space && s.tool === 'pan' && e.shiftKey && e.button === 0 && useUi.getState().editMode) {
-        // Shift + drag: selection box (adds to the selection). A Shift+click without moving still
+      if (!space && s.tool === 'pan' && (e.shiftKey || e.ctrlKey || e.metaKey) && e.button === 0 && useUi.getState().editMode) {
+        // Shift/Ctrl + drag: selection box (adds to the selection). A Shift+click without moving still
         // picks / unpicks one count marker (see click()).
         gesture = { kind: 'marquee', id: e.pointerId, sx: q.x, sy: q.y, moved: false, threshold: e.pointerType === 'touch' ? DRAG_PX_TOUCH : DRAG_PX_MOUSE };
         updateCursor();
@@ -1729,7 +1754,10 @@ export default function ViewerCanvas() {
           return;
         }
         const step = wheelPager.push(dy, performance.now());
-        if (step) st().setPage(st().currentPage + step);
+        if (step) {
+          const s = st();
+          goToPageKeepingView(s.currentPage + step, s.setPage, s.numPages, s.currentPage);
+        }
       }
     };
 
@@ -1930,6 +1958,7 @@ export default function ViewerCanvas() {
   const pageSizesRef = useRef(pageSizes);
   pageSizesRef.current = pageSizes;
   const layoutKey = useLayoutEpoch(docs, fileName, numPages);
+  const prevPage = useRef(0);
   useEffect(() => {
     const layers = layersRef.current;
     setOverride(null);
@@ -1939,10 +1968,19 @@ export default function ViewerCanvas() {
       vp.setPageSize(0, 0);
       return;
     }
+    // Wheel / PageUp / PageDown / prev-next: same zoom and spot as on the previous page (scaled
+    // when the sheets differ in size), so moving floor to floor needs no zooming in again.
+    const keep = takeKeepView(currentPage) && prevPage.current !== currentPage ? vp.viewState() : null;
+    prevPage.current = currentPage;
     vp.setPageSize(pw, ph);
-    vp.fit(false);
+    if (keep && !keep.fitted && keep.pw > 0 && keep.ph > 0) {
+      const k = pw / keep.pw;
+      vp.centerOn(keep.zoom / k, keep.cx * k, keep.cy * (ph / keep.ph));
+    } else vp.fit(false);
     const focus = takePendingFocus(currentPage); // text-search result on another page
     if (focus) vp.zoomToRect(focus, false);
+    const reveal = takePendingReveal(currentPage); // items table → its items on another page
+    if (reveal) vp.showRect(reveal, false);
     layers.setPage(layoutKey, currentPage, { width: pw, height: ph }, pageSizesRef.current);
   }, [vp, layoutKey, currentPage, pw, ph]);
 
