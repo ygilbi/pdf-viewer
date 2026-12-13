@@ -1,4 +1,5 @@
 import type { AreaMeasurement, Calibration, Category } from './types';
+import { UNIT_SUFFIX, cmTextTo } from './units';
 import {
   DEFAULT_CATEGORIES,
   UNCATEGORIZED_LABEL,
@@ -20,6 +21,27 @@ import {
  * Every column except the category is free text; an empty field shows the automatic value.
  */
 export const ITEM_COLUMNS = ['שם פריט', 'קטגוריה', 'מערכת', 'רוחב (ס״מ)', 'גובה (ס״מ)', 'מ״ר', 'כמות', 'תיאור'] as const;
+
+/** Unit of the width / height columns in the exports (the display setting; centimetres by default). */
+export type SizeUnit = 'mm' | 'cm' | 'm';
+
+/** Items table headers with width / height in `u`. */
+export function itemColumns(u: SizeUnit = 'cm'): string[] {
+  if (u === 'cm') return [...ITEM_COLUMNS];
+  const c: string[] = [...ITEM_COLUMNS];
+  c[3] = `רוחב (${UNIT_SUFFIX[u]})`;
+  c[4] = `גובה (${UNIT_SUFFIX[u]})`;
+  return c;
+}
+
+/** The table with width / height texts converted from centimetres to `u` (free text is kept). */
+export function tableInUnit(t: ItemTable, u: SizeUnit = 'cm'): ItemTable {
+  if (u === 'cm') return t;
+  return {
+    ...t,
+    groups: t.groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, width: cmTextTo(r.width, u), height: cmTextTo(r.height, u) })) })),
+  };
+}
 
 export type ItemUnit = 'יח׳' | 'מ״ר' | 'מ׳';
 
@@ -352,9 +374,10 @@ export function mergeSameItems(rows: ItemRow[]): ItemRow[] {
  * The items table as text rows. With `floors` (the export knows the open files and their page
  * names), a last column says where each item is — see core/pageNames floorsText.
  */
-export function itemTableRows(t: ItemTable, floors?: { header: string; text(r: ItemRow): string }): string[][] {
+export function itemTableRows(table: ItemTable, floors?: { header: string; text(r: ItemRow): string }, u: SizeUnit = 'cm'): string[][] {
+  const t = tableInUnit(table, u);
   const add = (row: string[], v: string) => (floors ? [...row, v] : row);
-  const out: string[][] = [add([...ITEM_COLUMNS], floors?.header ?? '')];
+  const out: string[][] = [add(itemColumns(u), floors?.header ?? '')];
   for (const g of t.groups) {
     for (const r of g.rows) out.push(add([r.name, r.categoryName, r.system, r.width, r.height, formatM2(r.m2), r.qtyText, r.extra], floors ? floors.text(r) : ''));
     out.push(add([`סה״כ ${g.name}`, g.name, '', '', '', formatM2(g.subtotal.m2), formatQtySubtotal(g.subtotal), ''], ''));

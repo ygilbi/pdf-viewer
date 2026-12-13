@@ -5,13 +5,16 @@
  */
 import type { Workbook, Worksheet, Fill } from 'exceljs';
 import type { FloorMatrix } from '../core/floorMatrix';
-import { ITEM_COLUMNS, type ItemRow, type ItemSubtotal, type ItemTable, type ItemUnit } from '../core/itemTable';
+import { metersTo } from '../core/units';
+import { itemColumns, tableInUnit, type SizeUnit, type ItemRow, type ItemSubtotal, type ItemTable, type ItemUnit } from '../core/itemTable';
 
 export interface XlsxInput {
   /** טבלת פריטים for the selected pages (sheet omitted when absent). */
   items?: ItemTable;
   /** Where each item is ("קומת קרקע: 3; קומה א: 2") — adds column J "קומות / עמודים". */
   floors?: { header: string; text(r: ItemRow): string };
+  /** Width / height unit of the items sheet (the display setting; centimetres by default). */
+  sizeUnit?: SizeUnit;
   /** תכלול: items × floors (sheet omitted when absent). */
   matrix?: FloorMatrix;
   /** Notes / text markup: [no, kind, label, category, page, text]. */
@@ -52,7 +55,10 @@ const round6 = (v: number) => Math.round(v * 1e6) / 1e6;
  * the category's m² subtotal (as in buildItemTable): a constant added to the SUMIF, or a plain
  * value when the category has no m² rows.
  */
-function itemsSheet(wb: Workbook, input: XlsxInput, table: ItemTable) {
+function itemsSheet(wb: Workbook, input: XlsxInput, cmTable: ItemTable) {
+  const su = input.sizeUnit ?? 'cm';
+  const table = tableInUnit(cmTable, su);
+  const dimFmt = su === 'mm' ? '0' : su === 'm' ? '0.00#' : '0.#';
   const COLS = input.floors ? 10 : 9;
   const lastCol = L(COLS);
   const ws = wb.addWorksheet('טבלת פריטים', {
@@ -72,7 +78,7 @@ function itemsSheet(wb: Workbook, input: XlsxInput, table: ItemTable) {
   meta.alignment = { horizontal: 'right' };
 
   const head = ws.getRow(ITEMS_HEADER_ROW);
-  const [cName, cCat, cSys, cW, cH, cM2, cQty, cExtra] = ITEM_COLUMNS;
+  const [cName, cCat, cSys, cW, cH, cM2, cQty, cExtra] = itemColumns(su);
   head.values = [cName, cCat, cSys, cW, cH, cM2, cQty, 'יחידה', cExtra, ...(input.floors ? [input.floors.header] : [])];
   head.font = { bold: true };
   head.height = 22;
@@ -108,15 +114,15 @@ function itemsSheet(wb: Workbook, input: XlsxInput, table: ItemTable) {
       row.getCell(IC.name).value = it.name || null;
       row.getCell(IC.cat).value = it.categoryName || null;
       row.getCell(IC.sys).value = it.system || null;
-      // Width / height in cm: numbers when numeric, else the typed text.
+      // Width / height in the size unit (cm by default): numbers when numeric, else the typed text.
       const dim = (meters: number | null, text: string, col: number) => {
         const c = row.getCell(col);
         if (/^\s*\d+(?:[.,]\d+)?\s*$/.test(text)) {
           c.value = Number(text.trim().replace(',', '.'));
-          c.numFmt = '0.#';
+          c.numFmt = dimFmt;
         } else if (!text && meters != null) {
-          c.value = Math.round(meters * 1000) / 10;
-          c.numFmt = '0.#';
+          c.value = su === 'cm' ? Math.round(meters * 1000) / 10 : metersTo(meters, su);
+          c.numFmt = dimFmt;
         } else c.value = text || null;
       };
       dim(it.widthM, it.width, IC.w);

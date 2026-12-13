@@ -11,7 +11,7 @@ import {
   type MeasurementSummary,
 } from '../core/measurementEngine';
 import { BLACK, GREY, drawShaped, ellipsize, hexColor, shape, wrapCell, wrapText, type FontPair } from './pdfCommon';
-import { ITEM_COLUMNS, formatM2, formatQtySubtotal, type ItemTable } from '../core/itemTable';
+import { itemColumns, tableInUnit, formatM2, formatQtySubtotal, type ItemTable } from '../core/itemTable';
 import type { PdfBuildInput } from './types';
 
 const W = 595.28;
@@ -265,7 +265,8 @@ export function writeSummary(
  * קטגוריה · מערכת · רוחב · גובה · מ״ר · כמות · תיאור; each category's rows followed by a bold, tinted
  * subtotal row; a grand total when there is more than one category.
  */
-export function writeItems(doc: PDFDocument, fonts: FontPair, input: PdfBuildInput, table: ItemTable) {
+export function writeItems(doc: PDFDocument, fonts: FontPair, input: PdfBuildInput, cmTable: ItemTable) {
+  const table = tableInUnit(cmTable, input.sizeUnit ?? 'cm');
   const w = new Writer(doc, fonts, `טבלת פריטים — ${input.title}`);
   const docName = new Map(input.docs.map((d) => [d.id, d.name]));
   w.title('טבלת פריטים', 16);
@@ -278,7 +279,7 @@ export function writeItems(doc: PDFDocument, fonts: FontPair, input: PdfBuildInp
     return;
   }
 
-  const [cName, cCat, cSys, cW, cH, cM2, cQty, cExtra] = ITEM_COLUMNS;
+  const [cName, cCat, cSys, cW, cH, cM2, cQty, cExtra] = itemColumns(input.sizeUnit ?? 'cm');
   const cols: Col[] = [
     { title: cName, width: 100 },
     { title: cCat, width: 64 },

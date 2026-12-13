@@ -15,7 +15,7 @@ import {
   takeoffOnly,
 } from '../core/measurementEngine';
 import type { CsvOptions } from './types';
-import { buildItemTable, isItem, itemTableRows } from '../core/itemTable';
+import { buildItemTable, isItem, itemTableRows, type SizeUnit } from '../core/itemTable';
 
 function csvCell(v: string): string {
   return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
@@ -57,13 +57,14 @@ export function itemsCsvRows(
   pages: Iterable<number>,
   o: Pick<CsvOptions, 'kinds' | 'categories'>,
   docs?: readonly WorkspaceDoc[],
+  sizeUnit: SizeUnit = 'cm',
 ): string[][] {
   const pageSet = new Set(pages);
   const cats = o.categories ? new Set(o.categories) : null;
   const input = takeoffOnly(measurements.filter((m) => pageSet.has(m.page))).filter(
     (m) => !isItem(m) || ((o.kinds as string[]).includes(kindOf(m)) && (!cats || cats.has(categoryKey(m)))),
   );
-  return itemTableRows(buildItemTable(input, calibrations, categories), docs ? { header: FLOORS_COLUMN, text: (r) => floorsText(docs, r.byPage) } : undefined);
+  return itemTableRows(buildItemTable(input, calibrations, categories), docs ? { header: FLOORS_COLUMN, text: (r) => floorsText(docs, r.byPage) } : undefined, sizeUnit);
 }
 
 export function buildExportCsv(
@@ -74,6 +75,8 @@ export function buildExportCsv(
   o: CsvOptions,
   /** The open files: adds the "קומות / עמודים" column (page names) to the items table. */
   docs?: readonly WorkspaceDoc[],
+  /** Width / height unit of the items table (the display setting). */
+  sizeUnit: SizeUnit = 'cm',
 ): string {
   const set = selectCsvMeasurements(measurements, pages, o);
   const rows = buildMeasurementRows(set, calibrations, categories);
@@ -89,7 +92,7 @@ export function buildExportCsv(
   const notes = rows.slice(1 + nRows + nCats + 5);
   const sections = o.rows || o.categoryTotals || o.totals || o.notes;
   const out = [
-    ...(o.items ? itemsCsvRows(measurements, calibrations, categories, pages, o, docs) : []),
+    ...(o.items ? itemsCsvRows(measurements, calibrations, categories, pages, o, docs, sizeUnit) : []),
     ...(o.items && sections ? [[]] : []), // blank line between the two tables
     ...(o.items && !sections ? [] : header),
     ...(o.rows ? body : []),

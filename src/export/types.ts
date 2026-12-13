@@ -83,6 +83,8 @@ export interface PdfBuildInput {
   dateText?: string;
   /** Page names ("קומת קרקע") or "עמ׳ N" per global page, for the notes report. */
   pageLabels?: Record<number, string>;
+  /** Width / height unit of the items table (the display setting; centimetres by default). */
+  sizeUnit?: 'mm' | 'cm' | 'm';
 }
 
 export type ProgressStage = 'load' | 'pages' | 'summary' | 'save';

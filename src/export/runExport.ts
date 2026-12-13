@@ -9,6 +9,8 @@ import regularFontUrl from './fonts/Alef-Regular.ttf?url';
 import boldFontUrl from './fonts/Alef-Bold.ttf?url';
 import { useViewer } from '../state/store';
 import { displayOrder } from '../state/pageOrder';
+import { useUnits } from '../state/units';
+import { sizeUnit } from '../core/units';
 import { buildFloorMatrix } from '../core/floorMatrix';
 import { downloadBlob } from '../components/ui/util';
 import { buildExportCsv } from './csvExport';
@@ -158,13 +160,15 @@ export function startExport(req: ExportRequest, onProgress: ProgressCb = () => {
     // View-mode quick checks (temp) are never exported.
     const measurements = persistentMeasurements(s.measurements);
     const docs = s.docs;
+    // item width / height in the exports follow the display unit (settings); ALOO / Gilboa stay in metres
+    const su = sizeUnit(useUnits.getState().unit);
     // PDF: pages in the pages panel's display order (dragged there, or the tab order).
     const pages = pageSpecs(docs, req.pages, req.format === 'pdf' ? displayOrder() : undefined);
     if (!pages.length) throw new Error('לא נבחרו דפים לייצוא');
     let blob: Blob;
     if (req.format === 'csv') {
       onProgress(0.5, 'יוצר CSV');
-      const csv = buildExportCsv(measurements, s.calibrations, s.categories, req.pages, req.csv, docs);
+      const csv = buildExportCsv(measurements, s.calibrations, s.categories, req.pages, req.csv, docs, su);
       blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     } else if (req.format === 'xlsx') {
       onProgress(0.2, 'טוען רכיב Excel');
@@ -181,6 +185,7 @@ export function startExport(req: ExportRequest, onProgress: ProgressCb = () => {
         });
       const items = buildItemTable(onPages, s.calibrations, s.categories);
       const out = await buildXlsx({
+        sizeUnit: su,
         items,
         floors: { header: FLOORS_COLUMN, text: (r) => floorsText(docs, r.byPage) },
         matrix: buildFloorMatrix(items, (p) => {
@@ -205,6 +210,7 @@ export function startExport(req: ExportRequest, onProgress: ProgressCb = () => {
       const bytes: Record<string, ArrayBuffer> = {};
       if (req.pdf.drawings) usedDocs.forEach((d, i) => (bytes[d.id] = buffers[i] as ArrayBuffer));
       const input: PdfBuildInput = {
+        sizeUnit: su,
         docs: docs.map((d) => ({ id: d.id, name: d.name })),
         bytes,
         pages,
