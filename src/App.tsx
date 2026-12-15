@@ -1,4 +1,6 @@
 import { AboutDialog } from './pwa/AboutDialog';
+import { FileMenu } from './replace/FileMenu';
+import { ReplaceDialog } from './replace/ReplaceDialog';
 import { getDesktop } from './desktop/bridge';
 import { initUnsavedGuard } from './project/dirty';
 import { saveProjectFile } from './export/saveAs';
@@ -305,6 +307,8 @@ function Workspace() {
       <DefaultAppPrompt />
       <UpdateToast />
       <AboutDialog />
+      <FileMenu />
+      <ReplaceDialog />
       <AppSettings />
       <PdfToolsDialog />
       <CrashReportCard />

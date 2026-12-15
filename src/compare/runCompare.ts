@@ -126,7 +126,7 @@ async function grayPair(o: WorkspaceDoc, n: WorkspaceDoc, oldLocal: number, newL
 }
 
 /** Page pairs: in order when the page counts match, else by content (inserted / deleted sheets). */
-async function pairPagesOf(o: WorkspaceDoc, n: WorkspaceDoc, alive: () => boolean, onProgress: (done: number, total: number) => void): Promise<PagePairing> {
+export async function pairPagesOf(o: WorkspaceDoc, n: WorkspaceDoc, alive: () => boolean, onProgress: (done: number, total: number) => void): Promise<PagePairing> {
   if (o.numPages === n.numPages) {
     return { pairs: Array.from({ length: n.numPages }, (_, i) => [i + 1, i + 1] as [number, number]), added: [], removed: [] };
   }

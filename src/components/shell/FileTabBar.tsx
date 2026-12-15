@@ -1,6 +1,7 @@
 import { scrollWithin } from '../ui/scrollWithin';
 import { useEffect, useRef, useState } from 'react';
 import { useViewer } from '../../state/store';
+import { FileMenuButton, openFileMenu } from '../../replace/FileMenu';
 import { goToPageKeepingView } from '../viewer/commands';
 import { useFileQueue } from '../../state/fileQueue';
 import { activeDocId, appendedDocIds, cycleDoc, pageForTab, pruneLastPages, rememberPage, type LastPages } from '../../state/docTabs';
@@ -10,6 +11,7 @@ import { IconFilePdf, IconX } from '../ui/icons';
 import type { WorkspaceDoc } from '../../core/types';
 import { persistentMeasurements } from '../../core/tempMeasurements';
 import { useCompactLayout } from './layout';
+import { useReplace } from '../../replace/replaceFlow';
 import { moveTabTo, nudgeTab, orderedDocs, useOrderedDocs } from '../../state/tabOrder';
 
 /** Height of the tab bar (Tailwind h-9); the viewer region starts below it. */
@@ -85,7 +87,10 @@ interface Confirm {
  */
 export function FileTabBar() {
   useTabKeys();
-  const docs = useOrderedDocs();
+  const tempId = useReplace((r) => (r.phase === 'idle' ? null : r.newId));
+  const allDocs = useOrderedDocs();
+  // The updated file being matched in the replace dialog is not a tab of its own.
+  const docs = tempId ? allDocs.filter((d) => d.id !== tempId) : allDocs;
   const [drag, setDrag] = useState<{ id: string; over: string | null; after: boolean } | null>(null);
   const currentPage = useViewer((s) => s.currentPage);
   const queued = useFileQueue((s) => s.items);
@@ -218,6 +223,10 @@ export function FileTabBar() {
               onMouseDown={(e) => {
                 if (e.button === 1) e.preventDefault(); // no autoscroll cursor
               }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                openFileMenu(doc.id, e.clientX, e.clientY);
+              }}
               onAuxClick={(e) => {
                 if (e.button === 1) {
                   e.preventDefault();
@@ -244,6 +253,7 @@ export function FileTabBar() {
               >
                 {doc.numPages}
               </span>
+              <FileMenuButton docId={doc.id} className={active ? '' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'} />
               <button
                 type="button"
                 data-testid="file-tab-close"

@@ -8,6 +8,7 @@ import { persistentMeasurements } from '../core/tempMeasurements';
 import { useShallow } from 'zustand/react/shallow';
 import { pageChanges, useCompare } from '../compare/compareStore';
 import { goToPageKeepingView } from './viewer/commands';
+import { FileMenuButton } from '../replace/FileMenu';
 import { movePageTo, resetPageOrder, useDisplayOrder, usePageOrder } from '../state/pageOrder';
 
 // ---------------------------------------------------------------------------
@@ -425,6 +426,7 @@ function FileHeader({
             {doc.name}
           </button>
           <span className="shrink-0 tabular-nums text-slate-400">{doc.numPages}</span>
+          <FileMenuButton docId={doc.id} className="px-1.5 py-0.5" />
           <button
             type="button"
             onClick={onAskRemove}

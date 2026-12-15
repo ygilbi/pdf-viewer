@@ -292,6 +292,15 @@ export function detachDoc(docId: string) {
 }
 
 /**
+ * Start saving `docId` under `fingerprint` WITHOUT restoring a stored record — its data is already
+ * in the store (a drawing file replaced by a newer version keeps the work of the old one).
+ */
+export function trackDocument(docId: string, fingerprint: string, fileName: string): void {
+  tracked.set(docId, { fingerprint, fileName, hadRecord: true, lastSig: '' });
+  scheduleSave();
+}
+
+/**
  * Look up the stored record for `fingerprint`, hydrate the store with it
  * (mapped from the file's local pages to its global pages in the workspace)
  * and start auto-saving it. `docId` defaults to the first open file (the
