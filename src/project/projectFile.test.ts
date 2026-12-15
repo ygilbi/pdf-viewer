@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildManifest, isProjectFile, packProject, unpackProject } from './projectFile';
+import { attachPrevious, buildManifest, isProjectFile, packProject, unpackProject } from './projectFile';
 import type { AreaMeasurement, WorkspaceDoc } from '../core/types';
 
 const docs: WorkspaceDoc[] = [
@@ -40,6 +40,20 @@ describe('project file', () => {
     const pdf = new TextEncoder().encode('%PDF-1').buffer;
     const back = await unpackProject(await (await packProject(m, [pdf, pdf])).arrayBuffer());
     expect(back.manifest.pageOrder).toEqual([[1, 1], [0, 2], [0, 1]]);
+  });
+  it('keeps a file\'s previous version (PDF + its work) and brings it back', async () => {
+    const m = buildManifest(docs, ms, {}, [], 'T');
+    const prevPdf = new TextEncoder().encode('%PDF-1 old plans').buffer;
+    const extra = attachPrevious(m, [undefined, { name: 'קרקע ישן.pdf', pdf: prevPdf, measurements: [ms[0]], calibrations: { 1: cal }, pageNames: { 1: 'קרקע' } }]);
+    expect(Object.keys(extra)).toEqual(['files/2.previous.pdf']);
+    const pdf = new TextEncoder().encode('%PDF-1').buffer;
+    const back = await unpackProject(await (await packProject(m, [pdf, pdf], extra)).arrayBuffer());
+    expect(back.previous[0]).toBeUndefined();
+    expect(back.previous[1]!.file.name).toBe('קרקע ישן.pdf');
+    expect(new TextDecoder().decode(await back.previous[1]!.file.arrayBuffer())).toBe('%PDF-1 old plans');
+    expect(back.previous[1]!.data.measurements.map((x) => x.id)).toEqual(['m1']);
+    expect(back.previous[1]!.data.calibrations).toEqual({ 1: cal });
+    expect(back.previous[1]!.data.pageNames).toEqual({ 1: 'קרקע' });
   });
   it('rejects files that are not projects', async () => {
     await expect(unpackProject(new TextEncoder().encode('not a zip').buffer)).rejects.toThrow('אינו קובץ פרויקט');

@@ -6,7 +6,8 @@ import { docBytes } from '../export/sources';
 import { downloadBlob } from '../components/ui/util';
 import { fingerprintFile, readStoredRecord, writeStoredRecord } from '../state/persistence';
 import { persistentMeasurements } from '../core/tempMeasurements';
-import { PROJECT_EXT, PROJECT_MIME, buildManifest, packProject, unpackProject } from './projectFile';
+import { PROJECT_EXT, PROJECT_MIME, attachPrevious, buildManifest, packProject, unpackProject } from './projectFile';
+import { getPrevious, rememberPrevious } from '../replace/versions';
 import { getDesktop } from '../desktop/bridge';
 import { getEditVersion } from '../state/history';
 import { markSaved } from './dirty';
@@ -66,7 +67,14 @@ export async function saveProject(
   onProgress('אוסף את הקבצים…');
   const pdfs = await Promise.all(docs.map((d) => docBytes(d.id)));
   onProgress('אורז…');
-  const blob = await packProject(buildManifest(docs, s.measurements, s.calibrations, s.categories, undefined, usePageOrder.getState().keys), pdfs);
+  const manifest = buildManifest(docs, s.measurements, s.calibrations, s.categories, undefined, usePageOrder.getState().keys);
+  // "החלפה בגרסה מעודכנת": the previous version of each file goes along, so compare / revert work after reopening.
+  const prev = await Promise.all(docs.map((d) => getPrevious(d.fingerprint).catch(() => undefined)));
+  const extra = attachPrevious(
+    manifest,
+    prev.map((p) => (p ? { name: p.name, pdf: p.pdf, ...p.data } : undefined)),
+  );
+  const blob = await packProject(manifest, pdfs, extra);
   const saved = (target: SaveTarget | null) => {
     setProjectTarget(fileName, target);
     // edits made while packing stay unsaved
@@ -99,7 +107,7 @@ export async function saveProject(
  * Data already kept on this device for the same PDF is replaced — after asking, when it differs.
  */
 export async function openProject(file: File, addFiles: (files: File[]) => void): Promise<boolean> {
-  const { manifest, files } = await unpackProject(file);
+  const { manifest, files, previous } = await unpackProject(file);
   const fps = await Promise.all(files.map((f) => fingerprintFile(f)));
   const differs: string[] = [];
   for (let i = 0; i < files.length; i++) {
@@ -127,6 +135,8 @@ export async function openProject(file: File, addFiles: (files: File[]) => void)
         categories: manifest.categories,
         ...(d.pageNames ? { pageNames: d.pageNames } : {}),
       });
+      const p = previous[i];
+      if (p) await rememberPrevious(fps[i], files[i].name, p.file, p.data).catch((e) => console.warn('[project] keeping the previous version failed', e));
     }
   } catch (e) {
     console.warn('[project] storing the project data failed', e);

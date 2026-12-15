@@ -24,6 +24,44 @@ export interface ProjectDoc {
   measurements: AreaMeasurement[];
   calibrations: Record<number, Calibration>;
   pageNames?: Record<number, string>;
+  /** The file's previous version (before "החלפה בגרסה מעודכנת") and its work then, LOCAL pages. */
+  previous?: ProjectPrevious;
+}
+
+export interface ProjectPrevious {
+  name: string;
+  file: string;
+  measurements: AreaMeasurement[];
+  calibrations: Record<number, Calibration>;
+  pageNames?: Record<number, string>;
+}
+
+/** A previous version to put in the project, by index of the doc in the manifest. */
+export interface PreviousForProject {
+  name: string;
+  pdf: Blob | ArrayBuffer;
+  measurements: AreaMeasurement[];
+  calibrations: Record<number, Calibration>;
+  pageNames?: Record<number, string>;
+}
+
+/** Adds previous versions to the manifest; returns the extra ZIP entries for their PDFs. */
+export function attachPrevious(manifest: ProjectManifest, previous: readonly (PreviousForProject | undefined)[]): Record<string, Blob | ArrayBuffer> {
+  const extra: Record<string, Blob | ArrayBuffer> = {};
+  manifest.docs.forEach((d, i) => {
+    const p = previous[i];
+    if (!p) return;
+    const file = `files/${i + 1}.previous.pdf`;
+    d.previous = {
+      name: p.name,
+      file,
+      measurements: p.measurements,
+      calibrations: p.calibrations,
+      ...(p.pageNames && Object.keys(p.pageNames).length ? { pageNames: p.pageNames } : {}),
+    };
+    extra[file] = p.pdf;
+  });
+  return extra;
 }
 
 export interface ProjectManifest {
@@ -79,16 +117,19 @@ function orderEntry(docs: readonly WorkspaceDoc[], keys: readonly string[]): { p
   return out.length ? { pageOrder: out } : {};
 }
 
-export async function packProject(manifest: ProjectManifest, pdfs: ArrayBuffer[]): Promise<Blob> {
+export async function packProject(manifest: ProjectManifest, pdfs: ArrayBuffer[], extra: Record<string, Blob | ArrayBuffer> = {}): Promise<Blob> {
   const zip = new JSZip();
   zip.file('project.json', JSON.stringify(manifest));
   manifest.docs.forEach((d, i) => zip.file(d.file, pdfs[i], { compression: 'STORE' })); // PDFs are compressed already
+  for (const [path, data] of Object.entries(extra)) zip.file(path, data, { compression: 'STORE' });
   return zip.generateAsync({ type: 'blob', mimeType: PROJECT_MIME, compression: 'DEFLATE' });
 }
 
 export interface UnpackedProject {
   manifest: ProjectManifest;
   files: File[];
+  /** Previous version of each file (same index as `files`), when the project keeps one. */
+  previous: ({ file: File; data: { measurements: AreaMeasurement[]; calibrations: Record<number, Calibration>; pageNames?: Record<number, string> } } | undefined)[];
 }
 
 /** Reads a project file; throws a Hebrew message when it isn't one. */
@@ -110,6 +151,7 @@ export async function unpackProject(data: Blob | ArrayBuffer): Promise<UnpackedP
   if (m.v !== 1) throw new Error('קובץ הפרויקט נשמר בגרסה חדשה יותר של התוכנה. עדכן את התוכנה ונסה שוב.');
   const files: File[] = [];
   const docs: ProjectDoc[] = [];
+  const previous: UnpackedProject['previous'] = [];
   for (const d of m.docs) {
     const entry = typeof d?.file === 'string' ? zip.file(d.file) : null;
     if (!entry) continue;
@@ -123,6 +165,7 @@ export async function unpackProject(data: Blob | ArrayBuffer): Promise<UnpackedP
       calibrations: d.calibrations && typeof d.calibrations === 'object' ? d.calibrations : {},
       ...(d.pageNames ? { pageNames: d.pageNames } : {}),
     });
+    previous.push(await readPrevious(zip, d.previous));
   }
   if (!files.length) throw new Error('בקובץ הפרויקט אין קובצי PDF');
   // pageOrder indexes m.docs; re-index to the docs kept (entries of skipped files are dropped)
@@ -140,6 +183,21 @@ export async function unpackProject(data: Blob | ArrayBuffer): Promise<UnpackedP
   return {
     manifest: { ...rest, docs, categories: Array.isArray(m.categories) ? m.categories : [], ...(pageOrder.length ? { pageOrder } : {}) },
     files,
+    previous,
+  };
+}
+
+async function readPrevious(zip: JSZip, p: ProjectPrevious | undefined): Promise<UnpackedProject['previous'][number]> {
+  const entry = p && typeof p.file === 'string' ? zip.file(p.file) : null;
+  if (!p || !entry) return undefined;
+  const name = /\.pdf$/i.test(String(p.name)) ? String(p.name) : `${String(p.name || 'file')}.pdf`;
+  return {
+    file: new File([await entry.async('arraybuffer')], name, { type: 'application/pdf' }),
+    data: {
+      measurements: Array.isArray(p.measurements) ? p.measurements : [],
+      calibrations: p.calibrations && typeof p.calibrations === 'object' ? p.calibrations : {},
+      ...(p.pageNames ? { pageNames: sanitizePageNames(p.pageNames, Number.MAX_SAFE_INTEGER) } : {}),
+    },
   };
 }
 
