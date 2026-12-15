@@ -16,6 +16,33 @@ export function openFileMenu(docId: string, x: number, y: number): void {
 }
 const close = () => useFileMenu.setState({ docId: null });
 
+let replaceInput: HTMLInputElement | null = null;
+/** Opens the file picker for the updated version of `docId` (then the matching dialog). */
+export function pickReplacement(docId: string): void {
+  if (!replaceInput) return;
+  replaceInput.dataset.docId = docId;
+  replaceInput.click();
+}
+
+/** The prominent "החלפת גרסה" button (pages panel file header). */
+export function ReplaceVersionButton({ docId, name }: { docId: string; name: string }) {
+  return (
+    <button
+      type="button"
+      data-testid="replace-version-button"
+      title={`החלפת ${name} בגרסה מעודכנת — הסימונים, המדידות ושמות הקומות נשארים`}
+      onClick={(e) => {
+        e.stopPropagation();
+        pickReplacement(docId);
+      }}
+      onMouseDown={(e) => e.stopPropagation()}
+      className="mt-1 flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-md bg-amber-500 px-2 py-1 text-[11px] font-bold text-slate-950 shadow-sm ring-1 ring-amber-300/60 transition-colors hover:bg-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-200"
+    >
+      ⇄ החלפת גרסה
+    </button>
+  );
+}
+
 export function FileMenuButton({ docId, className = '' }: { docId: string; className?: string }) {
   return (
     <button
@@ -65,7 +92,10 @@ export function FileMenu() {
   return (
     <>
       <input
-        ref={input}
+        ref={(el) => {
+          input.current = el;
+          replaceInput = el;
+        }}
         type="file"
         accept="application/pdf,.pdf"
         className="hidden"
@@ -95,9 +125,8 @@ export function FileMenu() {
             data-testid="file-menu-replace"
             className={item}
             onClick={() => {
-              if (input.current) input.current.dataset.docId = doc.id;
               close();
-              input.current?.click();
+              pickReplacement(doc.id);
             }}
           >
             החלפה בגרסה מעודכנת…

@@ -8,7 +8,7 @@ import { persistentMeasurements } from '../core/tempMeasurements';
 import { useShallow } from 'zustand/react/shallow';
 import { pageChanges, useCompare } from '../compare/compareStore';
 import { goToPageKeepingView } from './viewer/commands';
-import { FileMenuButton } from '../replace/FileMenu';
+import { FileMenuButton, ReplaceVersionButton } from '../replace/FileMenu';
 import { movePageTo, resetPageOrder, useDisplayOrder, usePageOrder } from '../state/pageOrder';
 
 // ---------------------------------------------------------------------------
@@ -18,7 +18,7 @@ const THUMB_MAX_W = 140;
 const THUMB_MAX_H = 200;
 const ITEM_PAD = 8; // vertical padding inside a slot (top)
 const LABEL_H = 20; // page-number row under each thumb
-const HEADER_H = 44; // per-file header row
+const HEADER_H = 78; // per-file header: name row + "החלפת גרסה" row
 const FOOTER_H = 64; // pending files + "add" button after the last file (base height)
 const PENDING_ROW_H = 26;
 const OVERSCAN_PX = 400;
@@ -411,10 +411,11 @@ function FileHeader({
       ) : (
         <div
           className={
-            'flex h-9 w-full items-center gap-1 rounded-md border px-1.5 text-[11px] ' +
+            'w-full rounded-md border p-1.5 text-[11px] ' +
             (active ? 'border-sky-700/70 bg-sky-950/50 text-sky-100' : 'border-slate-700 bg-slate-900/60 text-slate-300')
           }
         >
+          <div className="flex items-center gap-1">
           <IconFilePdf size={14} className="shrink-0 text-red-400" />
           <button
             type="button"
@@ -437,6 +438,8 @@ function FileHeader({
           >
             <IconX size={12} />
           </button>
+          </div>
+          <ReplaceVersionButton docId={doc.id} name={doc.name} />
         </div>
       )}
     </div>
