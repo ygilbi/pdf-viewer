@@ -27,8 +27,11 @@ import {
   type PDFImage,
   type PDFPage,
   type RGB,
+  StandardFonts,
+  type PDFFont,
 } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
+import { genericOfFamily } from '../text/fontInfo';
 import type { AreaMeasurement, Category, Point } from '../core/types';
 import {
   DEDUCT_COLOR,
@@ -402,6 +405,33 @@ function drawMarkup(c: Ctx, m: AreaMeasurement, noteNo: number | undefined) {
 }
 
 /** Document edits are part of the sheet (drawn under the takeoff / markup, whatever the markup option). */
+const stdFonts = new WeakMap<PDFDocument, Map<string, Promise<PDFFont>>>();
+
+/**
+ * PDF font for a text edit. Hebrew (or anything outside Latin-1) → the embedded Hebrew font
+ * (regular / bold). Latin text → the standard PDF font closest to the chosen family (Times for
+ * serif families, Courier for monospace, Helvetica otherwise) with its bold / italic variant.
+ * The exact family is not embedded: browsers cannot read the machine's font files.
+ */
+async function textEditPdfFont(out: PDFDocument, c: Ctx, m: AreaMeasurement): Promise<PDFFont> {
+  const t = m.text ?? '';
+  // eslint-disable-next-line no-control-regex
+  if (!m.fontFamily || /[^\u0000-\u00ff]/.test(t)) return m.bold ? c.fonts.bold : c.fonts.regular;
+  const g = genericOfFamily(m.fontFamily);
+  const b = !!m.bold, i = !!m.italic;
+  const name =
+    g === 'serif'
+      ? b && i ? StandardFonts.TimesRomanBoldItalic : b ? StandardFonts.TimesRomanBold : i ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman
+      : g === 'monospace'
+        ? b && i ? StandardFonts.CourierBoldOblique : b ? StandardFonts.CourierBold : i ? StandardFonts.CourierOblique : StandardFonts.Courier
+        : b && i ? StandardFonts.HelveticaBoldOblique : b ? StandardFonts.HelveticaBold : i ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica;
+  let cache = stdFonts.get(out);
+  if (!cache) stdFonts.set(out, (cache = new Map()));
+  let f = cache.get(name);
+  if (!f) cache.set(name, (f = out.embedFont(name)));
+  return f;
+}
+
 export const isDocEdit = (m: { kind?: unknown }) => m.kind === 'textEdit' || m.kind === 'signature';
 
 /**
@@ -414,7 +444,7 @@ async function drawDocEdit(c: Ctx, m: AreaMeasurement, images: Map<string, Promi
   const scaled = { ...m, points: m.points.map((p) => P(c, p)), fontSize: textEditFontSize(m) * c.sy };
   if (m.kind === 'textEdit') {
     const fs = scaled.fontSize;
-    const font = c.fonts.regular;
+    const font = await textEditPdfFont(out, c, m);
     const t = (m.text ?? '').trim() ? (m.text ?? '') : '';
     const sh = t ? shape(font, t, fs, !!m.rtl) : null;
     const cover = textEditCoverRect(scaled, sh ? sh.width : 0);

@@ -211,7 +211,13 @@ export interface AreaMeasurement {
    * original run's text (reference / width estimate; absent for a box drawn on a scan).
    */
   origText?: string;
+  /** 'textEdit' only: font size of the original run (page units) when the edit was made. */
+  origFontSize?: number;
   rtl?: boolean;
+  /** 'textEdit' only: font of the replacement (CSS family; '' / missing = default), weight and slant. */
+  fontFamily?: string;
+  bold?: boolean;
+  italic?: boolean;
   /**
    * 'signature' only: `points` = [image top-left, image bottom-right]; `image` = small PNG data URL
    * (≤ ~60 KB, trimmed); `aspect` = width / height (locked on resize); optional `text` = the date
@@ -321,6 +327,8 @@ export interface TextItem {
   q: [number, number, number, number, number, number];
   /** Right-to-left run (Hebrew / Arabic): `str` is in logical order, so character 0 sits at the quad's far end. */
   rtl?: boolean;
+  /** The run's font (family from the PDF's font name, weight, slant), when known. */
+  font?: { family: string; bold?: boolean; italic?: boolean; generic?: 'serif' | 'sans-serif' | 'monospace' };
 }
 
 /** Extra worker request (handled by its own listener in pdfWorker.ts; not part of WorkerRequest). */

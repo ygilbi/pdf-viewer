@@ -41,6 +41,9 @@ import { LINK_COLOR, MARKER_R, MeasureOverlay, OVERLAY_WARN_COLOR, type LiveOver
 import { emitSettled, emitZoom, registerViewer, stepPage, takeKeepView, takePendingFocus, takePendingReveal } from './viewer/commands';
 import { focusItemRow } from '../state/itemFocus';
 import { TextHighlights } from './text/TextHighlights';
+import { TextSelection } from './text/TextSelection';
+import { useTextSel } from '../text/textSelStore';
+import { boxParts, caretAt, partRects, partsText, rangeParts, type CharPos } from '../text/textSelect';
 import { CompareHighlights } from '../compare/CompareHighlights';
 import { FormaLayers } from '../compare/FormaLayers';
 import { YellowChanges } from '../compare/YellowChanges';
@@ -57,6 +60,10 @@ import {
   resizeLocked,
   signatureBoxAt,
   textEditFromRun,
+  fontFieldsOf,
+  nearestTextRun,
+  runFontSize,
+  rectGap,
 } from '../core/docTools';
 import { createWheelPager } from './viewer/wheelPager';
 import { followLink } from '../state/linkHistory';
@@ -120,6 +127,8 @@ type Gesture =
   /** Left button down in a drawing tool: becomes a click, or a pan once it moves. */
   | { kind: 'pending'; id: number; sx: number; sy: number; threshold: number }
   | { kind: 'pan'; id: number; lx: number; ly: number; sx: number; sy: number; moved: boolean; clickOnUp: boolean }
+  /** Hand tool, mouse left button: select the PDF's text (from a character, or a box from empty paper); a click stays a click. */
+  | { kind: 'textsel'; id: number; sx: number; sy: number; p0: Point; anchor: CharPos | null; moved: boolean }
   | { kind: 'vertex'; id: number; mid: string; index: number; points: Point[] }
   /** Drag-to-draw markup (rect / cloud / arrow / pen / highlight). */
   /** `anchor` (pen): index where the current Shift-held straight segment starts. */
@@ -136,6 +145,25 @@ type Gesture =
   | { kind: 'group'; id: number; sx: number; sy: number; moved: boolean; threshold: number; patch: LiveOverride | null }
   /** Dragging an area's name circle. */
   | { kind: 'label'; id: number; mid: string; sx: number; sy: number; orig: Point; at: Point; moved: boolean; threshold: number };
+
+/** Put plain text on the clipboard (async API, with the old execCommand fallback). */
+function copyPlainText(text: string) {
+  const fallback = () => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+    } finally {
+      ta.remove();
+    }
+  };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(fallback);
+  else fallback();
+}
 
 function isTypingTarget(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
@@ -348,6 +376,7 @@ export default function ViewerCanvas() {
     /** Text layer of the current page (edit-text tool); items null while loading. */
     let pageText: { page: number; items: TextItem[] | null } = { page: 0, items: null };
     let hoverRun = -1;
+    let hoverText = false;
     // ---- geometry snap state ----
     let ctrl = false;
     let alt = false;
@@ -714,6 +743,17 @@ export default function ViewerCanvas() {
       hoverId = id;
       if (id && m?.kind === 'note') world.querySelector(`[data-note-bubble="${CSS.escape(id)}"]`)?.setAttribute('data-hover', '');
     };
+    /** Hand tool: is the mouse over the PDF's own text (→ text cursor)? Loads the page text on first hover. */
+    const updateTextHover = () => {
+      const s = st();
+      let on = false;
+      if (s.tool === 'pan' && cursor && s.numPages > 0 && !hoverId) {
+        if (pageText.page !== s.currentPage) loadText();
+        const items = pageText.page === s.currentPage ? pageText.items : null;
+        on = !!items && !!caretAt(items, vp.toPage(cursor.x, cursor.y));
+      }
+      hoverText = on;
+    };
     /** Load (cached) the current page's text layer for the edit-text tool. */
     const loadText = () => {
       const page = st().currentPage;
@@ -848,6 +888,7 @@ export default function ViewerCanvas() {
       let c: string;
       const tl = st().tool;
       if (gesture.kind === 'pan' && (gesture.moved || tl === 'pan')) c = 'grabbing';
+      else if (gesture.kind === 'textsel') c = gesture.moved && !gesture.anchor ? 'crosshair' : 'text';
       else if (gesture.kind === 'vertex' || gesture.kind === 'move' || gesture.kind === 'group' || gesture.kind === 'label') c = 'move';
       else if (gesture.kind === 'draw' || gesture.kind === 'rect' || gesture.kind === 'marquee') c = 'crosshair';
       else if (space) c = 'grab';
@@ -855,13 +896,15 @@ export default function ViewerCanvas() {
       else if (tl === 'pan' && hoverId) c = st().measurements.find((x) => x.id === hoverId)?.kind === 'link' ? 'pointer' : 'move';
       else if ((tl === 'note' || tl === 'text' || tl === 'link') && hoverId) c = 'pointer';
       else if (tl === 'textEdit' && (hoverRun >= 0 || st().measurements.find((x) => x.id === hoverId)?.kind === 'textEdit')) c = 'text';
-      else c = tl === 'pan' ? 'grab' : 'crosshair';
+      else if (tl === 'pan' && hoverText) c = 'text';
+      else c = tl === 'pan' ? 'default' : 'crosshair';
       if (container.style.cursor !== c) container.style.cursor = c;
     };
     let lastDocTool: ToolId | null = null;
     const docToolChanged = () => {
       const t = st().tool;
       pageText = { page: 0, items: null }; // page / document changed: re-read (the client caches it)
+      useTextSel.getState().clear();
       if (t === 'textEdit') loadText();
       if (t === 'signature' && lastDocTool !== 'signature') useSignatures.getState().openDialog();
       else if (t !== 'signature' && useSignatures.getState().dialogOpen) useSignatures.getState().closeDialog();
@@ -1112,6 +1155,12 @@ export default function ViewerCanvas() {
         // Scan / no text under the box: the drawn box becomes the paper cover, type the new text.
         const r = normRect(points[0], points[1]);
         const picked = useMarkup.getState().color;
+        // Match the text around the box: font of the nearest run, and its size when it is close by.
+        const items = pageText.page === s.currentPage ? (pageText.items ?? []) : [];
+        const ni = nearestTextRun(items, r);
+        const near = ni >= 0 ? items[ni] : undefined;
+        const nearFs = near ? runFontSize(near) : 0;
+        const close = !!near && rectGap(near.rect, r) <= nearFs * 8;
         useDocEdit.getState().setPending({
           id: newId(),
           page: s.currentPage,
@@ -1119,9 +1168,10 @@ export default function ViewerCanvas() {
           label: `${KIND_LABEL_PREFIX.textEdit} ${nextLabelNumber(s.measurements, 'textEdit')}`,
           points,
           text: '',
-          fontSize: boxFontSize(r),
-          rtl: true,
+          fontSize: close ? Math.round(nearFs * 100) / 100 : boxFontSize(r),
+          rtl: near ? !!near.rtl : true,
           color: picked ?? TEXT_EDIT_COLOR,
+          ...fontFieldsOf(near),
         });
         return;
       }
@@ -1437,6 +1487,16 @@ export default function ViewerCanvas() {
         updateBand();
         return;
       }
+      if (!space && s.tool === 'pan' && e.pointerType === 'mouse' && e.button === 0) {
+        // Mouse: the left button selects text (the wheel button pans).
+        const p0 = vp.toPage(q.x, q.y);
+        if (pageText.page !== s.currentPage) loadText();
+        const items = pageText.page === s.currentPage ? pageText.items : null;
+        gesture = { kind: 'textsel', id: e.pointerId, sx: q.x, sy: q.y, p0, anchor: items ? caretAt(items, p0) : null, moved: false };
+        useTextSel.getState().clear();
+        updateCursor();
+        return;
+      }
       if (space || s.tool === 'pan') {
         gesture = { kind: 'pan', id: e.pointerId, lx: q.x, ly: q.y, sx: q.x, sy: q.y, moved: false, clickOnUp: !space };
       } else {
@@ -1503,6 +1563,36 @@ export default function ViewerCanvas() {
           g.lx = q.x;
           g.ly = q.y;
           return;
+        case 'textsel': {
+          if (e.pointerId !== g.id) return;
+          if (!g.moved && Math.hypot(q.x - g.sx, q.y - g.sy) < DRAG_PX_MOUSE) return;
+          const first = !g.moved;
+          g.moved = true;
+          const s = st();
+          const items = pageText.page === s.currentPage ? pageText.items : null;
+          if (!items) return;
+          if (first && !g.anchor) g.anchor = caretAt(items, g.p0);
+          const p = vp.toPage(q.x, q.y);
+          let parts;
+          const box = marqueeRef.current;
+          if (g.anchor) {
+            const focus = caretAt(items, p, Infinity);
+            parts = focus ? rangeParts(items, g.anchor, focus) : [];
+          } else {
+            const r = normRect(g.p0, p);
+            parts = boxParts(items, r);
+            if (box) {
+              box.style.display = 'block';
+              box.style.left = `${Math.min(g.sx, q.x)}px`;
+              box.style.top = `${Math.min(g.sy, q.y)}px`;
+              box.style.width = `${Math.abs(q.x - g.sx)}px`;
+              box.style.height = `${Math.abs(q.y - g.sy)}px`;
+            }
+          }
+          useTextSel.getState().set(s.currentPage, partRects(items, parts), partsText(items, parts));
+          if (first) updateCursor();
+          return;
+        }
         case 'pending':
           if (e.pointerId !== g.id) return;
           if (Math.hypot(q.x - g.sx, q.y - g.sy) > g.threshold) {
@@ -1615,6 +1705,7 @@ export default function ViewerCanvas() {
             cursor = q;
             updateHover();
             updateDocHover();
+            updateTextHover();
             updateBand();
             updateCursor();
           }
@@ -1632,6 +1723,11 @@ export default function ViewerCanvas() {
         gesture = rest
           ? { kind: 'pan', id: rest[0], lx: rest[1].x, ly: rest[1].y, sx: rest[1].x, sy: rest[1].y, moved: true, clickOnUp: false }
           : { kind: 'none' };
+      } else if (g.kind === 'textsel' && g.id === e.pointerId) {
+        gesture = { kind: 'none' };
+        if (marqueeRef.current) marqueeRef.current.style.display = 'none';
+        if (!cancelled && !g.moved) click(q.x, q.y);
+        updateCursor();
       } else if (g.kind === 'marquee' && g.id === e.pointerId) {
         gesture = { kind: 'none' };
         if (marqueeRef.current) marqueeRef.current.style.display = 'none';
@@ -1785,6 +1881,12 @@ export default function ViewerCanvas() {
         }
         return;
       }
+      // Ctrl+C with PDF text selected by the hand tool: copy that text (any mode).
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyC' && useTextSel.getState().text && !window.getSelection()?.toString()) {
+        e.preventDefault();
+        copyPlainText(useTextSel.getState().text);
+        return;
+      }
       // Ctrl+C / Ctrl+V: copy count markers to other floors, pasted in place (edit mode only; a text
       // selection keeps the browser's own copy).
       if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.code === 'KeyC' || e.code === 'KeyV') && useUi.getState().editMode) {
@@ -1819,6 +1921,7 @@ export default function ViewerCanvas() {
           break;
         case 'Escape':
           // Cancels whatever is in progress and always returns to the hand (pan) tool.
+          useTextSel.getState().clear();
           if (gesture.kind === 'draw') {
             gesture = { kind: 'none' };
             updateLive(null);
@@ -2051,6 +2154,7 @@ export default function ViewerCanvas() {
           />
         )}
         {size && <TextHighlights page={currentPage} />}
+        {size && <TextSelection page={currentPage} />}
         {size && <FormaLayers page={currentPage} />}
         {size && <YellowChanges page={currentPage} />}
         {size && <CompareHighlights page={currentPage} />}

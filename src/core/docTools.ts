@@ -68,7 +68,17 @@ export function runCoverRect(item: Pick<TextItem, 'rect' | 'q'>): Rect {
 }
 
 /** The fields of a new 'textEdit' markup that replaces run `item` (text prefilled with the original). */
-export function textEditFromRun(item: TextItem): { points: Point[]; text: string; origText: string; fontSize: number; rtl: boolean } {
+export function textEditFromRun(item: TextItem): {
+  points: Point[];
+  text: string;
+  origText: string;
+  fontSize: number;
+  origFontSize: number;
+  rtl: boolean;
+  fontFamily?: string;
+  bold?: boolean;
+  italic?: boolean;
+} {
   const c = runCoverRect(item);
   const fs = Math.round(runFontSize(item) * 100) / 100;
   return {
@@ -79,8 +89,33 @@ export function textEditFromRun(item: TextItem): { points: Point[]; text: string
     text: item.str,
     origText: item.str,
     fontSize: fs,
+    origFontSize: fs,
     rtl: !!item.rtl,
+    ...fontFieldsOf(item),
   };
+}
+
+/** The textEdit font fields that copy a run's font (nothing when the run's font is unknown). */
+export function fontFieldsOf(item: Pick<TextItem, 'font'> | undefined): { fontFamily?: string; bold?: boolean; italic?: boolean } {
+  const f = item?.font;
+  if (!f) return {};
+  return { ...(f.family ? { fontFamily: f.family } : {}), ...(f.bold ? { bold: true } : {}), ...(f.italic ? { italic: true } : {}) };
+}
+
+/** The editable run nearest to box `box` (edge-to-edge distance), -1 when the page has none. */
+export function nearestTextRun(items: readonly TextItem[], box: Rect): number {
+  let best = -1;
+  let bestD = Infinity;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    if (!isEditableRun(it)) continue;
+    const d = rectGap(it.rect, box);
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  }
+  return best;
 }
 
 /** Font size for text typed into a box drawn by hand (scans without a text layer). */
@@ -93,6 +128,8 @@ export interface TextEditLike {
   text?: string;
   origText?: string;
   fontSize?: number;
+  /** Size of the original run when the edit was made (width estimates scale with fontSize / origFontSize). */
+  origFontSize?: number;
   rtl?: boolean;
 }
 
@@ -113,8 +150,9 @@ export function estimateTextWidth(m: TextEditLike, text: string = m.text ?? ''):
   const n = Array.from(text).length;
   const orig = Array.from(m.origText ?? '').length;
   if (orig > 0) {
-    const inner = textEditBaseRect(m).width - 2 * fs * TEXT_EDIT_PAD;
-    if (inner > 0) return (inner / orig) * n;
+    const ofs = m.origFontSize && m.origFontSize > 0 ? m.origFontSize : fs;
+    const inner = textEditBaseRect(m).width - 2 * ofs * TEXT_EDIT_PAD;
+    if (inner > 0) return (inner / orig) * n * (fs / ofs);
   }
   return n * fs * DEFAULT_CHAR_EM;
 }
@@ -125,8 +163,12 @@ export function estimateTextWidth(m: TextEditLike, text: string = m.text ?? ''):
  * replacement's real advance when known (export measures it with the embedded font).
  */
 export function textEditCoverRect(m: TextEditLike, textWidth: number = estimateTextWidth(m)): Rect {
-  const r = textEditBaseRect(m);
-  const need = textWidth + 2 * textEditFontSize(m) * TEXT_EDIT_PAD;
+  const base = textEditBaseRect(m);
+  const fs = textEditFontSize(m);
+  // Text made larger than the original: grow the cover upwards (the baseline stays put).
+  const needH = fs * (1 + 2 * TEXT_EDIT_PAD);
+  const r = needH > base.height ? { ...base, y: base.y + base.height - needH, height: needH } : base;
+  const need = textWidth + 2 * fs * TEXT_EDIT_PAD;
   if (need <= r.width) return r;
   return m.rtl ? { ...r, x: r.x + r.width - need, width: need } : { ...r, width: need };
 }
@@ -211,4 +253,11 @@ export function resizeLocked(anchor: Point, moving: Point, p: Point, aspect: num
 export function formatSignatureDate(d: Date = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`;
+}
+
+/** Distance between two rectangles (0 when they touch or overlap). */
+export function rectGap(a: Rect, b: Rect): number {
+  const dx = Math.max(a.x - (b.x + b.width), 0, b.x - (a.x + a.width));
+  const dy = Math.max(a.y - (b.y + b.height), 0, b.y - (a.y + a.height));
+  return Math.hypot(dx, dy);
 }

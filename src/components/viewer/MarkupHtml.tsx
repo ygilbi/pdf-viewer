@@ -1,10 +1,11 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AreaMeasurement } from '../../core/types';
 import { NOTE_PIN } from '../../core/markupGeometry';
 import { useViewer } from '../../state/store';
 import { useMarkup } from '../../state/markupStore';
 import { useDocEdit } from '../../state/docEditStore';
+import { EDIT_FONTS, cssFontStack } from '../../text/fontInfo';
 import { TEXT_EDIT_PAD, estimateTextWidth, textEditCoverRect, textEditFontSize } from '../../core/docTools';
 
 /**
@@ -75,7 +76,6 @@ export function MarkupEditor({ m }: { m: AreaMeasurement }) {
   return m.kind === 'link' ? <LinkEditor m={m} /> : <TextEditor m={m} />;
 }
 
-const EDIT_FONT = 'system-ui, "Segoe UI", Arial, sans-serif';
 
 /**
  * Edit-text tool editor (cover-and-replace). Desktop: an opaque input exactly over the cover
@@ -87,9 +87,22 @@ const EDIT_FONT = 'system-ui, "Segoe UI", Arial, sans-serif';
 export function TextEditEditor({ m, isNew }: { m: AreaMeasurement; isNew: boolean }) {
   const [value, setValue] = useState(m.text ?? '');
   const [rtl, setRtl] = useState(!!m.rtl);
+  const [family, setFamily] = useState(m.fontFamily ?? '');
+  const [size, setSize] = useState(textEditFontSize(m));
+  const [bold, setBold] = useState(!!m.bold);
+  const [italic, setItalic] = useState(!!m.italic);
   const ref = useRef<HTMLInputElement>(null);
   const done = useRef(false);
   const coarse = isCoarse();
+  // Toolbar above the text, or below it when the text is near the top of the screen (the
+  // floating tool bar would hide it).
+  const [below, setBelow] = useState(false);
+  useLayoutEffect(() => {
+    if (coarse) return;
+    const top = ref.current?.getBoundingClientRect().top ?? 999;
+    setBelow(top < 190);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (coarse) return;
@@ -106,8 +119,18 @@ export function TextEditEditor({ m, isNew }: { m: AreaMeasurement; isNew: boolea
     if (done.current) return;
     done.current = true;
     const s = useViewer.getState();
-    if (isNew) s.addMeasurement({ ...m, text: value, rtl });
-    else if (value !== (m.text ?? '') || rtl !== !!m.rtl) s.updateMeasurement(m.id, { text: value, rtl });
+    const fs = size > 0 ? Math.round(size * 100) / 100 : textEditFontSize(m);
+    const font = { fontFamily: family || undefined, bold: bold || undefined, italic: italic || undefined };
+    if (isNew) s.addMeasurement({ ...m, text: value, rtl, fontSize: fs, ...font });
+    else if (
+      value !== (m.text ?? '') ||
+      rtl !== !!m.rtl ||
+      fs !== textEditFontSize(m) ||
+      (family || '') !== (m.fontFamily ?? '') ||
+      bold !== !!m.bold ||
+      italic !== !!m.italic
+    )
+      s.updateMeasurement(m.id, { text: value, rtl, fontSize: fs, ...font });
     close();
     // Leave the drawing unselected after a new edit (the white cover reads as part of the sheet).
     if (isNew && useViewer.getState().selectedId === m.id) useViewer.getState().select(null);
@@ -133,9 +156,67 @@ export function TextEditEditor({ m, isNew }: { m: AreaMeasurement; isNew: boolea
     }
   };
 
-  const live = { ...m, text: value, rtl };
+  const live = { ...m, text: value, rtl, fontSize: size > 0 ? size : textEditFontSize(m) };
   const cover = textEditCoverRect(live);
-  const fs = textEditFontSize(m);
+  const fs = textEditFontSize(live);
+  const fontList = family && !EDIT_FONTS.includes(family) ? [family, ...EDIT_FONTS] : EDIT_FONTS;
+  const fontControls = (
+    <div className="mb-1 flex items-center gap-1" dir="rtl">
+      <select
+        value={family}
+        onChange={(e) => setFamily(e.target.value)}
+        onMouseDown={(e) => e.stopPropagation()}
+        title="גופן"
+        data-testid="text-edit-font"
+        className="h-6 max-w-[9.5rem] rounded border border-slate-300 bg-white px-1 text-[12px] text-slate-800"
+      >
+        <option value="">ברירת מחדל</option>
+        {fontList.map((f) => (
+          <option key={f} value={f} style={{ fontFamily: cssFontStack(f) }}>
+            {f}
+            {f === m.fontFamily && m.origText ? ' (מקור)' : ''}
+          </option>
+        ))}
+      </select>
+      <label className="flex items-center gap-0.5 text-[11px] text-slate-500" title="גודל הגופן בפיקסלים (בזום 100%)">
+        <input
+          type="number"
+          min={1}
+          max={500}
+          step={0.5}
+          value={Number.isFinite(size) ? size : ''}
+          onChange={(e) => setSize(parseFloat(e.target.value))}
+          onKeyDown={keys}
+          data-testid="text-edit-size"
+          className="h-6 w-14 rounded border border-slate-300 bg-white px-1 text-[12px] text-slate-800"
+          dir="ltr"
+        />
+        px
+      </label>
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setBold((v) => !v)}
+        aria-pressed={bold}
+        title="מודגש"
+        data-testid="text-edit-bold"
+        className={'h-6 w-6 rounded text-[12px] font-bold ' + (bold ? 'bg-sky-100 text-sky-800 ring-1 ring-sky-400' : 'text-slate-600 hover:bg-slate-100')}
+      >
+        B
+      </button>
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setItalic((v) => !v)}
+        aria-pressed={italic}
+        title="נטוי"
+        data-testid="text-edit-italic"
+        className={'h-6 w-6 rounded text-[12px] italic ' + (italic ? 'bg-sky-100 text-sky-800 ring-1 ring-sky-400' : 'text-slate-600 hover:bg-slate-100')}
+      >
+        I
+      </button>
+    </div>
+  );
   const buttons = (
     <div className="flex items-center gap-1">
       <button
@@ -182,7 +263,9 @@ export function TextEditEditor({ m, isNew }: { m: AreaMeasurement; isNew: boolea
             onKeyDown={keys}
             data-testid="text-edit-input"
             className="mb-1.5 block w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-base text-slate-800 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200"
+            style={{ fontFamily: cssFontStack(family), fontWeight: bold ? 700 : 400, fontStyle: italic ? 'italic' : 'normal' }}
           />
+          {fontControls}
           {buttons}
         </div>
       </div>,
@@ -215,7 +298,9 @@ export function TextEditEditor({ m, isNew }: { m: AreaMeasurement; isNew: boolea
         style={{
           fontSize: fs,
           lineHeight: 1,
-          fontFamily: EDIT_FONT,
+          fontFamily: cssFontStack(family),
+          fontWeight: bold ? 700 : 400,
+          fontStyle: italic ? 'italic' : 'normal',
           paddingInline: fs * TEXT_EDIT_PAD,
           color: m.color || '#000',
           outline: 'calc(2px * var(--inv-zoom, 1)) solid #0ea5e9',
@@ -224,9 +309,15 @@ export function TextEditEditor({ m, isNew }: { m: AreaMeasurement; isNew: boolea
       <div
         dir="rtl"
         className="absolute rounded-lg bg-white p-1 shadow-xl ring-1 ring-black/20"
-        style={{ right: 0, top: 0, transformOrigin: '100% 0', transform: 'scale(var(--inv-zoom, 1)) translate(0, calc(-100% - 8px))', whiteSpace: 'nowrap' }}
+        data-testid="text-edit-toolbar"
+        style={
+          below
+            ? { right: 0, top: '100%', transformOrigin: '100% 0', transform: 'scale(var(--inv-zoom, 1)) translate(0, 8px)', whiteSpace: 'nowrap' }
+            : { right: 0, top: 0, transformOrigin: '100% 0', transform: 'scale(var(--inv-zoom, 1)) translate(0, calc(-100% - 8px))', whiteSpace: 'nowrap' }
+        }
       >
         <div className="mb-0.5 px-1 text-[10px] text-slate-500">Enter שמירה · Esc ביטול</div>
+        {fontControls}
         {buttons}
       </div>
     </div>

@@ -24,7 +24,7 @@ import type {
   WorkspaceDoc,
 } from './types';
 import type { TextItem, TextWorkerRequest, TextWorkerResponse } from './types';
-import { toTextItems } from '../text/textGeometry';
+import { pageFontLookup, toTextItems } from '../text/textGeometry';
 import type { SnapWorkerRequest, SnapWorkerResponse } from './types';
 
 /** Snap points of one page (see core/vectorSnap.ts). */
@@ -194,7 +194,7 @@ class MainThreadRenderer {
     const { doc } = await d.ready;
     const page = await doc.getPage(localPage);
     const tc = await page.getTextContent();
-    return toTextItems(page.getViewport({ scale: 1 }).transform, tc.items);
+    return toTextItems(page.getViewport({ scale: 1 }).transform, tc.items, pageFontLookup(tc.styles, page.commonObjs));
   }
 
   /** Vector snap points of a page (main-thread fallback for the worker's 'snapGeometry' request). */

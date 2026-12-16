@@ -9,6 +9,7 @@
  * space all measurements live in.
  */
 import type { Rect, TextItem } from '../core/types';
+import { parseFontName, type RunFont } from './fontInfo';
 
 /** 2D affine matrix [a, b, c, d, e, f] (pdf.js convention). */
 export type Matrix = readonly [number, number, number, number, number, number] | readonly number[];
@@ -120,10 +121,10 @@ export function rectCenter(r: Rect): { x: number; y: number } {
 }
 
 /** Converts a whole pdf.js TextContent `items` array (TextMarkedContent entries are skipped). */
-export function toTextItems(vt: Matrix, items: readonly unknown[]): TextItem[] {
+export function toTextItems(vt: Matrix, items: readonly unknown[], fontOf?: (fontName: string) => RunFont | undefined): TextItem[] {
   const out: TextItem[] = [];
   for (const it of items) {
-    const o = it as { str?: unknown; transform?: unknown; width?: unknown; height?: unknown; dir?: unknown };
+    const o = it as { str?: unknown; transform?: unknown; width?: unknown; height?: unknown; dir?: unknown; fontName?: unknown };
     if (typeof o.str !== 'string' || !Array.isArray(o.transform)) continue;
     const t = toTextItem(vt, {
       str: o.str,
@@ -132,7 +133,42 @@ export function toTextItems(vt: Matrix, items: readonly unknown[]): TextItem[] {
       height: Number(o.height) || 0,
       ...(typeof o.dir === 'string' ? { dir: o.dir } : {}),
     });
-    if (t) out.push(t);
+    if (!t) continue;
+    const f = fontOf && typeof o.fontName === 'string' ? fontOf(o.fontName) : undefined;
+    if (f && (f.family || f.bold || f.italic || f.generic)) t.font = f;
+    out.push(t);
   }
   return out;
+}
+
+/**
+ * Font lookup for a pdf.js page: the real font name when the font is already loaded on the main
+ * side (the page was drawn), else pdf.js's generic family guess from TextContent.styles.
+ */
+export function pageFontLookup(
+  styles: Record<string, { fontFamily?: string } | undefined> | undefined,
+  commonObjs: { has(id: string): boolean; get(id: string): unknown } | undefined,
+): (fontName: string) => RunFont | undefined {
+  const cache = new Map<string, RunFont | undefined>();
+  return (fontName) => {
+    if (cache.has(fontName)) return cache.get(fontName);
+    let raw: string | undefined;
+    let bold: boolean | undefined;
+    let italic: boolean | undefined;
+    try {
+      if (commonObjs?.has(fontName)) {
+        const f = commonObjs.get(fontName) as { name?: unknown; bold?: unknown; black?: unknown; italic?: unknown } | null;
+        if (f && typeof f.name === 'string') raw = f.name;
+        if (f && (f.bold === true || f.black === true)) bold = true;
+        if (f && f.italic === true) italic = true;
+      }
+    } catch {
+      /* not resolved yet */
+    }
+    const r = parseFontName(raw, styles?.[fontName]?.fontFamily);
+    if (bold) r.bold = true;
+    if (italic) r.italic = true;
+    cache.set(fontName, r);
+    return r;
+  };
 }

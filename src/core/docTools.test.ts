@@ -15,6 +15,8 @@ import {
   textEditBaseline,
   textEditCoverRect,
   textEditFromRun,
+  fontFieldsOf,
+  nearestTextRun,
 } from './docTools';
 import { hitMarkup, markupBounds } from './markupGeometry';
 import { isMarkupKind, takeoffOnly } from './measurementEngine';
@@ -197,5 +199,30 @@ describe('signature image (pure pixel helpers)', () => {
     expect(s[1]).toEqual({ t: 'Q', c: { x: 10, y: 0 }, p: { x: 10, y: 5 } });
     expect(s[2]).toEqual({ t: 'L', p: { x: 10, y: 10 } });
     expect(smoothStroke([{ x: 1, y: 1 }])).toHaveLength(2);
+  });
+});
+
+describe('text edit font matching', () => {
+  const run = (str: string, x: number, y: number, fs: number, family: string): TextItem => ({
+    str,
+    rect: { x, y, width: str.length * fs * 0.6, height: fs },
+    q: [x, y + fs, str.length * fs * 0.6, 0, 0, -fs],
+    font: { family },
+  });
+  it('a run keeps its font and original size; a drawn box takes the nearest run by edge distance', () => {
+    const a = run('CODE 007', 50, 170, 14, 'Courier New');
+    const b = run('second line here', 50, 130, 12, 'Arial');
+    expect(textEditFromRun(a)).toMatchObject({ fontFamily: 'Courier New', fontSize: 14, origFontSize: 14 });
+    expect(nearestTextRun([b, a], { x: 130, y: 170, width: 100, height: 14 })).toBe(1); // 13 units right of "CODE 007", 28 below "second…"
+    expect(fontFieldsOf(undefined)).toEqual({});
+  });
+  it('a larger replacement grows the cover upwards and scales the width estimate', () => {
+    const m = { ...textEditFromRun(run('AB', 0, 0, 10, 'Arial')), text: 'AB' };
+    const big = { ...m, fontSize: 20 };
+    const base = textEditCoverRect(m);
+    const grown = textEditCoverRect(big);
+    expect(grown.y + grown.height).toBeCloseTo(base.y + base.height);
+    expect(grown.height).toBeGreaterThan(base.height);
+    expect(estimateTextWidth(big)).toBeCloseTo(estimateTextWidth(m) * 2);
   });
 });

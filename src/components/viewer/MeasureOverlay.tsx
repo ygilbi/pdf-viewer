@@ -3,6 +3,7 @@ import { memo, useMemo, type ReactNode, type Ref } from 'react';
 import { useMarkerClip } from '../../state/markerClipboardStore';
 import type { AreaMeasurement, Calibration, Point, Rect, ToolId } from '../../core/types';
 import { areaWithHolesD, outlineOutsideHoles } from '../../core/holes';
+import { cssFontStack } from '../../text/fontInfo';
 import {
   DEFAULT_STROKE_WIDTH,
   HIGHLIGHT_OPACITY,
@@ -623,7 +624,9 @@ const MarkupShape = memo(function MarkupShape({ m, selected }: { m: AreaMeasurem
               fill={m.color || '#000'}
               fontSize={fs}
               textAnchor="start"
-              style={{ ...PAGE_TEXT, direction: bl.rtl ? 'rtl' : 'ltr', fontFamily: FONT, whiteSpace: 'pre' }}
+              fontWeight={m.bold ? 700 : 400}
+              fontStyle={m.italic ? 'italic' : 'normal'}
+              style={{ ...PAGE_TEXT, direction: bl.rtl ? 'rtl' : 'ltr', fontFamily: m.fontFamily ? cssFontStack(m.fontFamily) : FONT, whiteSpace: 'pre' }}
               data-testid="text-edit-text"
             >
               {t}

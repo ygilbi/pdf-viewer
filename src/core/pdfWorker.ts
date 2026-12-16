@@ -15,7 +15,7 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import pdfjsWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { Rect, WorkerRequest, WorkerResponse } from './types';
 import type { TextItem, TextWorkerRequest, TextWorkerResponse } from './types';
-import { toTextItems } from '../text/textGeometry';
+import { pageFontLookup, toTextItems } from '../text/textGeometry';
 import { OPS } from 'pdfjs-dist';
 import type { SnapWorkerRequest, SnapWorkerResponse } from './types';
 import { snapPointsFromOperatorList, type SnapOps } from './vectorSnap';
@@ -379,7 +379,7 @@ function pageText(d: DocState, pageNumber: number): Promise<TextItem[]> {
       const page = await doc.getPage(pageNumber);
       const vt = page.getViewport({ scale: 1 }).transform;
       const tc = await page.getTextContent();
-      return toTextItems(vt, tc.items);
+      return toTextItems(vt, tc.items, pageFontLookup(tc.styles, page.commonObjs));
     })();
     const cache = m;
     p.catch(() => cache.delete(pageNumber));

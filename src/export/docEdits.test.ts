@@ -125,6 +125,41 @@ describe('export: document edits (edit text, signature)', () => {
     await pd.destroy();
   });
 
+  it('uses a font close to the chosen one: Times bold for a serif family, Hebrew font for Hebrew text', async () => {
+    const src = await PDFDocument.create();
+    src.addPage([600, 400]);
+    const bytes = await src.save();
+    const base = { page: 1, kind: 'textEdit' as const, color: '#000000', fontSize: 14 };
+    const input: PdfBuildInput = {
+      docs: [{ id: 'doc1', name: 'x.pdf' }],
+      bytes: { doc1: bytes },
+      pages: [{ globalPage: 1, docId: 'doc1', localPage: 1 }],
+      pageSizes: { 1: { width: 600, height: 400 } },
+      measurements: [
+        { ...base, id: 'a', label: 'a', points: [{ x: 50, y: 50 }, { x: 250, y: 70 }], text: 'TITLE', fontFamily: 'Times New Roman', bold: true },
+        { ...base, id: 'b', label: 'b', points: [{ x: 50, y: 100 }, { x: 250, y: 120 }], text: 'CODE 7', fontFamily: 'Courier New' },
+        { ...base, id: 'c', label: 'c', points: [{ x: 50, y: 150 }, { x: 250, y: 170 }], text: 'חזית', fontFamily: 'David', rtl: true },
+      ],
+      calibrations: {},
+      categories: DEFAULT_CATEGORIES,
+      options: { ...DEFAULT_PDF_OPTIONS, markup: false, items: false, summary: false },
+      fonts: await fonts(),
+      title: 'x',
+    };
+    const out = await buildExportPdf(input);
+    const doc = await PDFDocument.load(out);
+    const fontsDict = doc.getPage(0).node.Resources()!.lookup(PDFName.of('Font'), PDFDict);
+    const names = fontsDict.keys().map((k) => String((fontsDict.lookup(k) as PDFDict).get(PDFName.of('BaseFont'))));
+    expect(names).toContain('/Times-Bold');
+    expect(names).toContain('/Courier');
+    expect(names.some((n) => /Alef/.test(n))).toBe(true);
+    const pd = await (await pdfjs()).getDocument({ data: out }).promise;
+    const text = (await (await pd.getPage(1)).getTextContent()).items.map((i: { str: string }) => i.str).join('|');
+    expect(text).toContain('TITLE');
+    expect(text.replace(/\|/g, '')).toContain('CODE 7');
+    await pd.destroy();
+  });
+
   it('document edits never reach the quantities / CSV', () => {
     const ms: AreaMeasurement[] = [
       { id: 'e1', page: 1, kind: 'textEdit', label: 'עריכת טקסט 1', color: '#000', points: [{ x: 0, y: 0 }, { x: 10, y: 10 }], text: 'X' },

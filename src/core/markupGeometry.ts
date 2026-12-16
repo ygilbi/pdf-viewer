@@ -404,6 +404,7 @@ export interface MarkupLike {
   fontSize?: number;
   strokeWidth?: number;
   origText?: string;
+  origFontSize?: number;
   rtl?: boolean;
 }
 
