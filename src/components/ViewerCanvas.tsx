@@ -124,8 +124,8 @@ const SNAP_PX = 10;
 
 type Gesture =
   | { kind: 'none' }
-  /** Left button down in a drawing tool: becomes a click, or a pan once it moves. */
-  | { kind: 'pending'; id: number; sx: number; sy: number; threshold: number }
+  /** Left button down in a drawing tool: becomes a click; a finger / pen pans once it moves (a mouse never does — the wheel button pans). */
+  | { kind: 'pending'; id: number; sx: number; sy: number; threshold: number; mouse?: boolean }
   | { kind: 'pan'; id: number; lx: number; ly: number; sx: number; sy: number; moved: boolean; clickOnUp: boolean }
   /** Hand tool, mouse left button: select the PDF's text (from a character, or a box from empty paper); a click stays a click. */
   | { kind: 'textsel'; id: number; sx: number; sy: number; p0: Point; anchor: CharPos | null; moved: boolean }
@@ -1506,6 +1506,7 @@ export default function ViewerCanvas() {
           sx: q.x,
           sy: q.y,
           threshold: e.pointerType === 'touch' ? DRAG_PX_TOUCH : DRAG_PX_MOUSE,
+          ...(e.pointerType === 'mouse' ? { mouse: true } : {}),
         };
       }
       updateCursor();
@@ -1595,6 +1596,12 @@ export default function ViewerCanvas() {
         }
         case 'pending':
           if (e.pointerId !== g.id) return;
+          if (g.mouse) {
+            // Mouse: no drag-to-pan in the measuring tools; the point lands where the button is released.
+            cursor = q;
+            updateBand();
+            return;
+          }
           if (Math.hypot(q.x - g.sx, q.y - g.sy) > g.threshold) {
             gesture = { kind: 'pan', id: g.id, lx: q.x, ly: q.y, sx: g.sx, sy: g.sy, moved: true, clickOnUp: false };
             vp.panBy(q.x - g.sx, q.y - g.sy);
