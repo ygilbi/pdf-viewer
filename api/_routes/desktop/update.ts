@@ -32,14 +32,21 @@ export async function GET(req: Request): Promise<Response> {
 
   let releases: GhFeedRelease[];
   try {
-    const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=50`, {
-      headers,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    const list = (h: Record<string, string>) =>
+      fetch(`https://api.github.com/repos/${repo}/releases?per_page=50`, { headers: h, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    let res = await list(headers);
+    // The releases are public: a rejected token (expired / revoked) must not stop updates.
+    if ((res.status === 401 || res.status === 403) && headers.Authorization) {
+      await res.body?.cancel().catch(() => {});
+      console.error(`[desktop-update] GitHub rejected the token (HTTP ${res.status}); retrying without it`);
+      const anon = { ...headers };
+      delete anon.Authorization;
+      res = await list(anon);
+    }
     if (!res.ok) {
       await res.body?.cancel().catch(() => {});
       console.error(`[desktop-update] GitHub list releases: HTTP ${res.status}`);
-      return jsonResponse({ ok: false, code: 'github_error' }, 502);
+      return jsonResponse({ ok: false, code: 'github_error', status: res.status }, 502);
     }
     releases = (await res.json()) as GhFeedRelease[];
   } catch (err) {

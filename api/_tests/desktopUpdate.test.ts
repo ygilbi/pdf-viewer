@@ -116,4 +116,22 @@ describe('GET /api/desktop/update', () => {
     expect(res.status).toBe(502);
     expect(res.headers.get('vercel-cdn-cache-control')).toBeNull();
   });
+
+  it('retries without a token GitHub rejects (public releases), and reports the status when it still fails', async () => {
+    vi.stubEnv('GITHUB_TOKEN', 'expired-token');
+    const fetchMock = vi.fn(async (_u: unknown, init?: { headers?: Record<string, string> }) =>
+      init?.headers?.Authorization ? new Response('bad credentials', { status: 401 }) : new Response(JSON.stringify([rel('0.5.2')]), { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await feed(get('/api/desktop/update?platform=win32&arch=x64'));
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as J).releases.map((r: J) => r.version)).toEqual(['0.5.2']);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('limit', { status: 403 })));
+    const bad = await feed(get('/api/desktop/update?platform=win32&arch=x64'));
+    expect(bad.status).toBe(502);
+    expect(((await bad.json()) as J).status).toBe(403);
+    vi.unstubAllEnvs();
+  });
 });
