@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AreaMeasurement, Calibration } from './types';
-import { defaultFates, planReplace, remapDocData, remapOrderKeys, sizeChanges } from './replacePlan';
+import { defaultFates, insertOrderKeys, insertPlan, planReplace, remapDocData, remapOrderKeys, sizeChanges } from './replacePlan';
 
 const m = (id: string, page: number): AreaMeasurement => ({ id, page, kind: 'count', label: id, color: '#000', points: [{ x: 1, y: 1 }] });
 const cal: Calibration = { pixelsPerMeter: 10, p1: { x: 0, y: 0 }, p2: { x: 10, y: 0 }, meters: 1 };
@@ -42,5 +42,18 @@ describe('replace a drawing file (keep the work)', () => {
     const A = { width: 1000, height: 700 };
     const B = { width: 1200, height: 700 };
     expect(sizeChanges([A, A], [A, B], [{ kind: 'to', page: 1 }, { kind: 'to', page: 2 }])).toEqual([2]);
+  });
+});
+
+describe('insert pages', () => {
+  it('shifts the pages after the insertion point', () => {
+    expect(insertPlan(4, 2, 3)).toEqual({ map: [1, 2, 6, 7], inserted: [3, 4, 5] });
+    expect(insertPlan(2, 0, 1)).toEqual({ map: [2, 3], inserted: [1] });
+    expect(insertPlan(2, 9, 1)).toEqual({ map: [1, 2], inserted: [3] });
+  });
+  it('keeps a custom page order, the new pages right after the chosen page', () => {
+    const plan = insertPlan(3, 1, 2);
+    expect(insertOrderKeys(['b:1', 'a:3', 'a:1', 'a:2'], 'a', 'n', plan, 1)).toEqual(['b:1', 'n:5', 'n:1', 'n:2', 'n:3', 'n:4']);
+    expect(insertOrderKeys([], 'a', 'n', plan, 1)).toEqual([]);
   });
 });

@@ -9,6 +9,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { pageChanges, useCompare } from '../compare/compareStore';
 import { goToPageKeepingView } from './viewer/commands';
 import { FileMenuButton, ReplaceVersionButton } from '../replace/FileMenu';
+import { insertPages, useInsertPages } from '../replace/replaceFlow';
 import { movePageTo, resetPageOrder, useDisplayOrder, usePageOrder } from '../state/pageOrder';
 
 // ---------------------------------------------------------------------------
@@ -338,14 +339,19 @@ const PlusIcon = ({ size = 16 }: { size?: number }) => (
   </svg>
 );
 
-/** "+ הוסף קובץ PDF" — opens a multi-select file picker. */
-function AddFileButton({ onPick, testId, compact }: { onPick(): void; testId: string; compact?: boolean }) {
+/**
+ * "+ הוסף עמודים" — picks PDFs from the computer and inserts their pages into the current file,
+ * right after the current page (a new file opens from the "+" on the file tabs).
+ */
+function AddPagesButton({ onPick, testId, compact }: { onPick(): void; testId: string; compact?: boolean }) {
+  const busy = useInsertPages((s) => s.busy);
   return (
     <button
       type="button"
       onClick={onPick}
+      disabled={busy}
       data-testid={testId}
-      title="הוסף קובצי PDF לסביבת העבודה (ניתן לבחור כמה)"
+      title="הוספת עמודים מקובץ PDF במחשב אל הקובץ הנוכחי, אחרי הדף המוצג (ניתן לבחור כמה קבצים)"
       className={
         'flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-sky-600/80 bg-sky-950/40 font-semibold text-sky-200 ' +
         'transition-colors hover:border-sky-400 hover:bg-sky-900/50 hover:text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-400 ' +
@@ -353,8 +359,24 @@ function AddFileButton({ onPick, testId, compact }: { onPick(): void; testId: st
       }
     >
       <PlusIcon size={compact ? 14 : 16} />
-      הוסף קובץ PDF
+      {busy ? 'מוסיף עמודים…' : 'הוסף עמודים'}
     </button>
+  );
+}
+
+/** Result of the last "הוסף עמודים" (error, or how many pages were added; fades after a few seconds). */
+function InsertStatus() {
+  const { error, added } = useInsertPages();
+  useEffect(() => {
+    if (!error && !added) return;
+    const t = setTimeout(() => useInsertPages.setState({ error: null, added: 0 }), error ? 8000 : 3500);
+    return () => clearTimeout(t);
+  }, [error, added]);
+  if (!error && !added) return null;
+  return (
+    <div data-testid="add-pages-status" className={'mt-1 text-center text-[11px] ' + (error ? 'text-red-300' : 'text-emerald-300')}>
+      {error ?? (added === 1 ? 'נוסף עמוד אחד' : `נוספו ${added} עמודים`)}
+    </div>
   );
 }
 
@@ -600,7 +622,6 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
     return [find(lo), find(hi)] as const;
   }, [scrollTop, viewportH, layout]);
 
-  const addFiles = useFileQueue((s) => s.addFiles);
   const removeDoc = useFileQueue((s) => s.removeDoc);
   const input = (
     <input
@@ -609,11 +630,14 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
       accept="application/pdf,.pdf"
       multiple
       className="hidden"
-      data-testid="add-file-input"
+      data-testid="add-pages-input"
       onChange={(e) => {
         const files = Array.from(e.target.files ?? []);
         e.target.value = '';
-        if (files.length) addFiles(files);
+        if (!files.length) return;
+        const st = useViewer.getState();
+        const doc = st.docs.find((d) => st.currentPage > d.pageOffset && st.currentPage <= d.pageOffset + d.numPages);
+        if (doc) void insertPages(doc.id, st.currentPage - doc.pageOffset, files);
       }}
     />
   );
@@ -634,8 +658,8 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
         <button
           type="button"
           onClick={pick}
-          title="הוסף קובץ PDF"
-          aria-label="הוסף קובץ PDF"
+          title="הוסף עמודים אחרי הדף המוצג"
+          aria-label="הוסף עמודים"
           className="mt-2 rounded p-1 text-sky-300 hover:bg-slate-700 hover:text-white"
         >
           <PlusIcon />
@@ -735,7 +759,8 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
         </button>
       </div>
       <div className="shrink-0 border-b border-slate-700/70 p-1.5">
-        <AddFileButton onPick={pick} testId="add-file-top" />
+        <AddPagesButton onPick={pick} testId="add-pages-top" />
+        <InsertStatus />
       </div>
       {input}
       <div ref={scrollRef} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
@@ -767,7 +792,7 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
                 <span className="shrink-0">{q.status === 'loading' ? 'טוען…' : q.status === 'error' ? 'נכשל' : 'ממתין'}</span>
               </div>
             ))}
-            <AddFileButton onPick={pick} testId="add-file-bottom" compact />
+            <AddPagesButton onPick={pick} testId="add-pages-bottom" compact />
           </div>
         </div>
       </div>

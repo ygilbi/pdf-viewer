@@ -129,3 +129,31 @@ export function sizeChanges(oldSizes: readonly PageSize[], newSizes: readonly Pa
   });
   return out;
 }
+
+/**
+ * Inserting `added` pages into a file of `count` pages after its local page `after` (0 = before
+ * the first): old local → new local, and the new pages' local numbers.
+ */
+export function insertPlan(count: number, after: number, added: number): { map: number[]; inserted: number[] } {
+  const at = Math.max(0, Math.min(count, Math.floor(after)));
+  const map = Array.from({ length: count }, (_, i) => (i + 1 <= at ? i + 1 : i + 1 + added));
+  const inserted = Array.from({ length: added }, (_, i) => at + 1 + i);
+  return { map, inserted };
+}
+
+/**
+ * Page order keys after an insertion: the old file's keys move to the new file (see remapOrderKeys)
+ * and, when a custom order exists, the new pages follow the page they were inserted after.
+ */
+export function insertOrderKeys(keys: readonly string[], oldId: string, newId: string, plan: { map: readonly number[]; inserted: readonly number[] }, afterNew: number): string[] {
+  const out = remapOrderKeys(keys, oldId, newId, plan);
+  if (!out.length) return out;
+  const added = plan.inserted.map((p) => `${newId}:${p}`);
+  const i = out.indexOf(`${newId}:${afterNew}`);
+  if (i < 0) {
+    // inserted before the file's first page: in front of its first listed page
+    const first = out.findIndex((k) => k.startsWith(`${newId}:`));
+    out.splice(first < 0 ? out.length : first, 0, ...added);
+  } else out.splice(i + 1, 0, ...added);
+  return out;
+}
