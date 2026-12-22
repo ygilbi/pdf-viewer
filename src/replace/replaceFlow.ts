@@ -11,7 +11,8 @@
  */
 import { create } from 'zustand';
 import { getPdfClient } from '../core/pdfClient';
-import { defaultFates, insertOrderKeys, insertPlan, planReplace, remapDocData, remapOrderKeys, type DocData, type OldPageFate } from '../core/replacePlan';
+import { defaultFates, planReplace, remapDocData, remapOrderKeys, type DocData, type OldPageFate } from '../core/replacePlan';
+import { applyRefs, linkRefs, moveRefs, type LinkRefs } from '../core/pageLinks';
 import type { WorkspaceDoc } from '../core/types';
 import { persistentMeasurements } from '../core/tempMeasurements';
 import { useViewer } from '../state/store';
@@ -23,7 +24,7 @@ import { markEdited } from '../state/history';
 import { pairPagesOf, runCompare } from '../compare/runCompare';
 import { useCompare } from '../compare/compareStore';
 import { sanitizePageNames } from '../core/pageNames';
-import { mergePdfs, pageCount } from '../tools/pdfOps';
+import { mergePdfs } from '../tools/pdfOps';
 import { forgetPrevious, getPrevious, rememberPrevious } from './versions';
 
 export interface ReplaceState {
@@ -44,7 +45,7 @@ export const useReplace = create<ReplaceState>(() => ({ ...idle }));
 
 let run = 0;
 
-const docOf = (id: string | null): WorkspaceDoc | undefined => useViewer.getState().docs.find((d) => d.id === id);
+export const docOf = (id: string | null): WorkspaceDoc | undefined => useViewer.getState().docs.find((d) => d.id === id);
 
 async function closeTemp(id: string | null) {
   if (!id || !docOf(id)) return;
@@ -96,7 +97,7 @@ export async function cancelReplace(): Promise<void> {
 }
 
 /** The doc's work with LOCAL pages (flushes its pending save first and stops saving it). */
-function snapshotLocal(doc: WorkspaceDoc): DocData {
+export function snapshotLocal(doc: WorkspaceDoc): DocData {
   detachDoc(doc.id);
   const s = useViewer.getState();
   const local = extractDocData(doc, persistentMeasurements(s.measurements), s.calibrations);
@@ -108,7 +109,7 @@ function snapshotLocal(doc: WorkspaceDoc): DocData {
  * file's tab place and page order (`map`: old local → new local), closes the old file and starts
  * saving the new one. The current page stays on the matching page.
  */
-function installFile(
+export function installFile(
   oldDoc: WorkspaceDoc,
   newDoc: WorkspaceDoc,
   fp: string,
@@ -117,8 +118,10 @@ function installFile(
   map: readonly (number | null)[],
   fromPage?: number,
   orderKeys?: (keys: readonly string[]) => string[],
+  links?: LinkRefs,
 ): void {
   const s = useViewer.getState();
+  const refs = links ?? moveRefs(linkRefs(s.docs, s.measurements), oldDoc.id, newDoc.id, map);
   const here = fromPage ?? s.currentPage;
   const global = toGlobalData(newDoc, data.measurements, data.calibrations);
   const inOld = (p: number) => p > oldDoc.pageOffset && p <= oldDoc.pageOffset + oldDoc.numPages;
@@ -137,6 +140,10 @@ function installFile(
   useViewer.getState().removeDocument(oldDoc.id);
   void getPdfClient().removeDoc(oldDoc.id);
   useTabOrder.setState({ order: tabIds });
+  // Page numbers changed: links keep pointing at the same page of the same file.
+  const now = useViewer.getState();
+  const relinked = applyRefs(now.docs, now.measurements, refs);
+  if (relinked.some((m, i) => m !== now.measurements[i])) useViewer.setState({ measurements: relinked });
   trackDocument(newDoc.id, fp, name);
   markEdited();
   const nd = docOf(newDoc.id);
@@ -147,7 +154,7 @@ function installFile(
 }
 
 /** Opens `file` as a doc of the workspace (not saved, not restored). */
-async function openDoc(file: File): Promise<WorkspaceDoc> {
+export async function openDoc(file: File): Promise<WorkspaceDoc> {
   const d = await getPdfClient().addFile(file);
   useViewer.getState().addDocument(d);
   return docOf(d.id)!;
@@ -217,67 +224,5 @@ export async function applyReplace(): Promise<string | null> {
     if (my !== run) return null;
     useReplace.setState({ phase: 'error', error: e instanceof Error ? e.message : String(e) });
     return null;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// "הוסף עמודים": pages of other PDFs inserted into an open file
-// ---------------------------------------------------------------------------
-
-export const useInsertPages = create<{ busy: boolean; error: string | null; added: number }>(() => ({ busy: false, error: null, added: 0 }));
-
-/**
- * Inserts all pages of `files` (PDFs, in the given order) into the file `docId` after its LOCAL
- * page `after` (0 = before the first). Marks, calibrations and floor names of the pages after the
- * insertion point move with them; a custom page order keeps the new pages right after that page.
- * The file's kept previous version (version replace) stays available. Goes to the first new page.
- */
-export async function insertPages(docId: string, after: number, files: readonly File[]): Promise<boolean> {
-  const doc = docOf(docId);
-  if (!doc || !files.length || useInsertPages.getState().busy) return false;
-  useInsertPages.setState({ busy: true, error: null, added: 0 });
-  try {
-    for (const f of files) if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') throw new Error(`הקובץ "${f.name}" אינו קובץ PDF`);
-    const client = getPdfClient();
-    const oldBytes = await client.getFileBytes(doc.id);
-    const added = await Promise.all(
-      files.map(async (f) => {
-        const bytes = await f.arrayBuffer();
-        await pageCount(bytes).catch((e) => {
-          console.warn('[insert] unreadable file', e);
-          throw new Error(`לא ניתן לקרוא את הקובץ "${f.name}" (פגום או מוגן בסיסמה)`);
-        });
-        return { bytes };
-      }),
-    );
-    const at = Math.max(0, Math.min(doc.numPages, after));
-    const head = Array.from({ length: at }, (_, i) => i + 1);
-    const tail = Array.from({ length: doc.numPages - at }, (_, i) => at + i + 1);
-    const bytes = await mergePdfs([...(head.length ? [{ bytes: oldBytes, pages: head }] : []), ...added, ...(tail.length ? [{ bytes: oldBytes, pages: tail }] : [])]);
-    const file = new File([bytes as BlobPart], doc.name, { type: 'application/pdf' });
-    const [fp, nd] = await Promise.all([fingerprintFile(file), openDoc(file)]);
-    const count = nd.numPages - doc.numPages;
-    if (count <= 0) {
-      await closeTemp(nd.id);
-      throw new Error('בקבצים שנבחרו אין דפים');
-    }
-    const plan = insertPlan(doc.numPages, at, count);
-    const prev = await getPrevious(doc.fingerprint).catch(() => null);
-    const data = snapshotLocal(doc);
-    const afterNew = at > 0 ? plan.map[at - 1] : 0;
-    installFile(doc, nd, fp, doc.name, remapDocData(data, plan), plan.map, undefined, (keys) => insertOrderKeys(keys, doc.id, nd.id, plan, afterNew));
-    const moved = docOf(nd.id);
-    if (moved) useViewer.getState().setPage(moved.pageOffset + plan.inserted[0]);
-    // The kept previous version belongs to the file, whose fingerprint just changed.
-    if (prev && doc.fingerprint) {
-      void rememberPrevious(fp, prev.name, new File([prev.pdf], prev.name, { type: 'application/pdf' }), prev.data)
-        .then(() => forgetPrevious(doc.fingerprint!))
-        .catch((e) => console.warn('[insert] moving the previous version failed', e));
-    }
-    useInsertPages.setState({ busy: false, added: count });
-    return true;
-  } catch (e) {
-    useInsertPages.setState({ busy: false, error: e instanceof Error ? e.message : String(e) });
-    return false;
   }
 }

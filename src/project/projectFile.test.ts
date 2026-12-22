@@ -61,3 +61,16 @@ describe('project file', () => {
     expect(isProjectFile({ name: 'x.pdf' })).toBe(false);
   });
 });
+
+describe('links in a project saved in tab order', () => {
+  it('targets use the page numbers the files get when reopened', () => {
+    const d = (id: string, numPages: number, pageOffset: number) => ({ id, name: `${id}.pdf`, numPages, pageOffset, pageSizes: [] });
+    // workspace order: b (page 1), a (pages 2-4); tab order: a, b
+    const ms = [
+      { id: 'l1', page: 2, kind: 'link' as const, label: '', color: '#000', points: [], targetPage: 4 },
+      { id: 'l2', page: 2, kind: 'link' as const, label: '', color: '#000', points: [], targetPage: 1 },
+    ];
+    const m = buildManifest([d('a', 3, 1), d('b', 1, 0)], ms, {}, [], 'T');
+    expect(m.docs[0].measurements.map((x) => x.targetPage)).toEqual([3, 4]);
+  });
+});

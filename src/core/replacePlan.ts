@@ -157,3 +157,9 @@ export function insertOrderKeys(keys: readonly string[], oldId: string, newId: s
   } else out.splice(i + 1, 0, ...added);
   return out;
 }
+
+/** Deleting local page `page` of a file of `count` pages: old local → new local (null = deleted), and the kept pages. */
+export function deletePlan(count: number, page: number): { map: (number | null)[]; kept: number[] } {
+  const map = Array.from({ length: count }, (_, i) => (i + 1 === page ? null : i + 1 < page ? i + 1 : i));
+  return { map, kept: map.flatMap((m, i) => (m === null ? [] : [i + 1])) };
+}

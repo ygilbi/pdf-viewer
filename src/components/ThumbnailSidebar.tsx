@@ -9,7 +9,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { pageChanges, useCompare } from '../compare/compareStore';
 import { goToPageKeepingView } from './viewer/commands';
 import { FileMenuButton, ReplaceVersionButton } from '../replace/FileMenu';
-import { insertPages, useInsertPages } from '../replace/replaceFlow';
+import { deletePage, startAddPages, undoEditPages, useEditPages } from '../replace/editPages';
 import { movePageTo, resetPageOrder, useDisplayOrder, usePageOrder } from '../state/pageOrder';
 
 // ---------------------------------------------------------------------------
@@ -145,6 +145,12 @@ interface ThumbProps {
   onDragOverPage(page: number, after: boolean): void;
   onDropPage(page: number, after: boolean): void;
   onDragEndPage(): void;
+  /** False for the only page of a file (the file itself is closed from its header). */
+  canDelete: boolean;
+  confirming: boolean;
+  /** Ask (true) / stop asking (false) whether to delete this page. */
+  onAskDelete(page: number | null): void;
+  onDelete(page: number): void;
 }
 
 const Thumb = memo(function Thumb({
@@ -168,6 +174,10 @@ const Thumb = memo(function Thumb({
   onDragOverPage,
   onDropPage,
   onDragEndPage,
+  canDelete,
+  confirming,
+  onAskDelete,
+  onDelete,
 }: ThumbProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [drawn, setDrawn] = useState(false);
@@ -259,6 +269,7 @@ const Thumb = memo(function Thumb({
           className={'pointer-events-none absolute inset-x-3 h-1 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.9)] ' + (dropMark === 'before' ? 'top-0' : '-bottom-1')}
         />
       )}
+      <div className="group relative">
       <button
         type="button"
         onClick={() => onSelect(page)}
@@ -305,6 +316,40 @@ const Thumb = memo(function Thumb({
           </span>
         )}
       </button>
+      {canDelete && !confirming && (
+        <button
+          type="button"
+          onClick={() => onAskDelete(page)}
+          title="מחק את העמוד"
+          aria-label={`מחק את דף ${localPage}`}
+          data-testid="thumb-delete"
+          className={
+            'absolute bottom-1 end-1 flex h-6 w-6 items-center justify-center rounded bg-slate-900/85 text-slate-200 hover:bg-red-600 hover:text-white focus:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 ' +
+            (active ? 'opacity-100' : 'opacity-0')
+          }
+        >
+          <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
+          </svg>
+        </button>
+      )}
+      {confirming && (
+        <div data-testid="thumb-delete-confirm" className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 rounded-sm bg-slate-900/95 p-1 text-center text-[11px] leading-tight text-white">
+          <span>
+            למחוק את העמוד?
+            {count > 0 && <span className="block text-amber-300">{count === 1 ? 'גם הסימון שעליו יימחק' : `גם ${count} הסימונים יימחקו`}</span>}
+          </span>
+          <span className="flex gap-1">
+            <button type="button" autoFocus onClick={() => onDelete(page)} data-testid="thumb-delete-yes" className="rounded bg-red-600 px-2.5 py-1 font-bold hover:bg-red-500">
+              מחק
+            </button>
+            <button type="button" onClick={() => onAskDelete(null)} className="rounded bg-slate-700 px-2 py-1 hover:bg-slate-600">
+              ביטול
+            </button>
+          </span>
+        </div>
+      )}
+      </div>
       <div
         className={
           'flex items-center gap-1 text-[11px] tabular-nums ' + (active ? 'font-semibold text-sky-300' : 'text-slate-400')
@@ -344,12 +389,13 @@ const PlusIcon = ({ size = 16 }: { size?: number }) => (
  * right after the current page (a new file opens from the "+" on the file tabs).
  */
 function AddPagesButton({ onPick, testId, compact }: { onPick(): void; testId: string; compact?: boolean }) {
-  const busy = useInsertPages((s) => s.busy);
+  const busy = useEditPages((s) => s.busy);
+  const loading = useFileQueue((s) => s.items.some((i) => i.status !== 'error'));
   return (
     <button
       type="button"
       onClick={onPick}
-      disabled={busy}
+      disabled={!!busy || loading}
       data-testid={testId}
       title="הוספת עמודים מקובץ PDF במחשב אל הקובץ הנוכחי, אחרי הדף המוצג (ניתן לבחור כמה קבצים)"
       className={
@@ -359,23 +405,29 @@ function AddPagesButton({ onPick, testId, compact }: { onPick(): void; testId: s
       }
     >
       <PlusIcon size={compact ? 14 : 16} />
-      {busy ? 'מוסיף עמודים…' : 'הוסף עמודים'}
+      {busy === 'add' ? 'מוסיף עמודים…' : 'הוסף עמודים'}
     </button>
   );
 }
 
-/** Result of the last "הוסף עמודים" (error, or how many pages were added; fades after a few seconds). */
-function InsertStatus() {
-  const { error, added } = useInsertPages();
+/** Result of the last added / deleted pages, with "בטל" until something else is edited. */
+function EditPagesStatus() {
+  const { busy, error, message, undo } = useEditPages();
   useEffect(() => {
-    if (!error && !added) return;
-    const t = setTimeout(() => useInsertPages.setState({ error: null, added: 0 }), error ? 8000 : 3500);
+    if (!error && (!message || undo)) return;
+    const t = setTimeout(() => useEditPages.setState({ error: null, message: null }), error ? 8000 : 3500);
     return () => clearTimeout(t);
-  }, [error, added]);
-  if (!error && !added) return null;
+  }, [error, message, undo]);
+  const text = busy === 'delete' ? 'מוחק עמוד…' : busy === 'undo' ? 'מבטל…' : (error ?? message);
+  if (!text) return null;
   return (
-    <div data-testid="add-pages-status" className={'mt-1 text-center text-[11px] ' + (error ? 'text-red-300' : 'text-emerald-300')}>
-      {error ?? (added === 1 ? 'נוסף עמוד אחד' : `נוספו ${added} עמודים`)}
+    <div data-testid="edit-pages-status" role="status" className={'mt-1 flex items-center justify-center gap-2 text-[11px] ' + (error ? 'text-red-300' : 'text-emerald-300')}>
+      <span>{text}</span>
+      {undo && !busy && !error && (
+        <button type="button" onClick={() => void undoEditPages()} data-testid="edit-pages-undo" className="rounded px-1.5 py-0.5 font-bold text-sky-300 underline hover:bg-slate-700">
+          בטל
+        </button>
+      )}
     </div>
   );
 }
@@ -483,6 +535,21 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
   const [collapsed, setCollapsed] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  /** "docId:local" of the page being asked about. */
+  const [confirmPage, setConfirmPage] = useState<string | null>(null);
+  const keyOf = (page: number) => {
+    const d = useViewer.getState().docs.find((x) => page > x.pageOffset && page <= x.pageOffset + x.numPages);
+    return d ? { d, local: page - d.pageOffset } : null;
+  };
+  const askDelete = useCallback((page: number | null) => {
+    const k = page == null ? null : keyOf(page);
+    setConfirmPage(k ? `${k.d.id}:${k.local}` : null);
+  }, []);
+  const confirmDelete = useCallback((page: number) => {
+    setConfirmPage(null);
+    const k = keyOf(page);
+    if (k) void deletePage(k.d.id, k.local);
+  }, []);
   const pick = useCallback(() => fileInput.current?.click(), []);
 
   // Defer thumbnail rendering so the main page gets the worker first (only
@@ -637,7 +704,7 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
         if (!files.length) return;
         const st = useViewer.getState();
         const doc = st.docs.find((d) => st.currentPage > d.pageOffset && st.currentPage <= d.pageOffset + d.numPages);
-        if (doc) void insertPages(doc.id, st.currentPage - doc.pageOffset, files);
+        if (doc) void startAddPages(doc.id, st.currentPage - doc.pageOffset, files);
       }}
     />
   );
@@ -702,6 +769,10 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
         onDragOverPage={onThumbDragOver}
         onDropPage={onThumbDrop}
         onDragEndPage={onThumbDragEnd}
+        canDelete={own.doc.numPages > 1}
+        confirming={confirmPage === cacheKey}
+        onAskDelete={askDelete}
+        onDelete={confirmDelete}
       />,
     );
   }
@@ -760,7 +831,7 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
       </div>
       <div className="shrink-0 border-b border-slate-700/70 p-1.5">
         <AddPagesButton onPick={pick} testId="add-pages-top" />
-        <InsertStatus />
+        <EditPagesStatus />
       </div>
       {input}
       <div ref={scrollRef} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">

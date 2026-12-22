@@ -6,6 +6,8 @@
  * Opening one writes each file's data to the per-file store (IndexedDB, the same place the app
  * keeps data of a PDF between visits) and then opens the PDFs as usual, so restoring is the normal path.
  */
+import { applyRefs, linkRefs } from '../core/pageLinks';
+import { withOffsets } from '../core/workspaceMap';
 import JSZip from 'jszip';
 import type { AreaMeasurement, Calibration, Category, WorkspaceDoc } from '../core/types';
 import { extractDocData } from '../state/workspace';
@@ -84,7 +86,10 @@ export function buildManifest(
   savedAt = new Date().toISOString(),
   pageOrder: readonly string[] = [],
 ): ProjectManifest {
-  const keep = persistentMeasurements([...measurements]);
+  // Files are saved in `docs` order (tab order) and get their global page numbers from it when
+  // reopened, so link targets are saved in that numbering.
+  const live = persistentMeasurements([...measurements]);
+  const keep = applyRefs(withOffsets([...docs]), live, linkRefs(docs, live));
   return {
     format: FORMAT,
     v: 1,
