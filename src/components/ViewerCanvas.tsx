@@ -341,7 +341,7 @@ export default function ViewerCanvas() {
   const snapMarkerRef = useRef<SVGSVGElement>(null);
   const layersRef = useRef<PageLayers | null>(null);
   /** Imperative hooks the main effect installs, so React effects can poke them. */
-  const hooks = useRef({ updateBand: () => {}, updateCursor: () => {}, docToolChanged: () => {} });
+  const hooks = useRef({ updateBand: () => {}, updateCursor: () => {}, docToolChanged: () => {}, pageShown: () => {} });
 
   const band = useMemo(
     () => ({ livePoly: livePolyRef, segment: segmentRef, closing: closingRef, markup: markupRef, textRun: textRunRef, ghost: ghostRef }),
@@ -408,7 +408,9 @@ export default function ViewerCanvas() {
         return;
       }
       lastPanRender = performance.now();
-      layers.settle(vp.zoom, vp.visibleRect());
+      const box = container.getBoundingClientRect();
+      vp.alignToPixels(window.devicePixelRatio || 1, box.left, box.top);
+      layers.settle(vp.zoom, vp.visibleRect(), true);
       emitSettled({ zoom: vp.zoom, visible: vp.visibleRect() });
       if (interacting) {
         // Let the browser re-rasterise the vector overlay crisply at the final scale.
@@ -469,6 +471,12 @@ export default function ViewerCanvas() {
       }
       lastFrameZoom = vp.zoom;
     });
+
+    /** Another page is shown: its sharp layer is needed even when zoom and spot are unchanged. */
+    const pageShown = () => {
+      lastViewKey = '';
+      vp.invalidate();
+    };
 
     registerViewer({
       fit: () => vp.fit(true),
@@ -916,7 +924,7 @@ export default function ViewerCanvas() {
       if (t !== 'textEdit' && useDocEdit.getState().pending) useDocEdit.getState().setPending(null);
       updateDocHover();
     };
-    hooks.current = { updateBand, updateCursor, docToolChanged };
+    hooks.current = { updateBand, updateCursor, docToolChanged, pageShown };
 
     // ---- actions ------------------------------------------------------------
     const finishDraft = () => {
@@ -2095,7 +2103,7 @@ export default function ViewerCanvas() {
       layers.destroy();
       layersRef.current = null;
       vp.setWorld(null);
-      hooks.current = { updateBand: () => {}, updateCursor: () => {}, docToolChanged: () => {} };
+      hooks.current = { updateBand: () => {}, updateCursor: () => {}, docToolChanged: () => {}, pageShown: () => {} };
     };
   }, [vp]);
 
@@ -2131,6 +2139,7 @@ export default function ViewerCanvas() {
     const reveal = takePendingReveal(currentPage); // items table → its items on another page
     if (reveal) vp.showRect(reveal, false);
     layers.setPage(layoutKey, currentPage, { width: pw, height: ph }, pageSizesRef.current);
+    hooks.current.pageShown();
   }, [vp, layoutKey, currentPage, pw, ph]);
 
   // A new pageSizes array alone (e.g. a file appended to the workspace) only refreshes the prefetch list.

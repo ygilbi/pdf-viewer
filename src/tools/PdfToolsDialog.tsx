@@ -1,8 +1,9 @@
 /**
- * "כלי PDF" window (top bar → כלי PDF, or the start screen): four page-level tools in the spirit of
+ * "כלי PDF" window (top bar → כלי PDF, or the start screen): five page-level tools in the spirit of
  * online PDF toolkits, kept minimal — merge, extract / split, organize (reorder / rotate / delete),
  * compress. Works on the open files or on files picked from the computer; results are new files
  * (saved under a name the user picks, or opened in the app) and the originals are never changed.
+ * Rotate alone acts on the open file in place, turning its marks with it.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -12,14 +13,16 @@ import { useFileQueue } from '../state/fileQueue';
 import { docBytes } from '../export/sources';
 import { chooseTarget, writeTarget } from './saveFile';
 import type { OrganizedPage } from './pdfOps';
+import { RotateTool } from './RotateTool';
 
-export type ToolId = 'merge' | 'split' | 'organize' | 'compress';
+export type ToolId = 'rotate' | 'merge' | 'split' | 'organize' | 'compress';
 
 export const usePdfTools = create<{ open: boolean; tool: ToolId | null }>(() => ({ open: false, tool: null }));
 export const openPdfTools = (tool: ToolId | null = null) => usePdfTools.setState({ open: true, tool });
 export const closePdfTools = () => usePdfTools.setState({ open: false, tool: null });
 
 const TOOLS: { id: ToolId; title: string; hint: string; icon: ReactNode }[] = [
+  { id: 'rotate', title: 'סיבוב עמודים', hint: 'בקובץ הפתוח, יחד עם הסימונים', icon: <Glyph d="M19 12a7 7 0 1 1-2.05-4.95M17 3v4.5h-4.5" /> },
   { id: 'merge', title: 'מיזוג', hint: 'כמה קבצים לקובץ אחד', icon: <Glyph d="M6 4h7l5 5v11H6zM13 4v5h5M9 14h6M12 11v6" /> },
   { id: 'split', title: 'פיצול וחילוץ', hint: 'עמודים נבחרים לקובץ חדש', icon: <Glyph d="M6 4h7l5 5v11H6zM13 4v5h5M6 14h12" /> },
   { id: 'organize', title: 'סידור עמודים', hint: 'סדר, סיבוב ומחיקה', icon: <Glyph d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v6H4zM16 15l2 2-2 2M13 17h5" /> },
@@ -589,6 +592,8 @@ function PdfToolsBody() {
                 </li>
               ))}
             </ul>
+          ) : current.id === 'rotate' ? (
+            <RotateTool />
           ) : current.id === 'merge' ? (
             <MergeTool onDone={closePdfTools} />
           ) : current.id === 'split' ? (

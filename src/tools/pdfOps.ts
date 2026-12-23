@@ -76,6 +76,16 @@ export async function organizePdf(bytes: Bytes, layout: readonly OrganizedPage[]
   return out.save({ useObjectStreams: true });
 }
 
+/** Turns the given pages (1-based) clockwise; everything else in the file stays as it is. */
+export async function rotatePages(bytes: Bytes, pages: readonly number[], turn: number): Promise<Uint8Array> {
+  const doc = await load(bytes);
+  for (const n of new Set(pages)) {
+    const page = doc.getPage(n - 1);
+    page.setRotation(degrees((((page.getRotation().angle + turn) % 360) + 360) % 360));
+  }
+  return doc.save({ useObjectStreams: true });
+}
+
 /**
  * Lossless compression: rebuilds the file with only the objects its pages use and packs them into
  * compressed object streams. Drawings (vector) keep their full quality; scanned images are not

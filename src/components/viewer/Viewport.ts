@@ -276,6 +276,21 @@ export class ViewportController {
     this.invalidate();
   }
 
+  /**
+   * View at rest: moves it by less than one device pixel so the page's origin sits on a whole one
+   * (`left` / `top` = the container's place in the window, CSS px). Bitmaps rendered at the exact
+   * zoom then map 1:1 to the screen; at a fraction the compositor blends neighbouring pixels.
+   */
+  alignToPixels(dpr: number, left = 0, top = 0): void {
+    if (this.anim || !(dpr > 0)) return;
+    const x = Math.round((left + this.panX) * dpr) / dpr - left;
+    const y = Math.round((top + this.panY) * dpr) / dpr - top;
+    if (Math.abs(x - this.panX) < 1e-3 && Math.abs(y - this.panY) < 1e-3) return;
+    this.panX = x;
+    this.panY = y;
+    this.invalidate();
+  }
+
   // ---- internals ------------------------------------------------------------
 
   private tweenTo(z1: number, px1: number, py1: number, anchor: { sx: number; sy: number } | null): void {

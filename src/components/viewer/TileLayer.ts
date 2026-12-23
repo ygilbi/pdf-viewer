@@ -205,6 +205,9 @@ function covers(t: { region: Rect; scale: number }, r: Rect): boolean {
   return contains(t.region, r, Math.max(1e-3, 1 / t.scale));
 }
 
+/** Same output scale: at most a fraction of a pixel of difference across a screen. */
+const sameScale = (a: number, b: number) => Math.abs(a / b - 1) < 1e-4;
+
 class LRU<V extends CachedBitmap> {
   private map = new Map<number, V>();
   constructor(private limit: number) {}
@@ -272,6 +275,10 @@ export class PageLayers {
   private inflight: Inflight | null = null;
   private halo: Inflight | null = null;
   private lastView: View | null = null;
+  /** A resting view below the base's scale, waiting for the base before its exact render. */
+  private afterBase: View | null = null;
+  /** The view stands still: bitmaps at its exact scale are shown pixel for pixel, unfiltered. */
+  private resting = false;
   private useCounter = 0;
   private destroyed = false;
   /** Operator counts of this document's pages, as reported by renders (heavy-page detection). */
@@ -345,7 +352,7 @@ export class PageLayers {
   isSharp(zoom: number, visible: Rect): boolean {
     if (!this.page || this.baseLevel < 2) return false;
     const plan = this.plan(zoom, visible);
-    if (!plan) return true;
+    if (!plan || plan.desired <= this.baseScale * 1.05) return true;
     return this.tiles.some((t) => t.shown && t.scale >= plan.scale * 0.98 && covers(t, plan.need));
   }
 
@@ -370,6 +377,8 @@ export class PageLayers {
     this.cancelHalo();
     this.clearTiles();
     this.lastView = null;
+    this.resting = false;
+    this.afterBase = null;
     this.page = page;
     this.size = size;
     this.baseLevel = 0;
@@ -408,6 +417,7 @@ export class PageLayers {
     this.cancelHalo();
     this.clearTiles();
     this.page = 0;
+    this.afterBase = null;
     this.baseLevel = 0;
     this.lastView = null;
     this.baseCanvas.style.visibility = 'hidden';
@@ -423,6 +433,7 @@ export class PageLayers {
   viewChanged(zoom: number, visible: Rect, target?: View | null): void {
     if (!this.page) return;
     this.lastView = { zoom, visible };
+    this.resting = false;
     this.updateVisibility();
     if (this.inflight) {
       const plan = this.plan(zoom, visible);
@@ -446,25 +457,35 @@ export class PageLayers {
 
   /**
    * Make `visible` at `zoom` sharp: called when the view settles, and with
-   * the target view while a zoom animation is still running.
+   * the target view while a zoom animation is still running. `atRest`: the view stands still.
    */
-  settle(zoom: number, visible: Rect): void {
+  settle(zoom: number, visible: Rect, atRest = false): void {
     if (!this.page || this.destroyed) return;
+    if (atRest && !this.resting) {
+      this.resting = true;
+      this.updateVisibility();
+    }
     const plan = this.plan(zoom, visible);
     if (!plan) {
       this.cancelSharp();
       return;
     }
-    const covering = this.tiles.find(
-      (t) => t.scale >= plan.scale * 0.98 && t.scale <= plan.desired * 3 && covers(t, plan.need),
-    );
+    const belowBase = plan.scale <= this.baseScale * 1.05;
+    this.afterBase = null;
+    if (belowBase && this.baseLevel < 2) {
+      this.afterBase = { zoom, visible }; // the page itself first
+      return;
+    }
+    // Only a bitmap at this very scale maps 1:1 to the screen; others are resampled (soft).
+    const covering = this.tiles.find((t) => sameScale(t.scale, plan.scale) && covers(t, plan.need));
     if (covering) {
       covering.used = ++this.useCounter;
+      this.updateVisibility();
       this.startHalo(plan.scale, { zoom, visible });
       return;
     }
-    if (this.inflight && this.inflightServes(this.inflight, plan)) return;
-    if (this.halo && this.inflightServes(this.halo, plan)) {
+    if (this.inflight && sameScale(this.inflight.scale, plan.scale) && this.inflightServes(this.inflight, plan)) return;
+    if (this.halo && sameScale(this.halo.scale, plan.scale) && this.inflightServes(this.halo, plan)) {
       this.halo.task.setPriority?.(PRIO_SHARP); // the background halo is exactly what we need now
       return;
     }
@@ -512,7 +533,9 @@ export class PageLayers {
     const { width: pw, height: ph } = this.size;
     const pageRect = { x: 0, y: 0, width: pw, height: ph };
     const desired = zoom * dpr();
-    if (desired <= this.baseScale * 1.05) return null; // base layer is already sharp enough
+    // The base shows the page meanwhile, but scaled down by the compositor it is soft: a resting
+    // view gets an exact render too (not a heavy page on a phone: every render takes seconds).
+    if (sameScale(desired, this.baseScale) || (desired <= this.baseScale * 1.05 && this.lean)) return null;
     const need = intersect(visible, pageRect);
     if (!need) return null;
 
@@ -529,7 +552,7 @@ export class PageLayers {
         scale *= 0.999;
       }
     }
-    if (scale <= this.baseScale * 1.05) return null;
+    if (scale < desired * 0.99 && scale <= this.baseScale * 1.05) return null; // capped: no better than the base
     // Snap the region to the output pixel grid so bitmap pixels map 1:1.
     return { scale, region: snapToGrid(region, scale, pw, ph), need, desired };
   }
@@ -542,7 +565,7 @@ export class PageLayers {
   private startHalo(scale: number, view: View | null = this.lastView): void {
     const v = view;
     if (!memProfile().haloPixels) return; // phones: no background halo (memory)
-    if (!v || this.halo || this.inflight) return;
+    if (!v || this.halo || this.inflight || scale <= this.baseScale * 1.05) return; // the base covers short pans
     const plan = this.plan(v.zoom, v.visible);
     if (!plan || Math.abs(plan.scale / scale - 1) > 0.02) return;
     const { width: pw, height: ph } = this.size;
@@ -638,6 +661,8 @@ export class PageLayers {
     c.style.visibility = 'visible';
     this.baseLevel = 2;
     mark('viewer:base');
+    const v = this.afterBase;
+    if (v) this.settle(v.zoom, v.visible);
   }
 
   /** A canvas holding `bitmap` without a copy (bitmaprenderer), positioned at the origin. */
@@ -726,13 +751,18 @@ export class PageLayers {
     const pageRect = { x: 0, y: 0, width: this.size.width, height: this.size.height };
     const need = v ? intersect(v.visible, pageRect) : null;
     const shown: Tile[] = [];
-    for (const t of [...this.tiles].sort((a, b) => b.scale - a.scale)) {
-      let on = !v || t.scale <= desired * 3;
+    // The exact scale first (nothing resampled), then the sharpest.
+    const exact = (t: Tile) => (sameScale(t.scale, desired) ? 1 : 0);
+    for (const t of [...this.tiles].sort((a, b) => exact(b) - exact(a) || b.scale - a.scale)) {
+      // A render coarser than the base serves only its own zoom.
+      let on = !v || (t.scale <= desired * 3 && (exact(t) === 1 || this.baseLevel < 2 || t.scale > this.baseScale));
       if (on && need) {
         const part = intersect(t.region, need);
         on = !!part && !shown.some((o) => covers(o, part));
       }
       this.setShown(t, on);
+      const filter = this.resting && exact(t) === 1 ? 'pixelated' : '';
+      if (t.canvas.style.imageRendering !== filter) t.canvas.style.imageRendering = filter;
       if (on) shown.push(t);
     }
     const baseCovered = !!need && shown.some((o) => covers(o, need));

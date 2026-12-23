@@ -427,7 +427,7 @@ function EditPagesStatus() {
     const t = setTimeout(() => useEditPages.setState({ error: null, message: null }), error ? 8000 : 3500);
     return () => clearTimeout(t);
   }, [error, message, undo]);
-  const text = busy === 'delete' ? 'מוחק…' : busy === 'undo' ? 'מבטל…' : (error ?? message);
+  const text = busy === 'delete' ? 'מוחק…' : busy === 'rotate' ? 'מסובב…' : busy === 'undo' ? 'מבטל…' : (error ?? message);
   if (!text) return null;
   return (
     <div data-testid="edit-pages-status" role="status" className={'mt-1 flex items-center justify-center gap-2 text-[11px] ' + (error ? 'text-red-300' : 'text-emerald-300')}>

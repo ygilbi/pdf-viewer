@@ -47,4 +47,23 @@ describe('ViewportController --dash-inv-zoom', () => {
     expect(w.props.get('--dash-inv-zoom')).toBe(String(1 / vp.zoom));
     vp.destroy();
   });
+
+  it('alignToPixels: a resting view lands on whole device pixels, moving less than one', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const vp = new ViewportController();
+    vp.setPageSize(1000, 1000);
+    vp.setContainerSize(500, 500);
+    for (const dpr of [1, 1.25, 1.5, 2]) {
+      vp.panBy(-13.37, 7.61);
+      const { panX, panY, zoom } = vp;
+      vp.alignToPixels(dpr, 0.4, 76);
+      for (const [now, was, off] of [[vp.panX, panX, 0.4], [vp.panY, panY, 76]]) {
+        const px = (now + off) * dpr;
+        expect(Math.abs(px - Math.round(px))).toBeLessThan(1e-6);
+        expect(Math.abs(now - was)).toBeLessThanOrEqual(0.5 / dpr + 1e-9);
+      }
+      expect(vp.zoom).toBe(zoom);
+    }
+  });
 });

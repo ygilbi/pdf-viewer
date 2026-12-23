@@ -1,5 +1,5 @@
 /**
- * Pages panel: add pages of other PDFs to an open file, and delete a page of it.
+ * Pages panel: add pages of other PDFs to an open file, and delete pages of it. PDF tools: turn pages.
  *
  * Either way the file becomes a new PDF (new fingerprint) that takes the old one's place; marks,
  * calibrations, floor names, links and a custom page order move with their pages, and the kept
@@ -9,13 +9,14 @@
 import { create } from 'zustand';
 import { getPdfClient } from '../core/pdfClient';
 import { linkRefs, type LinkRefs } from '../core/pageLinks';
+import { turnDocData, type Turn } from '../core/rotatePage';
 import { deletePlan, insertOrderKeys, insertPlan, remapDocData, remapOrderKeys, type DocData } from '../core/replacePlan';
 import type { WorkspaceDoc } from '../core/types';
 import { onEdit } from '../state/history';
 import { usePageOrder } from '../state/pageOrder';
 import { fingerprintFile } from '../state/persistence';
 import { useViewer } from '../state/store';
-import { extractPages, mergePdfs, pageCount } from '../tools/pdfOps';
+import { extractPages, mergePdfs, pageCount, rotatePages } from '../tools/pdfOps';
 import { docOf, installFile, openDoc, snapshotLocal } from './replaceFlow';
 import { forgetPrevious, getPrevious, rememberPrevious } from './versions';
 
@@ -41,7 +42,7 @@ interface Undo {
 }
 
 interface EditPagesState {
-  busy: '' | 'add' | 'delete' | 'undo';
+  busy: '' | 'add' | 'delete' | 'rotate' | 'undo';
   error: string | null;
   message: string | null;
   undo: Undo | null;
@@ -66,12 +67,12 @@ async function swap(
   doc: WorkspaceDoc,
   file: File,
   map: readonly (number | null)[],
-  o: { data?: DocData; keys: (keys: readonly string[], newId: string) => string[]; links?: (newId: string) => LinkRefs; goTo: number },
+  o: { data?: (before: DocData) => DocData; keys: (keys: readonly string[], newId: string) => string[]; links?: (newId: string) => LinkRefs; goTo: number },
 ): Promise<{ doc: WorkspaceDoc; before: DocData }> {
   const prev = await getPrevious(doc.fingerprint);
   const [fp, nd] = await Promise.all([fingerprintFile(file), openDoc(file)]);
   const before = snapshotLocal(docOf(doc.id) ?? doc);
-  installFile(docOf(doc.id) ?? doc, nd, fp, file.name, o.data ?? remapDocData(before, { map }), map, undefined, (k) => o.keys(k, nd.id), o.links?.(nd.id));
+  installFile(docOf(doc.id) ?? doc, nd, fp, file.name, o.data?.(before) ?? remapDocData(before, { map }), map, undefined, (k) => o.keys(k, nd.id), o.links?.(nd.id));
   const now = docOf(nd.id)!;
   useViewer.getState().setPage(now.pageOffset + Math.min(Math.max(1, o.goTo), now.numPages));
   if (prev && doc.fingerprint && doc.fingerprint !== fp) {
@@ -89,7 +90,7 @@ async function change(
   oldBytes: ArrayBuffer | Uint8Array,
   bytes: Uint8Array,
   map: readonly (number | null)[],
-  o: { keys: (keys: readonly string[], newId: string) => string[]; goTo: number; message: string },
+  o: { data?: (before: DocData) => DocData; keys: (keys: readonly string[], newId: string) => string[]; goTo: number; message: string },
 ): Promise<void> {
   const s = useViewer.getState();
   const inDoc = s.currentPage - doc.pageOffset;
@@ -126,7 +127,7 @@ export async function undoEditPages(): Promise<void> {
   set({ busy: 'undo', error: null });
   try {
     await swap(doc, undo.file, undo.back, {
-      data: undo.data,
+      data: () => undo.data,
       keys: (_k, id) => undo.keys.map((k) => (k.startsWith(`${doc.id}:`) ? `${id}${k.slice(doc.id.length)}` : k)),
       links: (id) => new Map([...undo.links].map(([l, ref]) => [l, ref?.docId === doc.id ? { ...ref, docId: id } : ref])),
       goTo: undo.local,
@@ -154,6 +155,31 @@ export async function deletePages(docId: string, locals: readonly number[]): Pro
       // stay on the page being viewed; when it was deleted, the page that took its place
       goTo: plan.map[here - 1] ?? plan.kept.filter((l) => l < (here >= 1 && here <= doc.numPages ? here : gone[0])).length + 1,
       message: gone.length === 1 ? 'העמוד נמחק' : `נמחקו ${pagesText(gone.length)}`,
+    });
+    return true;
+  } catch (e) {
+    fail(e);
+    return false;
+  }
+}
+
+/** Turns LOCAL pages of a file clockwise, with their marks and calibration. */
+export async function turnPages(docId: string, locals: readonly number[], turn: Turn): Promise<boolean> {
+  const doc = docOf(docId);
+  if (!doc || useEditPages.getState().busy) return false;
+  const pages = [...new Set(locals)].filter((l) => l >= 1 && l <= doc.numPages);
+  if (!pages.length) return false;
+  set({ busy: 'rotate', error: null, message: null, undo: null });
+  try {
+    const oldBytes = await getPdfClient().getFileBytes(doc.id);
+    const bytes = await rotatePages(oldBytes, pages, turn);
+    const map = Array.from({ length: doc.numPages }, (_, i) => i + 1);
+    const here = useViewer.getState().currentPage - doc.pageOffset;
+    await change(doc, oldBytes, bytes, map, {
+      data: (before) => turnDocData(before, doc.pageSizes, pages, turn),
+      keys: (keys, id) => remapOrderKeys(keys, doc.id, id, { map }),
+      goTo: here >= 1 && here <= doc.numPages ? here : pages[0],
+      message: pages.length === 1 ? 'העמוד סובב' : `סובבו ${pagesText(pages.length)}`,
     });
     return true;
   } catch (e) {
