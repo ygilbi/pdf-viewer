@@ -38,3 +38,10 @@
   prefer packages older than 30 days, and say why it is needed.
 - Before finishing a turn that changed files, run the project's test/lint command.
 - Every new import must be declared in the manifest (package.json / requirements).
+
+## Working routine (automatic, the user will not remember to ask)
+- For broad questions about the code, use the Explore agent. For small edits, work directly.
+- Finish each task with a PR. Never merge or publish a desktop release without the user's explicit approval in this chat.
+- If the user moves to an unrelated task in a long session, say in one line that a new session is cheaper, then continue.
+- When a task produced a decision, a known issue or an open item, add it to NOTES.md in the same PR (short, no duplicates).
+- This repository is PUBLIC: never write secrets, customer names, client files or private business details in any file, commit or PR.

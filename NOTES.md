@@ -91,3 +91,31 @@ Notes report: one card per note ("#1" tag + floor small, first line = bold headl
 | Ctrl+wheel: 12% per mouse notch, eased (viewer/wheelZoom.ts); trackpad pinch stays proportional; zoom buttons / keys keep 1.5x | user asked for smaller wheel zoom jumps (2026-12-23); a notch was 65% | user wants finer / coarser steps, or smaller button steps too |
 | Merge projects (src/merge, core/mergeWork.ts): same PDF bytes → work joined, else a new tab; same id + changed → conflict, one choice for all (default ours); count markers are united and reported; deletions are not applied; after a merge the save target is cleared so "שמור" asks for a name; undo until the next edit | user asked to merge .apdf files (2026-12); ids are UUIDs, so equal id = same origin; a project keeps no history, so a deletion / move cannot be told from an addition | projects get a change log or a common base to compare with |
 | Opening an .apdf while other work is open clears the save target ("שמור" asks for a name) and marks the work unsaved | "שמור" wrote everything open over the second project file; user left the decision to us (2026-12-23) | user wants the second file to stay the target |
+
+## Start here (new session) — state at 2026-12-23, desktop 0.5.8
+
+**Do not break**
+- Any code that adds, removes or reorders pages or files: marks, scales, floor names, links, page order and the previous version must all move along. Use `installFile` (src/replace/replaceFlow.ts) or follow src/replace/editPages.ts.
+- `useViewer.setState` on marks / scales / categories clears the undo history. File-level changes (replace, add / delete / turn pages, merge) therefore have their own "בטל", valid until the next edit.
+- `window.prompt` does nothing in the desktop app: use `askText()` (src/components/ui/AskText.tsx).
+- Opening a file normally leaves edit mode; code that swaps or adds files for the user wraps `addDocument` in `asReplacement` (or uses `openDoc`).
+- The top bar is full at about 1440 px: a new button with a label pushes "טבלת פריטים" off the screen.
+- PDF export: the font has no bidi. A line mixing Hebrew, Latin and numbers can come out in the wrong order; draw such parts separately (see the header in notesReport.ts).
+
+**Desktop release** (only after the user approves)
+1. Bump `desktop/package.json`, add `desktop/release-notes/<version>.md` (Hebrew bullets), get both onto main.
+2. `gh api -X POST repos/ygilbi/pdf-viewer/actions/workflows/desktop-windows.yml/dispatches -f ref=main -F 'inputs[release]=true'`. The parallel "push" run is cancelled; that is normal.
+3. Check that `/api/desktop/update?platform=win32&arch=x64` shows the version with the same size and SHA-256 as the GitHub release (the feed is cached for about 5 minutes).
+
+**Browser checks**: `npx vite --port 5199`, then Playwright with `window.__viewer` (`store`, `vp`, `setPage`). Delete `window.showSaveFilePicker` to get plain downloads. Restart vite after editing code. Run each scenario twice.
+
+**Known issues**
+- Installing / updating to 0.5.8 was not tried by hand on a Windows PC (CI builds it and runs its own smoke test). Also untested on Windows: the wheel-zoom step with a real mouse, typing the ALOO address.
+- Merge: a count marker moved in one copy is counted twice, and a mark deleted in only one copy comes back (the window says so).
+- Two .apdf files opened together from the start screen do not show the "unsaved" dot, although no project file holds both.
+- Exported PDFs use the nearest standard font for edited Latin text and Alef for Hebrew, not the original font.
+
+**Open, offered but not approved (ask first)**
+- Aligning marks by two points when the new version of a drawing has another sheet size.
+- After a version replace: a list of marks in areas that changed.
+- Embedding the exact Windows font for edited text (desktop app only).
