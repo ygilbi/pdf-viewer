@@ -9,9 +9,10 @@ import { persistentMeasurements } from '../core/tempMeasurements';
 import { PROJECT_EXT, PROJECT_MIME, attachPrevious, buildManifest, packProject, unpackProject } from './projectFile';
 import { getPrevious, rememberPrevious } from '../replace/versions';
 import { getDesktop } from '../desktop/bridge';
-import { getEditVersion } from '../state/history';
+import { getEditVersion, markEdited } from '../state/history';
+import { useFileQueue } from '../state/fileQueue';
 import { markSaved } from './dirty';
-import { fileSaveTarget, setProjectTarget, useProject, type FileHandle, type SaveTarget } from './saveTarget';
+import { clearProjectTarget, fileSaveTarget, setProjectTarget, useProject, type FileHandle, type SaveTarget } from './saveTarget';
 
 export function projectFileName(name: string): string {
   const base = (name || 'פרויקט').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').trim().replace(/\.(apdf|pdf|csv|xlsx)$/i, '');
@@ -142,9 +143,18 @@ export async function openProject(file: File, addFiles: (files: File[]) => void)
     console.warn('[project] storing the project data failed', e);
     throw new Error('לא ניתן לשמור את נתוני הפרויקט בדפדפן (ייתכן שהאחסון חסום או במצב גלישה פרטית)');
   }
-  const before = new Set(useViewer.getState().docs.map((d) => d.id));
+  const v = useViewer.getState();
+  const before = new Set(v.docs.map((d) => d.id));
+  // Opened next to other work: the workspace is no longer any one project file.
+  const joined = v.docs.length > 0 || v.loading || !!useProject.getState().name || useFileQueue.getState().items.some((i) => i.status !== 'error');
   addFiles(files);
   if (manifest.pageOrder) restorePageOrderOnOpen(before, files.map((f) => f.name), manifest.pageOrder);
+  if (joined) {
+    // "שמור" would write everything that is open over this file (or the one before it): ask for a name instead.
+    clearProjectTarget();
+    markEdited();
+    return true;
+  }
   // Desktop app: a project picked with the app's own "פתח קובץ" gets a token for its path too.
   let target = fileSaveTarget(file) ?? null;
   if (!target) {

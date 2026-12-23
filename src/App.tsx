@@ -106,6 +106,8 @@ function Workspace() {
   /** Menu "open (replace)": drops queued adds, aborts a running one (client.open closes all), later adds wait for it. */
   const openFile = useCallback(
     (file: File) => {
+      // A project (.apdf) is not a PDF to put in place of the open ones: it opens next to them.
+      if (isProjectFile(file)) return useFileQueue.getState().addFiles([file]);
       useFileQueue.setState({ items: [] });
       const p = openFileImpl(file);
       addChain.current = p;
