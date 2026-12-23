@@ -35,6 +35,8 @@ import { IconCompare } from '../../compare/ComparePanel';
 import { openCompareDialog, useCompare } from '../../compare/compareStore';
 import { isDesktopApp } from '../../desktop/bridge';
 import { openAppSettings, useShellUpdates } from '../../desktop/shellUpdates';
+import { pickMerge } from '../../merge/MergeDialog';
+import { useMerge } from '../../merge/mergeFlow';
 import { openAbout } from '../../pwa/AboutDialog';
 
 
@@ -62,6 +64,15 @@ const IconSaveAs = ({ size = 16 }: { size?: number }) => (
     <path d="M7 3v5h8V3" />
     <path d="M7 21v-6h5" />
     <path d="M18.5 13.5l2 2L15 21h-2v-2z" />
+  </svg>
+);
+
+/** Two lines joining into one: "מיזוג". */
+const IconMerge = ({ size = 16 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5 3v4c0 4 7 4 7 9v5" />
+    <path d="M19 3v4c0 4-7 4-7 9" />
+    <path d="M8.5 17.5L12 21l3.5-3.5" />
   </svg>
 );
 
@@ -149,6 +160,7 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
   const isFs = useIsFullscreen();
   const authUser = useAuthUser((s) => s.user);
   const saving = useSaveAs((s) => s.status?.phase === 'running');
+  const merging = useMerge((s) => s.phase !== 'idle');
   const dirty = useDirty((s) => s.dirty);
   const projectName = useProject((s) => s.name);
   const compact = useCompactLayout();
@@ -246,6 +258,10 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
             disabled={!hasDoc || saving}
             onClick={() => void saveProjectFile('saveAs')}
           />
+        );
+      case 'merge':
+        return (
+          <BarButton key={id} {...common} testId="menu-merge" label="מיזוג קובצי פרויקט (apdf) לתוך העבודה הפתוחה" icon={<IconMerge />} disabled={!hasDoc || merging} onClick={pickMerge} />
         );
       case 'compare':
         return (

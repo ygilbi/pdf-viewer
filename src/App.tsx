@@ -2,6 +2,7 @@ import { AboutDialog } from './pwa/AboutDialog';
 import { FileMenu } from './replace/FileMenu';
 import { ReplaceDialog } from './replace/ReplaceDialog';
 import { AddPagesDialog } from './replace/AddPagesDialog';
+import { MergeDialog } from './merge/MergeDialog';
 import { AskTextDialog } from './components/ui/AskText';
 import { getDesktop } from './desktop/bridge';
 import { initUnsavedGuard } from './project/dirty';
@@ -312,6 +313,7 @@ function Workspace() {
       <FileMenu />
       <ReplaceDialog />
       <AddPagesDialog />
+      <MergeDialog />
       <AskTextDialog />
       <AppSettings />
       <PdfToolsDialog />
