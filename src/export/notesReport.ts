@@ -46,8 +46,8 @@ const PAD = 14;
 const IW = CW - 2 * PAD; // inside the card
 const GAP = 16;
 const FOOT = 34;
-const HEAD_FIRST = 78; // dark band of the first page
-const HEAD_NEXT = 30;
+const HEAD_FIRST = 88; // header of the first page
+const HEAD_NEXT = 36;
 const META_H = 30; // number + floor row
 const PIC_MIN = 160;
 const PIC_MAX = 265;
@@ -56,8 +56,8 @@ const LIST_FROM = 4;
 const LIST_ROW = 18;
 
 const INK = rgb(0.106, 0.114, 0.129);
-const AMBER = rgb(0.98, 0.75, 0.14);
-const SOFT = rgb(0.72, 0.74, 0.78);
+/** The blue of the logo. */
+const BLUE = rgb(0.04, 0.4, 0.58);
 const BODY = rgb(0.24, 0.26, 0.3);
 const FRAME = rgb(0.82, 0.84, 0.87);
 const PAPER = rgb(0.985, 0.987, 0.99);
@@ -162,13 +162,15 @@ export async function writeNotesReport(
   pages: ReportPage[],
   ringPins: boolean,
 ): Promise<void> {
-  let logo: PDFImage | null = null;
-  if (input.logo) {
-    logo = await out.embedPng(input.logo).catch((e: unknown) => {
-      console.warn('[export] notes report: logo not usable', e);
-      return null;
-    });
-  }
+  const image = (png: ArrayBuffer | Uint8Array | undefined): Promise<PDFImage | null> =>
+    png
+      ? out.embedPng(png).catch((e: unknown) => {
+          console.warn('[export] notes report: logo not usable', e);
+          return null;
+        })
+      : Promise.resolve(null);
+  /** Whole logo on the first page; only its mark on the others, where its text would be too small. */
+  const [logo, mark] = [await image(input.logo?.full), await image(input.logo?.mark)];
   // The project's name, else the drawing's (when the report covers one file).
   const docIds = new Set(input.pages.map((p) => p.docId));
   const only = docIds.size === 1 ? input.docs.find((d) => docIds.has(d.id))?.name.replace(/\.pdf$/i, '') : '';
@@ -187,24 +189,20 @@ export async function writeNotesReport(
     drawShaped(page, s, x0, H - base, { size, font, color: o.color ?? BLACK });
     return s.width;
   };
-  const drawLogo = (h: number, band: number) => {
-    if (!logo) return;
-    const w = (h * logo.width) / logo.height;
-    // Hairline artwork: drawn a few times a fraction apart, so its lines stay visible this small.
-    const d = 0.28;
-    for (const [dx, dy] of [[-d, 0], [d, 0], [0, -d], [0, d]]) page.drawImage(logo, { x: M + dx, y: H - band + (band - h) / 2 + dy, width: w, height: h });
+  const drawLogo = (img: PDFImage | null, h: number, band: number) => {
+    if (img) page.drawImage(img, { x: M, y: H - band + (band - h) / 2, width: (h * img.width) / img.height, height: h });
   };
   const newPage = () => {
     page = out.addPage([W, H]);
     sheets.push(page);
     const first = sheets.length === 1;
     const band = first ? HEAD_FIRST : HEAD_NEXT;
-    page.drawRectangle({ x: 0, y: H - band, width: W, height: band, color: INK });
-    page.drawRectangle({ x: 0, y: H - band - 2.5, width: W, height: 2.5, color: AMBER });
-    drawLogo(first ? 46 : 22, band);
+    page.drawRectangle({ x: M, y: H - band - 1.5, width: CW, height: 1.5, color: BLUE });
+    if (first) drawLogo(logo, 68, band);
+    else drawLogo(mark, 24, band);
     const room = CW - 110;
     if (first) {
-      text('דוח הערות', W - M, 36, 22, { bold: true, color: WHITE });
+      text('דוח הערות', W - M, 44, 24, { bold: true, color: INK });
       const count = notes.length === 1 ? 'הערה אחת' : `${notes.length} הערות`;
       // Piece by piece: as one line, a Latin name would pull the number after it to its other side.
       const small = [count, ...(input.dateText ? [input.dateText] : [])];
@@ -213,12 +211,12 @@ export async function writeNotesReport(
       let x = W - M;
       for (const t of [...(name ? [ellipsize(fonts.regular, name, 10.5, room - used)] : []), ...small]) {
         if (x < W - M) {
-          text('·', x - sep / 2, 57, 10.5, { color: SOFT, align: 'center' });
+          text('·', x - sep / 2, 65, 10.5, { color: GREY, align: 'center' });
           x -= sep;
         }
-        x -= text(t, x, 57, 10.5, { color: SOFT, rtl: true });
+        x -= text(t, x, 65, 10.5, { color: GREY, rtl: true });
       }
-    } else text(ellipsize(fonts.regular, name ? `דוח הערות · ${name}` : 'דוח הערות', 9.5, room), W - M, 19, 9.5, { color: SOFT, rtl: true });
+    } else text(ellipsize(fonts.regular, name ? `דוח הערות · ${name}` : 'דוח הערות', 9.5, room), W - M, 22, 9.5, { color: GREY, rtl: true });
     y = band + 2.5 + GAP;
   };
   const bottom = H - FOOT;
@@ -258,13 +256,13 @@ export async function writeNotesReport(
     return e;
   };
 
-  /** The number on its amber tag; right edge at `right`. Returns the tag's width. */
+  /** The number on its blue tag; right edge at `right`. Returns the tag's width. */
   const tag = (no: number, right: number, top: number, size: number) => {
     const label = `#${no}`;
     const w = shape(fonts.bold, label, size, false).width + size;
     const h = size * 1.55;
-    page.drawRectangle({ x: right - w, y: H - top - h, width: w, height: h, color: AMBER });
-    text(label, right - w / 2, top + h / 2 + size * 0.35, size, { bold: true, color: INK, align: 'center', rtl: false });
+    page.drawRectangle({ x: right - w, y: H - top - h, width: w, height: h, color: BLUE });
+    text(label, right - w / 2, top + h / 2 + size * 0.35, size, { bold: true, color: WHITE, align: 'center', rtl: false });
     return w;
   };
 
@@ -272,7 +270,7 @@ export async function writeNotesReport(
     const h = cardH(c, pic);
     const top = y;
     page.drawRectangle({ x: M, y: H - top - h, width: CW, height: h, color: PAPER, borderColor: FRAME, borderWidth: 0.7 });
-    page.drawRectangle({ x: W - M - 3.5, y: H - top - h, width: 3.5, height: h, color: AMBER });
+    page.drawRectangle({ x: W - M - 3.5, y: H - top - h, width: 3.5, height: h, color: BLUE });
     const right = W - M - PAD;
     let at = top + PAD;
     const tw = tag(c.n.no, right, at, 12.5);

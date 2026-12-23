@@ -7,6 +7,8 @@
 import { FLOORS_COLUMN, floorsText, pageLabel, pageName } from '../core/pageNames';
 import regularFontUrl from './fonts/Alef-Regular.ttf?url';
 import boldFontUrl from './fonts/Alef-Bold.ttf?url';
+import logoUrl from './assets/gilboa-logo.png?url';
+import logoMarkUrl from './assets/gilboa-mark.png?url';
 import { useViewer } from '../state/store';
 import { displayOrder } from '../state/pageOrder';
 import { useUnits } from '../state/units';
@@ -92,11 +94,15 @@ function loadFonts() {
   return fontCache;
 }
 
-/** The app's line-art logo for the notes report (the report is made without it when it cannot be read). */
-const loadLogo = (): Promise<ArrayBuffer | undefined> =>
-  fetch(`${import.meta.env.BASE_URL}icons/logo-mark-white.png`)
-    .then((r) => (r.ok ? r.arrayBuffer() : undefined))
-    .catch(() => undefined);
+/** The owner's logo for the notes report (the report is made without it when it cannot be read). */
+async function loadLogo() {
+  const get = (u: string): Promise<ArrayBuffer | undefined> =>
+    fetch(u)
+      .then((r) => (r.ok ? r.arrayBuffer() : undefined))
+      .catch(() => undefined);
+  const [full, mark] = await Promise.all([get(logoUrl), get(logoMarkUrl)]);
+  return { full, mark };
+}
 
 type FileHandle = { createWritable(): Promise<{ write(b: Blob): Promise<void>; close(): Promise<void> }> };
 
