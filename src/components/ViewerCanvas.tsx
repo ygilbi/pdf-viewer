@@ -65,6 +65,7 @@ import {
   runFontSize,
   rectGap,
 } from '../core/docTools';
+import { wheelZoom } from './viewer/wheelZoom';
 import { createWheelPager } from './viewer/wheelPager';
 import { followLink } from '../state/linkHistory';
 import { useCountFlow } from '../state/countFlow';
@@ -1891,8 +1892,10 @@ export default function ViewerCanvas() {
         dy *= vp.ch;
       }
       if (e.ctrlKey || e.metaKey) {
-        // trackpad pinch (reported as ctrl+wheel) → direct, proportional
-        vp.zoomAt(Math.exp(-Math.max(-50, Math.min(50, dy)) * 0.01), q.x, q.y);
+        // wheel notch → a small eased step; trackpad pinch (also ctrl+wheel) → direct, proportional
+        const z = wheelZoom(dy);
+        if (z.notch) vp.zoomSmooth(z.factor, q.x, q.y);
+        else vp.zoomAt(z.factor, q.x, q.y);
       } else if (e.shiftKey) {
         vp.panBy(-(dx || dy), 0);
       } else {
