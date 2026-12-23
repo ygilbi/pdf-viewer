@@ -257,7 +257,7 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
         </g>
       )}
 
-      {/* shapes picked with the selection box (Shift + drag) for copy */}
+      {/* shapes picked with the selection box (drag / Ctrl+drag) or Ctrl+click */}
       {wholeSel.map((id) => {
         const m = measurements.find((x) => x.id === id);
         if (!m || !m.points.length) return null;
@@ -268,14 +268,19 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
           <rect
             key={`pick-${id}`}
             data-testid="shape-picked"
-            x={x0}
-            y={y0}
-            width={Math.max(...xs) - x0}
-            height={Math.max(...ys) - y0}
             fill="rgba(56,189,248,0.08)"
             stroke="#0284c7"
             strokeDasharray="6 3"
-            style={{ strokeWidth: px(2), strokeDasharray: `calc(6px * var(--inv-zoom, 1)) calc(3px * var(--inv-zoom, 1))`, outline: 'none' }}
+            style={{
+              // 8 screen px around the shape: a straight line or a single point has no box of its own
+              x: `calc(${x0}px - 8px * var(--inv-zoom, 1))`,
+              y: `calc(${y0}px - 8px * var(--inv-zoom, 1))`,
+              width: `calc(${Math.max(...xs) - x0}px + 16px * var(--inv-zoom, 1))`,
+              height: `calc(${Math.max(...ys) - y0}px + 16px * var(--inv-zoom, 1))`,
+              strokeWidth: px(2),
+              strokeDasharray: `calc(6px * var(--inv-zoom, 1)) calc(3px * var(--inv-zoom, 1))`,
+              outline: 'none',
+            }}
           />
         );
       })}

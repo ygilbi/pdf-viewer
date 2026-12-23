@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUi } from '../state/uiStore';
 import { useViewer } from '../state/store';
-import { pasteHere, quickCopyMarkers, useMarkerClip } from '../state/markerClipboardStore';
+import { deleteSelected, pasteHere, quickCopyMarkers, useMarkerClip } from '../state/markerClipboardStore';
 import { hitsSelection, moveSelection, selectInBox } from '../core/markerClipboard';
 import { historyGroup } from '../state/history';
 import { getPdfClient, getPageSnapGeometry, getPageText } from '../core/pdfClient';
@@ -249,6 +249,8 @@ function activeCount(s: StoreState): AreaMeasurement | undefined {
   if (!s.selectedId) return undefined;
   return s.measurements.find((m) => m.id === s.selectedId && m.page === s.currentPage && kindOf(m) === 'count');
 }
+
+const boxHasMarks = (r: ReturnType<typeof selectInBox>): boolean => r.whole.length > 0 || Object.keys(r.markers).length > 0;
 
 /** Remove one marker from a count group (the group itself goes when it becomes empty). */
 function removeMarker(s: StoreState, m: AreaMeasurement, index: number) {
@@ -970,6 +972,21 @@ export default function ViewerCanvas() {
       if (s.draft.length) s.setDraft([]);
     };
 
+    /** The count marker of the last plain click (which selects its whole group). */
+    let lastMarker: { id: string; index: number } | null = null;
+    /** Click A, then Ctrl+click B: A joins the selection too (of a count group, only the clicked marker). */
+    const joinClicked = (s: StoreState, hitId: string) => {
+      const prev = s.selectedId ? s.measurements.find((m) => m.id === s.selectedId && m.page === s.currentPage) : undefined;
+      if (!prev) return;
+      const c = useMarkerClip.getState();
+      if (kindOf(prev) !== 'count') {
+        if (prev.id !== hitId && !c.whole.includes(prev.id)) c.addToSelection({}, [prev.id]);
+      } else if (lastMarker?.id === prev.id && lastMarker.index >= 0 && lastMarker.index < prev.points.length) {
+        c.addToSelection({ [prev.id]: [lastMarker.index] }, []);
+      }
+      lastMarker = null;
+    };
+
     const click = (sx: number, sy: number) => {
       const s = st();
       if (s.numPages === 0) return;
@@ -1000,24 +1017,24 @@ export default function ViewerCanvas() {
         }
         // Shift/Ctrl+click on a count marker picks / unpicks that single marker (to copy it to other floors).
         const additive = shift || ctrl;
+        if (edit && additive && hit) joinClicked(s, hit.id);
         if (edit && additive && hit && hitKind === 'count') {
           const idx = nearestVertex(raw, hit.points, MARKER_PX / vp.zoom);
           if (idx >= 0) {
             useMarkerClip.getState().toggleMarker(hit.id, idx);
+            if (s.selectedId) s.select(null); // the picked markers are the selection now, not the whole group
             return;
           }
         }
         // Shift/Ctrl+click on a shape adds it to (or removes it from) the selection; the shape that
         // was selected with a plain click joins too, so click A, Ctrl+click B picks both.
         if (edit && additive && hit) {
-          const c = useMarkerClip.getState();
-          const prev = s.selectedId && s.selectedId !== hit.id ? s.measurements.find((m) => m.id === s.selectedId && m.page === s.currentPage) : undefined;
-          if (prev && kindOf(prev) !== 'count' && !c.whole.includes(prev.id)) c.addToSelection({}, [prev.id]);
-          c.toggleWhole(hit.id);
+          useMarkerClip.getState().toggleWhole(hit.id);
           s.select(useMarkerClip.getState().whole.includes(hit.id) ? hit.id : null);
           return;
         }
         if (!additive) useMarkerClip.getState().clearSelection();
+        lastMarker = hit && hitKind === 'count' ? { id: hit.id, index: nearestVertex(raw, hit.points, MARKER_PX / vp.zoom) } : null;
         // Double-click on a mark (or an area's name circle) → open its row in the items table.
         const target = hit ?? (edit ? labelHit(raw) : undefined);
         const now = performance.now();
@@ -1363,7 +1380,9 @@ export default function ViewerCanvas() {
       // vertex handle of the selected measurement?
       if (!space && s.draft.length === 0 && s.selectedId) {
         const m = s.measurements.find((x) => x.id === s.selectedId && x.page === s.currentPage);
-        if (m && !noHandles(m) && !(m.kind === 'link' && s.tool === 'pan')) { // hand tool: links are clicked / dragged whole
+        // Hand tool: Ctrl/Shift+click on another marker of the selected group picks it (no marker drag).
+        const picking = !!m && s.tool === 'pan' && kindOf(m) === 'count' && (e.shiftKey || e.ctrlKey || e.metaKey);
+        if (m && !picking && !noHandles(m) && !(m.kind === 'link' && s.tool === 'pan')) { // hand tool: links are clicked / dragged whole
           const base = kindOf(m) === 'count' ? MARKER_PX : VERTEX_PX;
           const slop = (e.pointerType === 'touch' ? base * 1.8 : base) / vp.zoom;
           const idx = nearestVertex(vp.toPage(q.x, q.y), m.points, slop);
@@ -1570,8 +1589,7 @@ export default function ViewerCanvas() {
           const first = !g.moved;
           g.moved = true;
           const s = st();
-          const items = pageText.page === s.currentPage ? pageText.items : null;
-          if (!items) return;
+          const items = (pageText.page === s.currentPage ? pageText.items : null) ?? []; // a scan has no text: marks only
           if (first && !g.anchor) g.anchor = caretAt(items, g.p0);
           const p = vp.toPage(q.x, q.y);
           let parts;
@@ -1581,7 +1599,8 @@ export default function ViewerCanvas() {
             parts = focus ? rangeParts(items, g.anchor, focus) : [];
           } else {
             const r = normRect(g.p0, p);
-            parts = boxParts(items, r);
+            // Marks in the box win over the text under them (edit mode).
+            parts = useUi.getState().editMode && boxHasMarks(selectInBox(s.measurements, s.currentPage, g.p0, p)) ? [] : boxParts(items, r);
             if (box) {
               box.style.display = 'block';
               box.style.left = `${Math.min(g.sx, q.x)}px`;
@@ -1734,6 +1753,18 @@ export default function ViewerCanvas() {
         gesture = { kind: 'none' };
         if (marqueeRef.current) marqueeRef.current.style.display = 'none';
         if (!cancelled && !g.moved) click(q.x, q.y);
+        else if (!cancelled && useUi.getState().editMode) {
+          // The drag is a new selection: a box from empty paper takes the marks inside it.
+          const s = st();
+          const c = useMarkerClip.getState();
+          c.clearSelection();
+          if (s.selectedId) s.select(null);
+          if (s.selectedCalibration != null) s.selectCalibration(null);
+          if (!g.anchor) {
+            const r = selectInBox(s.measurements, s.currentPage, g.p0, vp.toPage(q.x, q.y));
+            if (boxHasMarks(r)) c.addToSelection(r.markers, r.whole);
+          }
+        }
         updateCursor();
       } else if (g.kind === 'marquee' && g.id === e.pointerId) {
         gesture = { kind: 'none' };
@@ -1910,7 +1941,8 @@ export default function ViewerCanvas() {
           return;
         }
       }
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Ctrl may still be held after Ctrl+click picking: Ctrl+Delete deletes the selection too.
+      if ((e.ctrlKey || e.metaKey || e.altKey) && !(e.ctrlKey && !e.altKey && e.code === 'Delete')) return;
       let handled = true;
       switch (e.code) {
         case 'Digit0':
@@ -1945,6 +1977,7 @@ export default function ViewerCanvas() {
           break;
         case 'Backspace':
           if (s.draft.length) s.setDraft(s.draft.slice(0, -1));
+          else if (s.tool === 'pan' && useUi.getState().editMode && deleteSelected()) break;
           else if (s.tool === 'count' && activeCount(s)) {
             const g = activeCount(s)!;
             removeMarker(s, g, g.points.length - 1);
@@ -1954,6 +1987,7 @@ export default function ViewerCanvas() {
           else handled = false;
           break;
         case 'Delete':
+          if (!s.draft.length && useUi.getState().editMode && deleteSelected()) break;
           if (s.selectedId && !s.draft.length) s.removeMeasurement(s.selectedId);
           else if (s.selectedCalibration != null && !s.draft.length) s.removeCalibration(s.selectedCalibration);
           else handled = false;

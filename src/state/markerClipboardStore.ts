@@ -7,7 +7,7 @@ import { create } from 'zustand';
 import { useViewer } from './store';
 import { historyGroup } from './history';
 import { newId } from '../core/measurementEngine';
-import { buildClipItems, isCopyable, clipMarkerCount, parseClip, planPaste, selectionCount, type MarkerClip, type MarkerSelection } from '../core/markerClipboard';
+import { buildClipItems, isCopyable, clipMarkerCount, deleteSelectionPlan, parseClip, planPaste, selectionCount, type MarkerClip, type MarkerSelection } from '../core/markerClipboard';
 
 const STORAGE_KEY = 'pdf-viewer:marker-clipboard';
 
@@ -90,6 +90,22 @@ export function selectedMarkerCount(): number {
   const st = useMarkerClip.getState();
   const onPage = v.measurements.filter((m) => m.page === v.currentPage);
   return selectionCount(st.sel, onPage) + st.whole.filter((id) => onPage.some((m) => m.id === id)).length;
+}
+
+/** Deletes everything selected on the page on screen, as one undo step. Returns how many marks went. */
+export function deleteSelected(): number {
+  const v = useViewer.getState();
+  const st = useMarkerClip.getState();
+  const plan = deleteSelectionPlan(v.measurements, v.currentPage, st.sel, st.whole);
+  if (!plan.count) return 0;
+  st.clearSelection(); // first: the picked indices no longer fit once markers are gone
+  if (v.selectedId) v.select(null);
+  historyGroup(() => {
+    for (const id of plan.remove) useViewer.getState().removeMeasurement(id);
+    for (const [id, points] of Object.entries(plan.update)) useViewer.getState().updateMeasurement(id, { points });
+  });
+  st.setNotice(`${plan.count === 1 ? 'נמחק סימון אחד' : `נמחקו ${plan.count} סימונים`} · Ctrl+Z לביטול`);
+  return plan.count;
 }
 
 /** Copies whole count groups (`itemIds`) and/or the selected markers of the current page. Returns the number of markers copied. */

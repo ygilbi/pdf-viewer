@@ -41,7 +41,7 @@ export function MarkerClipboardUi() {
   const picked = selectionCount(sel, pageItems) + whole.filter((id) => pageItems.some((m) => m.id === id)).length;
 
   if (!editMode) return null;
-  // No buttons (owner's request): Ctrl+C copies the selection, Ctrl+V pastes in place on this page
+  // No copy / paste buttons (owner's request): Ctrl+C copies the selection, Ctrl+V pastes in place on this page
   // and leaves it selected to drag into place; Ctrl+Shift+V picks several pages.
   return (
     <>

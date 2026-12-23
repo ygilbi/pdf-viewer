@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildClipItems, clipMarkerCount, itemIdentity, parseClip, planPaste, selectInBox, moveSelection, hitsSelection, type MarkerClip } from './markerClipboard';
+import { buildClipItems, clipMarkerCount, deleteSelectionPlan, itemIdentity, parseClip, planPaste, selectInBox, moveSelection, hitsSelection, type MarkerClip } from './markerClipboard';
 import type { AreaMeasurement } from './types';
 
 const W1: AreaMeasurement = {
@@ -118,5 +118,16 @@ describe('paste leaves the pasted things picked; the picked set moves together',
     expect(hitsSelection([W1, area], { g1: [1] }, [], { x: 10, y: 10 }, 3)).toBe(false); // marker 0 not picked
     expect(hitsSelection([W1, area], {}, ['a'], { x: 0.5, y: 0.5 }, 3)).toBe(true);
     expect(hitsSelection([W1, area], {}, ['a'], { x: 5, y: 5 }, 3)).toBe(false);
+  });
+});
+
+describe('deleteSelectionPlan', () => {
+  it('removes whole shapes, and only the picked markers of a count group', () => {
+    const p = deleteSelectionPlan([W1, D1, area], 1, { g1: [0, 2], g2: [0] }, ['a']);
+    expect(p).toEqual({ remove: ['g2', 'a'], update: { g1: [{ x: 20, y: 20 }] }, count: 4 });
+  });
+  it('ignores other pages and what is not selected', () => {
+    expect(deleteSelectionPlan([W1, area], 2, { g1: [0] }, ['a'])).toEqual({ remove: [], update: {}, count: 0 });
+    expect(deleteSelectionPlan([W1, area], 1, {}, [])).toEqual({ remove: [], update: {}, count: 0 });
   });
 });

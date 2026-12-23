@@ -215,6 +215,33 @@ export function selectInBox(ms: AreaMeasurement[], page: number, a: Point, b: Po
   return { markers, whole };
 }
 
+/** Deleting the selection: whole shapes to remove, and what is left of the count groups that lose only some markers. */
+export function deleteSelectionPlan(
+  ms: AreaMeasurement[],
+  page: number,
+  sel: MarkerSelection,
+  whole: string[],
+): { remove: string[]; update: Record<string, Point[]>; count: number } {
+  const remove: string[] = [];
+  const update: Record<string, Point[]> = {};
+  let count = 0;
+  for (const m of ms) {
+    if (m.page !== page) continue;
+    if (whole.includes(m.id)) {
+      remove.push(m.id);
+      count += kindOf(m) === 'count' ? m.points.length : 1;
+      continue;
+    }
+    const pick = new Set(sel[m.id]);
+    const left = m.points.filter((_, i) => !pick.has(i));
+    if (left.length === m.points.length) continue;
+    count += m.points.length - left.length;
+    if (left.length) update[m.id] = left;
+    else remove.push(m.id);
+  }
+  return { remove, update, count };
+}
+
 /**
  * Moving the selection by (dx, dy) page units: whole shapes move with all their points (and an
  * area's name circle); count groups move only their picked markers. Returns a patch per measurement.
