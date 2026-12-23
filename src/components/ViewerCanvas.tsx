@@ -118,6 +118,8 @@ const MARKER_PX = MARKER_R + 2;
 const DRAG_PX_MOUSE = 4;
 const DRAG_PX_TOUCH = 9;
 const DBL_MS = 350;
+/** Double click on a mark → its row in the items table (the usual system double-click time). */
+const ITEM_DBL_MS = 500;
 const ZOOM_STEP = 1.5;
 /** Geometry snap radius (screen px). */
 const SNAP_PX = 10;
@@ -129,7 +131,7 @@ type Gesture =
   | { kind: 'pan'; id: number; lx: number; ly: number; sx: number; sy: number; moved: boolean; clickOnUp: boolean }
   /** Hand tool, mouse left button: select the PDF's text (from a character, or a box from empty paper); a click stays a click. */
   | { kind: 'textsel'; id: number; sx: number; sy: number; p0: Point; anchor: CharPos | null; moved: boolean }
-  | { kind: 'vertex'; id: number; mid: string; index: number; points: Point[] }
+  | { kind: 'vertex'; id: number; mid: string; index: number; points: Point[]; sx: number; sy: number; moved: boolean; threshold: number }
   /** Drag-to-draw markup (rect / cloud / arrow / pen / highlight). */
   /** `anchor` (pen): index where the current Shift-held straight segment starts. */
   | { kind: 'draw'; id: number; tool: MarkupKind; pts: Point[]; sx: number; sy: number; lx: number; ly: number; anchor?: number; locks?: number[]; straight?: boolean; hx?: number; hy?: number }
@@ -1038,7 +1040,7 @@ export default function ViewerCanvas() {
         // Double-click on a mark (or an area's name circle) → open its row in the items table.
         const target = hit ?? (edit ? labelHit(raw) : undefined);
         const now = performance.now();
-        if (edit && target && lastItemClick?.id === target.id && now - lastItemClick.t < DBL_MS) {
+        if (edit && target && lastItemClick?.id === target.id && now - lastItemClick.t < ITEM_DBL_MS) {
           lastItemClick = null;
           s.select(target.id);
           focusItemRow(target.id);
@@ -1387,7 +1389,7 @@ export default function ViewerCanvas() {
           const slop = (e.pointerType === 'touch' ? base * 1.8 : base) / vp.zoom;
           const idx = nearestVertex(vp.toPage(q.x, q.y), m.points, slop);
           if (idx >= 0) {
-            gesture = { kind: 'vertex', id: e.pointerId, mid: m.id, index: idx, points: m.points.slice() };
+            gesture = { kind: 'vertex', id: e.pointerId, mid: m.id, index: idx, points: m.points.slice(), sx: q.x, sy: q.y, moved: false, threshold: e.pointerType === 'touch' ? DRAG_PX_TOUCH : DRAG_PX_MOUSE };
             updateCursor();
             updateBand();
             return;
@@ -1637,6 +1639,8 @@ export default function ViewerCanvas() {
         }
         case 'vertex': {
           if (e.pointerId !== g.id) return;
+          if (!g.moved && Math.hypot(q.x - g.sx, q.y - g.sy) < g.threshold) return; // still a click
+          g.moved = true;
           const pts = g.points.slice();
           const vm = st().measurements.find((x) => x.id === g.mid);
           if (vm && !isMarkupKind(vm.kind)) {
@@ -1833,7 +1837,10 @@ export default function ViewerCanvas() {
         if (!cancelled) {
           if (g.kind === 'pending') click(q.x, q.y);
           else if (g.kind === 'pan' && g.clickOnUp && !g.moved) click(q.x, q.y);
-          else if (g.kind === 'vertex') {
+          else if (g.kind === 'vertex' && !g.moved) {
+            // A plain click on a point of the selected mark (its second click opens the item's row).
+            if (st().tool === 'pan') click(q.x, q.y);
+          } else if (g.kind === 'vertex') {
             const m = st().measurements.find((x) => x.id === g.mid);
             if (m && g.points.length >= minPoints(kindOf(m))) st().updateMeasurement(g.mid, { points: g.points });
           }

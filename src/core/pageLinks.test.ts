@@ -24,4 +24,7 @@ describe('deletePlan', () => {
   it('drops the page and closes the gap', () => {
     expect(deletePlan(4, 2)).toEqual({ map: [1, null, 2, 3], kept: [1, 3, 4] });
   });
+  it('drops several pages at once, in any order', () => {
+    expect(deletePlan(6, [5, 1, 2])).toEqual({ map: [null, null, 1, 2, null, 3], kept: [3, 4, 6] });
+  });
 });

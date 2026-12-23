@@ -59,6 +59,18 @@ export function docIdAtPage(docs: readonly { id: string; pageOffset: number; num
   return docs.find((d) => page > d.pageOffset && page <= d.pageOffset + d.numPages)?.id ?? null;
 }
 
+let replacing = false;
+/** Runs `add` (a store.addDocument call) for a file that takes an open file's place: that is not "a file was opened", edit mode stays on. */
+export function asReplacement<T>(add: () => T): T {
+  replacing = true;
+  try {
+    return add();
+  } finally {
+    replacing = false;
+  }
+}
+export const isReplacement = (): boolean => replacing;
+
 /** Ids of docs in `next` that were not in `prev` (a file opened / tab added). */
 export function addedDocIds(prev: readonly string[], next: readonly string[]): string[] {
   const p = new Set(prev);

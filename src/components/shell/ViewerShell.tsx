@@ -14,7 +14,7 @@ import { MarkerClipboardUi } from './MarkerClipboardUi';
 import { HintPanel } from './HintPanel';
 import { SearchHost } from '../text/searchControls';
 import { openExportDialog, useExportUi } from '../../export/exportUi';
-import { addedDocIds, docIdAtPage } from '../../state/editMode';
+import { addedDocIds, docIdAtPage, isReplacement } from '../../state/editMode';
 import { afterFirstPaint } from '../../state/firstPaint';
 import { applyModeEvent, loadEditChrome } from './modeActions';
 import { BottomSlot, CleanDock } from './ModeDock';
@@ -94,7 +94,9 @@ function useEditModeSync() {
       if (s.docs !== prev.docs) {
         const prevIds = prev.docs.map((d) => d.id);
         const ids = s.docs.map((d) => d.id);
-        if (addedDocIds(prevIds, ids).length) applyModeEvent({ type: 'fileOpened', tool: s.tool });
+        if (addedDocIds(prevIds, ids).length && isReplacement() && useUi.getState().editMode) {
+          // pages added / deleted, or a newer version of the file: keep working in edit mode
+        } else if (addedDocIds(prevIds, ids).length) applyModeEvent({ type: 'fileOpened', tool: s.tool });
         else if (addedDocIds(ids, prevIds).length) s.discardTempMeasurements(); // a file was closed
       }
       if (s.currentPage !== prev.currentPage && docIdAtPage(s.docs, s.currentPage) !== docIdAtPage(prev.docs, prev.currentPage))

@@ -158,8 +158,10 @@ export function insertOrderKeys(keys: readonly string[], oldId: string, newId: s
   return out;
 }
 
-/** Deleting local page `page` of a file of `count` pages: old local → new local (null = deleted), and the kept pages. */
-export function deletePlan(count: number, page: number): { map: (number | null)[]; kept: number[] } {
-  const map = Array.from({ length: count }, (_, i) => (i + 1 === page ? null : i + 1 < page ? i + 1 : i));
+/** Deleting local page(s) `pages` of a file of `count` pages: old local → new local (null = deleted), and the kept pages. */
+export function deletePlan(count: number, pages: number | readonly number[]): { map: (number | null)[]; kept: number[] } {
+  const gone = new Set(typeof pages === 'number' ? [pages] : pages);
+  let next = 0;
+  const map = Array.from({ length: count }, (_, i) => (gone.has(i + 1) ? null : ++next));
   return { map, kept: map.flatMap((m, i) => (m === null ? [] : [i + 1])) };
 }

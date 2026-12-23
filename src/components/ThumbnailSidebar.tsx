@@ -9,7 +9,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { pageChanges, useCompare } from '../compare/compareStore';
 import { goToPageKeepingView } from './viewer/commands';
 import { FileMenuButton, ReplaceVersionButton } from '../replace/FileMenu';
-import { deletePage, startAddPages, undoEditPages, useEditPages } from '../replace/editPages';
+import { deletePages, startAddPages, undoEditPages, useEditPages } from '../replace/editPages';
 import { movePageTo, resetPageOrder, useDisplayOrder, usePageOrder } from '../state/pageOrder';
 
 // ---------------------------------------------------------------------------
@@ -137,7 +137,9 @@ interface ThumbProps {
   calibrated: boolean;
   /** The page's user name ("קומה א"), '' when none. */
   name: string;
-  onSelect(page: number): void;
+  onSelect(page: number, e: React.MouseEvent): void;
+  /** Picked with Ctrl / Shift+click (to delete several pages together). */
+  picked: boolean;
   /** Drag to reorder (display order). */
   dragging: boolean;
   dropMark: 'before' | 'after' | null;
@@ -168,6 +170,7 @@ const Thumb = memo(function Thumb({
   calibrated,
   name,
   onSelect,
+  picked,
   dragging,
   dropMark,
   onDragStartPage,
@@ -272,8 +275,9 @@ const Thumb = memo(function Thumb({
       <div className="group relative">
       <button
         type="button"
-        onClick={() => onSelect(page)}
+        onClick={(e) => onSelect(page, e)}
         aria-label={`דף ${page}`}
+        aria-pressed={picked || undefined}
         title={localPage !== page ? `דף ${localPage} בקובץ (דף ${page} כולל)` : undefined}
         aria-current={active ? 'page' : undefined}
         className={
@@ -290,6 +294,11 @@ const Thumb = memo(function Thumb({
           data-state={drawn ? 'rendered' : 'pending'}
           className="block h-full w-full"
         />
+        {picked && (
+          <span data-testid="thumb-picked" className="absolute inset-0 z-10 flex items-center justify-center bg-sky-500/35 ring-4 ring-inset ring-sky-400">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-sky-600 text-base font-bold text-slate-950 shadow">✓</span>
+          </span>
+        )}
         {!drawn && (
           <div className="absolute inset-0 flex items-center justify-center bg-slate-200">
             <div className="h-4 w-4 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
@@ -418,7 +427,7 @@ function EditPagesStatus() {
     const t = setTimeout(() => useEditPages.setState({ error: null, message: null }), error ? 8000 : 3500);
     return () => clearTimeout(t);
   }, [error, message, undo]);
-  const text = busy === 'delete' ? 'מוחק עמוד…' : busy === 'undo' ? 'מבטל…' : (error ?? message);
+  const text = busy === 'delete' ? 'מוחק…' : busy === 'undo' ? 'מבטל…' : (error ?? message);
   if (!text) return null;
   return (
     <div data-testid="edit-pages-status" role="status" className={'mt-1 flex items-center justify-center gap-2 text-[11px] ' + (error ? 'text-red-300' : 'text-emerald-300')}>
@@ -541,15 +550,59 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
     const d = useViewer.getState().docs.find((x) => page > x.pageOffset && page <= x.pageOffset + x.numPages);
     return d ? { d, local: page - d.pageOffset } : null;
   };
+  /** Pages picked with Ctrl / Shift+click: local pages of ONE file (deleting builds a new file per call). */
+  const [picks, setPicks] = useState<{ docId: string; locals: number[] } | null>(null);
+  const [confirmPicks, setConfirmPicks] = useState(false);
+  /** The last page clicked here without Ctrl: the first Ctrl / Shift+click counts it in. */
+  const anchor = useRef<number | null>(null);
+  const clearPicks = useCallback(() => {
+    anchor.current = null;
+    setPicks(null);
+    setConfirmPicks(false);
+  }, []);
+  const picksRef = useRef(picks);
+  picksRef.current = picks;
   const askDelete = useCallback((page: number | null) => {
     const k = page == null ? null : keyOf(page);
+    const p = picksRef.current;
+    if (k && p && p.docId === k.d.id && p.locals.length > 1 && p.locals.includes(k.local)) {
+      setConfirmPicks(true); // the bin of a picked page: all the picked ones
+      return;
+    }
     setConfirmPage(k ? `${k.d.id}:${k.local}` : null);
   }, []);
   const confirmDelete = useCallback((page: number) => {
     setConfirmPage(null);
     const k = keyOf(page);
-    if (k) void deletePage(k.d.id, k.local);
-  }, []);
+    if (k) void deletePages(k.d.id, [k.local]);
+    clearPicks();
+  }, [clearPicks]);
+  const pickedDoc = picks ? docs.find((d) => d.id === picks.docId) : undefined;
+  const pickCount = pickedDoc ? picks!.locals.length : 0;
+  const asideRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!pickCount) return;
+    // Before the drawing's own shortcuts: with pages picked, Delete means the pages.
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.('input,textarea,select,[contenteditable=true],[role=dialog]')) return;
+      if (e.code === 'Delete') setConfirmPicks(true);
+      else if (e.key === 'Escape') clearPicks();
+      else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    // Working elsewhere (the drawing, a table) ends the picking, so Delete there never means pages.
+    const onDown = (e: PointerEvent) => {
+      if (!asideRef.current?.contains(e.target as Node)) clearPicks();
+    };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('pointerdown', onDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('pointerdown', onDown, true);
+    };
+  }, [pickCount, clearPicks]);
   const pick = useCallback(() => fileInput.current?.click(), []);
 
   // Defer thumbnail rendering so the main page gets the worker first (only
@@ -739,6 +792,31 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
     );
   }
 
+  const onThumbSelect = (page: number, e: React.MouseEvent) => {
+    const k = keyOf(page);
+    const range = e.shiftKey;
+    if (!k || !(range || e.ctrlKey || e.metaKey)) {
+      clearPicks();
+      anchor.current = page;
+      goToPageKeepingView(page, setPage, Infinity, useViewer.getState().currentPage);
+      return;
+    }
+    const from = anchor.current != null ? keyOf(anchor.current) : null;
+    let locals = picks && picks.docId === k.d.id ? picks.locals : from && from.d.id === k.d.id ? [from.local] : [];
+    if (range && from && from.d.id === k.d.id) {
+      // everything between the two, in the order shown
+      const [a, b] = [layout.slotOf.get(anchor.current!)!, layout.slotOf.get(page)!].sort((x, y) => x - y);
+      const between = layout.owner.slice(a, b + 1).filter((o) => o.doc.id === k.d.id).map((o) => o.local);
+      locals = [...new Set([...locals, ...between])];
+    } else {
+      locals = locals.includes(k.local) && !(locals.length === 1 && !picks) ? locals.filter((l) => l !== k.local) : [...new Set([...locals, k.local])];
+      anchor.current = page;
+    }
+    setConfirmPicks(false);
+    setPicks(locals.length ? { docId: k.d.id, locals } : null);
+  };
+  const pickMarks = pickedDoc ? picks!.locals.reduce((n, l) => n + (counts.get(pickedDoc.pageOffset + l) ?? 0), 0) : 0;
+
   const cmpChanges = (docId: string, local: number): number | null => pageChanges(cmp, docId, local);
   const items = [];
   for (let i = range[0]; i <= range[1]; i++) {
@@ -762,7 +840,8 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
         changes={cmpChanges(own.doc.id, own.local)}
         calibrated={!!calibrations[page]}
         name={own.doc.pageNames?.[own.local] ?? ''}
-        onSelect={(p) => goToPageKeepingView(p, setPage, Infinity, useViewer.getState().currentPage)}
+        onSelect={onThumbSelect}
+        picked={!!pickedDoc && own.doc.id === pickedDoc.id && picks!.locals.includes(own.local)}
         dragging={dragFrom === page}
         dropMark={dropAt && dropAt.page === page && dragFrom != null && dragFrom !== page ? (dropAt.after ? 'after' : 'before') : null}
         onDragStartPage={setDragFrom}
@@ -801,7 +880,7 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
   const footerH = FOOTER_H + queued.length * PENDING_ROW_H;
 
   return (
-    <aside className="flex w-[184px] shrink-0 flex-col border-e border-slate-700 bg-slate-800/80">
+    <aside ref={asideRef} className="flex w-[184px] shrink-0 flex-col border-e border-slate-700 bg-slate-800/80">
       <div className="flex h-8 shrink-0 items-center gap-1 border-b border-slate-700 px-2 text-[11px] text-slate-400">
         <span>
           דפים ({numPages}){docs.length > 1 ? ` · ${docs.length} קבצים` : ''}
@@ -832,6 +911,42 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
       <div className="shrink-0 border-b border-slate-700/70 p-1.5">
         <AddPagesButton onPick={pick} testId="add-pages-top" />
         <EditPagesStatus />
+        {pickCount > 0 && (
+          <div data-testid="picked-pages" className="mt-1 space-y-1 rounded-md bg-slate-900/70 p-1.5 text-center text-[11px] text-slate-100 ring-1 ring-slate-600">
+            {pickCount >= pickedDoc!.numPages ? (
+              <div className="text-amber-300">נבחרו כל עמודי הקובץ. כדי להסיר אותו, סגור את הקובץ ב-✕</div>
+            ) : confirmPicks ? (
+              <div>
+                {pickCount === 1 ? 'למחוק את העמוד?' : `למחוק ${pickCount} עמודים?`}
+                {pickMarks > 0 && <span className="block text-amber-300">{pickMarks === 1 ? 'גם סימון אחד יימחק' : `גם ${pickMarks} סימונים יימחקו`}</span>}
+              </div>
+            ) : (
+              <div>{pickCount === 1 ? 'נבחר עמוד אחד' : `נבחרו ${pickCount} עמודים`}</div>
+            )}
+            <div className="flex justify-center gap-1">
+              {pickCount < pickedDoc!.numPages && (
+                <button
+                  key={confirmPicks ? 'yes' : 'ask'}
+                  type="button"
+                  autoFocus={confirmPicks}
+                  data-testid={confirmPicks ? 'picked-pages-yes' : 'picked-pages-delete'}
+                  title="Delete"
+                  onClick={() => {
+                    if (!confirmPicks) return setConfirmPicks(true);
+                    void deletePages(picks!.docId, picks!.locals);
+                    clearPicks();
+                  }}
+                  className="rounded bg-red-600 px-2.5 py-1 font-bold text-white hover:bg-red-500"
+                >
+                  {confirmPicks ? 'כן, מחק' : 'מחק'}
+                </button>
+              )}
+              <button type="button" onClick={clearPicks} title="Esc" data-testid="picked-pages-clear" className="rounded bg-slate-700 px-2 py-1 hover:bg-slate-600">
+                ביטול
+              </button>
+            </div>
+          </div>
+        )}
       </div>
       {input}
       <div ref={scrollRef} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">

@@ -137,21 +137,23 @@ export async function undoEditPages(): Promise<void> {
   }
 }
 
-/** Deletes LOCAL page `local` of a file, with its marks. The only page of a file cannot be deleted. */
-export async function deletePage(docId: string, local: number): Promise<boolean> {
+/** Deletes LOCAL pages of a file, with their marks. At least one page must stay in the file. */
+export async function deletePages(docId: string, locals: readonly number[]): Promise<boolean> {
   const doc = docOf(docId);
-  if (!doc || useEditPages.getState().busy || doc.numPages < 2 || local < 1 || local > doc.numPages) return false;
+  if (!doc || useEditPages.getState().busy) return false;
+  const gone = [...new Set(locals)].filter((l) => l >= 1 && l <= doc.numPages);
+  if (!gone.length || gone.length >= doc.numPages) return false;
   set({ busy: 'delete', error: null, message: null, undo: null });
   try {
-    const plan = deletePlan(doc.numPages, local);
+    const plan = deletePlan(doc.numPages, gone);
     const oldBytes = await getPdfClient().getFileBytes(doc.id);
     const bytes = await extractPages(oldBytes, plan.kept);
     const here = useViewer.getState().currentPage - doc.pageOffset;
     await change(doc, oldBytes, bytes, plan.map, {
       keys: (keys, id) => remapOrderKeys(keys, doc.id, id, plan),
-      // stay on the page being viewed; when it was the deleted one, the page that took its place
-      goTo: plan.map[here - 1] ?? local,
-      message: 'העמוד נמחק',
+      // stay on the page being viewed; when it was deleted, the page that took its place
+      goTo: plan.map[here - 1] ?? plan.kept.filter((l) => l < (here >= 1 && here <= doc.numPages ? here : gone[0])).length + 1,
+      message: gone.length === 1 ? 'העמוד נמחק' : `נמחקו ${pagesText(gone.length)}`,
     });
     return true;
   } catch (e) {

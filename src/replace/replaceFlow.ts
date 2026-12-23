@@ -9,6 +9,7 @@
  *    pages to the new PDF, puts the new file in the old one's tab place and closes the old file.
  *    The previous version is kept (see versions.ts) for compare / going back.
  */
+import { asReplacement } from '../state/editMode';
 import { create } from 'zustand';
 import { getPdfClient } from '../core/pdfClient';
 import { defaultFates, planReplace, remapDocData, remapOrderKeys, type DocData, type OldPageFate } from '../core/replacePlan';
@@ -64,7 +65,7 @@ export async function startReplace(oldId: string, file: File): Promise<void> {
     const doc = await getPdfClient().addFile(file);
     if (!alive()) return void getPdfClient().removeDoc(doc.id);
     if (!doc.numPages) throw new Error('המסמך אינו מכיל דפים');
-    useViewer.getState().addDocument(doc);
+    asReplacement(() => useViewer.getState().addDocument(doc));
     useReplace.setState({ newId: doc.id, phase: 'matching' });
     const o = docOf(oldId);
     const n = docOf(doc.id);
@@ -154,9 +155,10 @@ export function installFile(
 }
 
 /** Opens `file` as a doc of the workspace (not saved, not restored). */
-export async function openDoc(file: File): Promise<WorkspaceDoc> {
+export async function openDoc(file: File, keepMode = true): Promise<WorkspaceDoc> {
   const d = await getPdfClient().addFile(file);
-  useViewer.getState().addDocument(d);
+  if (keepMode) asReplacement(() => useViewer.getState().addDocument(d));
+  else useViewer.getState().addDocument(d);
   return docOf(d.id)!;
 }
 
@@ -181,7 +183,7 @@ export async function compareWithPrevious(docId: string): Promise<boolean> {
   const doc = docOf(docId);
   const rec = await getPrevious(doc?.fingerprint);
   if (!doc || !rec) return false;
-  const prev = await openDoc(new File([rec.pdf], rec.name, { type: 'application/pdf' }));
+  const prev = await openDoc(new File([rec.pdf], rec.name, { type: 'application/pdf' }), false);
   useViewer.getState().updateDocument(prev.id, { name: `${rec.name.replace(/\.pdf$/i, '')} (גרסה קודמת).pdf` });
   useCompare.setState({ oldId: prev.id, newId: doc.id, dialogOpen: false });
   void runCompare(prev.id, doc.id);
@@ -209,7 +211,7 @@ export async function applyReplace(): Promise<string | null> {
       file = new File([bytes as BlobPart], st.file.name, { type: 'application/pdf' });
       await closeTemp(newDoc.id);
       const d = await client.addFile(file);
-      useViewer.getState().addDocument(d);
+      asReplacement(() => useViewer.getState().addDocument(d));
       newDoc = docOf(d.id)!;
     }
     const fp = await fingerprintFile(file);
