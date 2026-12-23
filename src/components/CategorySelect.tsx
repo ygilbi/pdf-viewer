@@ -1,12 +1,13 @@
 import { useViewer } from '../state/store';
 import { historyGroup } from '../state/history';
 import { UNCATEGORIZED_LABEL } from '../core/measurementEngine';
+import { askText } from './ui/AskText';
 
 const NEW = '__new__';
 
 /** Ask for a new category name; returns its id (or null when cancelled). */
-export function promptNewCategory(): string | null {
-  const name = window.prompt('שם הקטגוריה החדשה')?.trim();
+export async function promptNewCategory(): Promise<string | null> {
+  const name = await askText({ title: 'שם הקטגוריה החדשה', placeholder: 'למשל: רפפות', ok: 'הוסף' });
   if (!name) return null;
   const s = useViewer.getState();
   const existing = s.categories.find((c) => c.name === name);
@@ -39,8 +40,7 @@ export function ActiveCategorySelect({ disabled }: { disabled?: boolean }) {
         onChange={(e) => {
           const v = e.target.value;
           if (v === NEW) {
-            const id = promptNewCategory();
-            if (id) setActive(id);
+            void promptNewCategory().then((id) => id && setActive(id));
           } else setActive(v || null);
           e.target.blur();
         }}
@@ -59,7 +59,7 @@ export function ActiveCategorySelect({ disabled }: { disabled?: boolean }) {
 }
 
 /** Small per-measurement category select (panel rows). `ids`: apply to all of them (an items-table row merging several floors). */
-export function MeasurementCategorySelect({ id, value, ids }: { id: string; value: string; ids?: string[] }) {
+export function MeasurementCategorySelect({ id, value, ids, fill }: { id: string; value: string; ids?: string[]; /** As wide as its cell. */ fill?: boolean }) {
   const categories = useViewer((s) => s.categories);
   const setCategory = useViewer((s) => s.setMeasurementCategory);
   const known = !value || categories.some((c) => c.id === value);
@@ -75,11 +75,10 @@ export function MeasurementCategorySelect({ id, value, ids }: { id: string; valu
         const all = ids && ids.length ? ids : [id];
         const apply = (cat: string | null) => historyGroup(() => all.forEach((x) => setCategory(x, cat)));
         if (v === NEW) {
-          const nid = promptNewCategory();
-          if (nid) apply(nid);
+          void promptNewCategory().then((nid) => nid && apply(nid));
         } else apply(v || null);
       }}
-      className="h-5 max-w-[6.5rem] shrink-0 rounded border border-slate-700 bg-slate-900 px-0.5 text-[10px] text-slate-300 focus:border-sky-500 focus:outline-none"
+      className={`h-5 ${fill ? 'w-full' : 'max-w-[6.5rem]'} shrink-0 rounded border border-slate-700 bg-slate-900 px-0.5 text-[10px] text-slate-300 focus:border-sky-500 focus:outline-none`}
     >
       <option value="">{UNCATEGORIZED_LABEL}</option>
       {categories.map((c) => (

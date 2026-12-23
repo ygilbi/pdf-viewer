@@ -17,6 +17,8 @@ import { revealOnPage } from '../viewer/commands';
 import { useItemFocus } from '../../state/itemFocus';
 import { useUnits, setUnit } from '../../state/units';
 import { BulkEditBar } from './BulkEditBar';
+import { ColGroup, ResizeGrip, useItemColumns } from './columns';
+import { ITEM_COLS, tableWidth } from '../../core/itemColumns';
 import { nextSort, viewItemGroups, type ItemSort, type ItemSortKey } from '../../core/itemView';
 import { LEN_UNITS, UNIT_SUFFIX, cmTextTo, sizeUnit, textToCm, type LenUnit } from '../../core/units';
 
@@ -346,6 +348,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
   const selectedId = useViewer((s) => s.selectedId);
   const unit = useUnits((u) => u.unit);
   const su = sizeUnit(unit);
+  const columns = useItemColumns();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<ItemSort | null>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
@@ -487,14 +490,15 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
             <p>• שטח או אורך שמודדים (למשל קיר מסך) נכנס לטבלה אוטומטית.</p>
           </div>
         ) : wide ? (
-          <table className="w-full min-w-[54rem] border-collapse text-[13px]">
+          <table ref={columns.table} className="table-fixed border-collapse text-[13px]" style={{ width: `max(100%, ${tableWidth(columns.widths)}px)` }}>
+            <ColGroup widths={columns.widths} />
             <thead className="sticky top-0 z-10 bg-slate-900 text-[11px] text-slate-400">
               <tr>
                 {['שם פריט', 'קטגוריה', 'מערכת', `רוחב (${UNIT_SUFFIX[su]})`, `גובה (${UNIT_SUFFIX[su]})`, 'מ״ר', 'כמות', 'תיאור', ''].map((h, i) => (
                   <th
                     key={i}
                     aria-sort={SORT_KEYS[i] && sort?.key === SORT_KEYS[i] ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
-                    className={`border-b border-slate-700 px-1.5 py-1 text-start font-semibold ${i === 0 ? 'sticky right-0 z-20 bg-slate-900 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.6)]' : ''}`}
+                    className={`border-b border-slate-700 px-1.5 py-1 text-start font-semibold ${i === 0 ? 'sticky right-0 z-20 bg-slate-900 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.6)]' : 'relative'}`}
                   >
                     {SORT_KEYS[i] ? (
                       <button
@@ -510,6 +514,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
                     ) : (
                       h
                     )}
+                    {ITEM_COLS[i] && <ResizeGrip col={ITEM_COLS[i].id} label={h} columns={columns} />}
                   </th>
                 ))}
               </tr>
@@ -518,15 +523,15 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
               <tbody key={g.key} data-testid="items-group">
                 {g.shown.map((r) => (
                   <tr key={r.id} data-row-id={r.id} onClick={rowClick(r, pick)} title="לחיצה על השורה מציגה את הפריט בשרטוט · Ctrl+לחיצה בוחרת כמה פריטים לעריכה משותפת" className={`cursor-pointer border-b border-slate-700/60 align-top transition-colors duration-500 hover:bg-slate-700/30 ${flashId === r.id ? 'item-flash' : selectedId && r.ids.includes(selectedId) ? 'item-current' : ''} ${bulkIds.has(r.id) ? 'item-picked' : ''}`} data-testid="items-row">
-                    <td className="sticky right-0 z-[5] w-[15%] bg-slate-800 p-1 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.6)]"><div className="flex items-start gap-1"><ColorSwatch ids={r.ids} color={r.color} /><Cell ids={r.ids} field="itemName" value={r.name} custom={r.custom.name} label="שם פריט" /></div></td>
-                    <td className="w-[12%] p-1"><MeasurementCategorySelect id={r.id} ids={r.ids} value={r.categoryKey} /></td>
-                    <td className="w-[12%] p-1"><Cell ids={r.ids} field="system" value={r.system} custom={!!r.system} label="מערכת" /></td>
-                    <td className="w-[8%] p-1"><Cell ids={r.ids} field="widthText" value={r.width} custom={r.custom.width} label="רוחב" className="text-center" dir="ltr" /></td>
-                    <td className="w-[8%] p-1"><Cell ids={r.ids} field="heightText" value={r.height} custom={r.custom.height} label="גובה" className="text-center" dir="ltr" /></td>
-                    <td className="w-[8%] p-1 pt-2 text-center font-mono tabular-nums text-slate-300" data-testid="item-m2">{formatM2(r.m2) || '—'}</td>
-                    <td className="w-[10%] p-1"><QtyCell r={r} className="text-center" /></td>
+                    <td className="sticky right-0 z-[5] bg-slate-800 p-1 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.6)]"><div className="flex items-start gap-1"><ColorSwatch ids={r.ids} color={r.color} /><Cell ids={r.ids} field="itemName" value={r.name} custom={r.custom.name} label="שם פריט" /></div></td>
+                    <td className="p-1"><MeasurementCategorySelect id={r.id} ids={r.ids} value={r.categoryKey} fill /></td>
+                    <td className="p-1"><Cell ids={r.ids} field="system" value={r.system} custom={!!r.system} label="מערכת" /></td>
+                    <td className="p-1"><Cell ids={r.ids} field="widthText" value={r.width} custom={r.custom.width} label="רוחב" className="text-center" dir="ltr" /></td>
+                    <td className="p-1"><Cell ids={r.ids} field="heightText" value={r.height} custom={r.custom.height} label="גובה" className="text-center" dir="ltr" /></td>
+                    <td className="p-1 pt-2 text-center font-mono tabular-nums text-slate-300" data-testid="item-m2">{formatM2(r.m2) || '—'}</td>
+                    <td className="p-1"><QtyCell r={r} className="text-center" /></td>
                     <td className="p-1"><Cell ids={r.ids} field="extra" value={r.extra} custom={r.custom.extra} label="תיאור" multiline /></td>
-                    <td className="w-px p-1"><RowActions r={r} /></td>
+                    <td className="p-1"><RowActions r={r} /></td>
                   </tr>
                 ))}
                 <tr

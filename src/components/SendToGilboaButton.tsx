@@ -1,3 +1,4 @@
+import { askText } from './ui/AskText';
 import { gilboaImportUrl, normalizeGilboaBase, type GilboaPayload } from '../core/gilboaExport';
 
 const KEY = 'gilboa-app-url';
@@ -15,10 +16,10 @@ function savedBase(): string | null {
  * in the address (#takeoff=…); there the project is chosen and "ייבא" adds them as items.
  * ALOO's address is asked once and saved (Shift+click changes it).
  */
-export function sendToAloo(payload: GilboaPayload, e?: { shiftKey?: boolean }): void {
+export async function sendToAloo(payload: GilboaPayload, e?: { shiftKey?: boolean }): Promise<void> {
   let base = e?.shiftKey ? null : savedBase();
   if (!base) {
-    const typed = window.prompt('כתובת ALOO (למשל https://aluminum-app.vercel.app)', savedBase() ?? 'https://');
+    const typed = await askText({ title: 'כתובת ALOO (למשל https://aluminum-app.vercel.app)', value: savedBase() ?? 'https://', dir: 'ltr' });
     if (typed == null) return;
     base = normalizeGilboaBase(typed);
     if (!base) {

@@ -19,12 +19,12 @@ export function BulkEditBar({ rows, fromDrawing, onClear }: { rows: ItemRow[]; f
   const [system, setSystem] = useState('');
   const [extra, setExtra] = useState('');
   const dirty = cat !== KEEP || system.trim() !== '' || extra.trim() !== '';
-  const apply = () => {
+  const apply = async () => {
     const s = useViewer.getState();
     const ids = rows.flatMap((r) => r.ids);
     let category: string | null | undefined;
     if (cat === NEW) {
-      const id = promptNewCategory();
+      const id = await promptNewCategory();
       if (!id) return;
       category = id;
     } else if (cat !== KEEP) category = cat || null;
@@ -48,7 +48,7 @@ export function BulkEditBar({ rows, fromDrawing, onClear }: { rows: ItemRow[]; f
       data-testid="items-bulk"
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === 'Enter' && dirty) apply();
+        if (e.key === 'Enter' && dirty) void apply();
         if (e.key === 'Escape') onClear();
       }}
     >
@@ -70,7 +70,7 @@ export function BulkEditBar({ rows, fromDrawing, onClear }: { rows: ItemRow[]; f
       <button
         type="button"
         disabled={!dirty}
-        onClick={apply}
+        onClick={() => void apply()}
         data-testid="bulk-apply"
         title="מחיל על כל הנבחרים (שדה ריק = ללא שינוי) · Ctrl+Z לביטול"
         className="h-6 rounded bg-sky-600 px-2 font-semibold text-slate-950 hover:bg-sky-500 disabled:opacity-40"

@@ -724,7 +724,7 @@ function ExportDialogBody() {
                   onClick={(e) => {
                     const p = alooPayload(selected);
                     if (!p.measurements.length) return;
-                    sendToAloo(p, { shiftKey: e.shiftKey });
+                    void sendToAloo(p, { shiftKey: e.shiftKey });
                   }}
                   disabled={!alooItemsOn(selected).length}
                   data-testid="aloo-open"
