@@ -92,6 +92,12 @@ function loadFonts() {
   return fontCache;
 }
 
+/** The app's line-art logo for the notes report (the report is made without it when it cannot be read). */
+const loadLogo = (): Promise<ArrayBuffer | undefined> =>
+  fetch(`${import.meta.env.BASE_URL}icons/logo-mark-white.png`)
+    .then((r) => (r.ok ? r.arrayBuffer() : undefined))
+    .catch(() => undefined);
+
 type FileHandle = { createWritable(): Promise<{ write(b: Blob): Promise<void>; close(): Promise<void> }> };
 
 async function pickTarget(req: ExportRequest, fileName: string): Promise<FileHandle | null> {
@@ -220,6 +226,7 @@ export function startExport(req: ExportRequest, onProgress: ProgressCb = () => {
         categories: s.categories,
         options: req.pdf,
         fonts,
+        ...(req.pdf.notesReport ? { logo: await loadLogo() } : {}),
         title: fileName.replace(/\.pdf$/i, ''),
         dateText: new Date().toLocaleDateString('he-IL'),
         pageLabels: Object.fromEntries(

@@ -5,7 +5,7 @@ import { pageGeometry, pdfToViewport, viewportSize, viewportToPdf } from './page
 import { formatPageRanges, parsePageRanges } from './pageSelection';
 import { hatchSegments } from './hatch';
 import { buildExportPdf, numberNotes } from './buildPdf';
-import { cropAround } from './notesReport';
+import { cropAround, splitNote } from './notesReport';
 import { buildExportCsv } from './csvExport';
 import { ITEM_COLUMNS } from '../core/itemTable';
 import { forPdfLib, shape, wrapCell } from './pdfCommon';
@@ -257,12 +257,55 @@ describe('buildExportPdf', () => {
     await pd.destroy();
   });
 
+  it('notes report: a very long note continues on more pages with none of its text lost; many notes open with a list', async () => {
+    const src = await PDFDocument.create();
+    src.addPage([595, 842]);
+    const words = Array.from({ length: 900 }, (_, i) => `w${i}`);
+    const note = (id: string, text: string): AreaMeasurement => ({ id, page: 1, label: id, kind: 'note', color: '#dc2626', text, points: [{ x: 210, y: 210 }] });
+    const build = async (measurements: AreaMeasurement[]) => {
+      const out = await buildExportPdf({
+        docs: [{ id: 'doc1', name: 'test.pdf' }],
+        bytes: { doc1: await src.save() },
+        pages: [{ globalPage: 1, docId: 'doc1', localPage: 1 }],
+        pageSizes: { 1: { width: 595, height: 842 } },
+        measurements,
+        calibrations: {},
+        categories: DEFAULT_CATEGORIES,
+        options: NOTES_REPORT_OPTIONS,
+        fonts: await fonts(),
+        title: 'בדיקה',
+      });
+      const pd = await (await pdfjs()).getDocument({ data: out }).promise;
+      const texts: string[] = [];
+      for (let i = 1; i <= pd.numPages; i++) texts.push((await (await pd.getPage(i)).getTextContent()).items.map((x: { str: string }) => x.str).join(' '));
+      await pd.destroy();
+      return texts;
+    };
+    const long = await build([note('a', words.join(' '))]);
+    expect(long.length).toBeGreaterThan(1);
+    const seen = new Set(long.join(' ').split(/\s+/));
+    expect(words.filter((w) => !seen.has(w))).toEqual([]);
+    const many = await build(Array.from({ length: 5 }, (_, i) => note(`n${i}`, `Title${i}\ndetails${i}`)));
+    for (let i = 0; i < 5; i++) {
+      expect(many[0]).toContain(`Title${i}`);
+      expect(many.join(' ').split(`details${i}`).length).toBe(2); // details only on the card
+      expect(many.join(' ').split(`#${i + 1}`).length).toBeGreaterThanOrEqual(3); // list + card
+    }
+  });
+
+  it('splitNote: headline first, details after', () => {
+    expect(splitNote('לתקן מידה\nרוחב 120\n\nגובה 90')).toEqual({ head: 'לתקן מידה', body: 'רוחב 120\n\nגובה 90' });
+    expect(splitNote(' קצר ')).toEqual({ head: 'קצר', body: '' });
+    expect(splitNote('א'.repeat(200))).toEqual({ head: '', body: 'א'.repeat(200) });
+    expect(splitNote(undefined)).toEqual({ head: '', body: '' });
+  });
+
   it('cropAround keeps the picture inside the page', () => {
-    const r = cropAround({ x: 5, y: 5 }, { width: 600, height: 400 });
+    const r = cropAround({ x: 5, y: 5 }, { width: 600, height: 400 }, { width: 250, height: 180 });
     expect(r.x).toBe(0);
     expect(r.y).toBe(0);
     expect(r.width).toBeCloseTo(100);
-    const e = cropAround({ x: 599, y: 399 }, { width: 600, height: 400 });
+    const e = cropAround({ x: 599, y: 399 }, { width: 600, height: 400 }, { width: 250, height: 180 });
     expect(e.x + e.width).toBeCloseTo(600);
     expect(e.y + e.height).toBeCloseTo(400);
   });

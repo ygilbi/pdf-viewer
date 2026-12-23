@@ -570,8 +570,8 @@ function ExportDialogBody() {
               <XlsxSummary pages={selected} />
             ) : dest === 'notes' ? (
               <div className="rounded border border-slate-700 bg-slate-900/50 p-2 text-xs text-slate-400" data-testid="export-notes-summary">
-                <b className="text-slate-100">{notesOn(selected)} הערות</b> בדפים שנבחרו. לכל הערה: המספר שלה, הקומה / העמוד, הטקסט, ותמונה של השרטוט
-                סביבה (עם הסימונים).
+                <b className="text-slate-100">{notesOn(selected)} הערות</b> בדפים שנבחרו. לכל הערה כרטיס: המספר והקומה, הטקסט בגדול, ותמונה רחבה של השרטוט סביבה
+                (עם הסימונים). השורה הראשונה של ההערה מודגשת ככותרת, והשאר מופיע מתחתיה כפירוט.
               </div>
             ) : format === 'pdf' ? null /* PDF: only the pages are chosen; the content is fixed (owner, 2026-12-07) */ : (
               <>

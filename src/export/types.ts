@@ -81,6 +81,8 @@ export interface PdfBuildInput {
   title: string;
   /** Preformatted export date for the summary header. */
   dateText?: string;
+  /** PNG shown small in the notes report's header (light artwork, drawn on a dark band). */
+  logo?: ArrayBuffer | Uint8Array;
   /** Page names ("קומת קרקע") or "עמ׳ N" per global page, for the notes report. */
   pageLabels?: Record<number, string>;
   /** Width / height unit of the items table (the display setting; centimetres by default). */
