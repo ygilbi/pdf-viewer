@@ -41,6 +41,7 @@
 
 ## Working routine (automatic, the user will not remember to ask)
 - For broad questions about the code, use the Explore agent. For small edits, work directly.
+- While working, run `npm run test:ai` (short output, stops at the first failure). Before finishing, run the full `npm test`.
 - Finish each task with a PR. Never merge or publish a desktop release without the user's explicit approval in this chat.
 - If the user moves to an unrelated task in a long session, say in one line that a new session is cheaper, then continue.
 - When a task produced a decision, a known issue or an open item, add it to NOTES.md in the same PR (short, no duplicates).
