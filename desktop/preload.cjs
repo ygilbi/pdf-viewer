@@ -104,6 +104,8 @@ contextBridge.exposeInMainWorld('pdfDesktop', {
     return () => ipcRenderer.removeListener('pdf:save-then-close', h);
   },
   closeNow: () => ipcRenderer.send('pdf:close-now'),
+  /** The save asked for by onSaveThenClose was cancelled or failed: stay open. */
+  closeCancelled: () => ipcRenderer.send('pdf:close-cancelled'),
   /** Writes an exported file (xlsx / csv / pdf) to a temp folder and opens it with its Windows program. */
   openWithSystem: (name, bytes) => ipcRenderer.invoke('pdf:open-with-system', String(name), bytes),
   /** Opens Settings › Apps › Default apps › Advanced PDF (Windows 10/11). */

@@ -1,5 +1,6 @@
 // Unit tests for desktop/shellUpdater.cjs (runs under the root vitest; plain Node, no Electron).
 import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,7 +8,7 @@ import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { createShellUpdater, sanitizeFeed, pickReleases, windowsInstallCommand, macInstallScript } = require('../shellUpdater.cjs');
+const { createShellUpdater, sanitizeFeed, pickReleases, windowsInstallCommand, startDetached, macInstallScript } = require('../shellUpdater.cjs');
 
 const REPO = 'ygilbi/pdf-viewer';
 const FEED = 'https://site.test/api/desktop/update';
@@ -188,5 +189,35 @@ describe('shellUpdater: install commands', () => {
     expect(s).toContain("mv '/tmp/x/Advanced PDF.app' '/Applications/Advanced PDF.app'");
     expect(s).toContain("open '/Applications/Advanced PDF.app'");
     expect(macInstallScript({ pid: 1, appPath: "/A/it's.app", newApp: '/n', workDir: '/w' })).toContain("'/A/it'\\''s.app'");
+  });
+});
+
+describe('startDetached', () => {
+  const fake = () => Object.assign(new EventEmitter(), { unref: () => {} });
+
+  it('resolves only once the installer really started', async () => {
+    const child = fake();
+    let done = false;
+    const p = startDetached(() => child, 'setup.exe', ['/S']).then(() => (done = true));
+    await Promise.resolve();
+    expect(done).toBe(false);
+    child.emit('spawn');
+    await p;
+    expect(done).toBe(true);
+  });
+
+  it('a blocked installer is a rejection, not an uncaught error event', async () => {
+    const child = fake();
+    const p = startDetached(() => child, 'setup.exe', []);
+    child.emit('error', new Error('spawn EACCES'));
+    await expect(p).rejects.toThrow('EACCES');
+    expect(() => child.emit('error', new Error('late'))).not.toThrow();
+  });
+
+  it('a synchronous spawn failure is a rejection too', async () => {
+    const boom = () => {
+      throw new Error('spawn UNKNOWN');
+    };
+    await expect(startDetached(boom, 'setup.exe', [])).rejects.toThrow('UNKNOWN');
   });
 });
