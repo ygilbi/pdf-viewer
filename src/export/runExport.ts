@@ -4,7 +4,9 @@
  * fallback; CSV inline) and saves it — via the File System Access save
  * picker when available and allowed, else a Blob download.
  */
-import { FLOORS_COLUMN, floorsText, pageLabel, pageName } from '../core/pageNames';
+import { noteNumbers } from '../state/noteNumbers';
+import { rowTexts } from '../state/rowTexts';
+import { FLOORS_COLUMN, filePageLabel, floorsText, pageName } from '../core/pageNames';
 import regularFontUrl from './fonts/Alef-Regular.ttf?url';
 import boldFontUrl from './fonts/Alef-Bold.ttf?url';
 import logoUrl from './assets/gilboa-logo.png?url';
@@ -180,7 +182,7 @@ export function startExport(req: ExportRequest, onProgress: ProgressCb = () => {
     let blob: Blob;
     if (req.format === 'csv') {
       onProgress(0.5, 'יוצר CSV');
-      const csv = buildExportCsv(measurements, s.calibrations, s.categories, req.pages, req.csv, docs, su);
+      const csv = buildExportCsv(measurements, s.calibrations, s.categories, req.pages, req.csv, docs, su, rowTexts());
       blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     } else if (req.format === 'xlsx') {
       onProgress(0.2, 'טוען רכיב Excel');
@@ -188,23 +190,20 @@ export function startExport(req: ExportRequest, onProgress: ProgressCb = () => {
       check();
       onProgress(0.5, 'יוצר גיליון Excel');
       const pageSet = new Set(req.pages);
+      const texts = rowTexts();
       const onPages = measurements.filter((m) => pageSet.has(m.page));
       const notes = onPages
         .filter((m) => (m.kind === 'note' || m.kind === 'text') && (m.text ?? '').trim())
-        .map((m, i) => {
+        .map((m) => {
           const k = categoryKey(m);
-          return [String(i + 1), KIND_LABELS[kindOf(m)], m.label, k ? categoryName(k, s.categories) : '', String(m.page), (m.text ?? '').trim()];
+          return [String(texts.noteNo(m) ?? ''), KIND_LABELS[kindOf(m)], texts.noteLabel(m), k ? categoryName(k, s.categories) : '', texts.page(m.page), (m.text ?? '').trim()];
         });
       const items = buildItemTable(onPages, s.calibrations, s.categories);
       const out = await buildXlsx({
         sizeUnit: su,
         items,
         floors: { header: FLOORS_COLUMN, text: (r) => floorsText(docs, r.byPage) },
-        matrix: buildFloorMatrix(items, (p) => {
-          const name = pageName(docs, p);
-          if (name || docs.length < 2) return name || pageLabel(docs, p);
-          return `${docs.find((d) => p > d.pageOffset && p <= d.pageOffset + d.numPages)?.name ?? ''} · ${pageLabel(docs, p)}`;
-        }, displayOrder()),
+        matrix: buildFloorMatrix(items, (p) => filePageLabel(docs, p), displayOrder()),
         notes,
         title: fileName.replace(/\.xlsx$/i, ''),
         dateText: new Date().toLocaleDateString('he-IL'),
@@ -235,12 +234,15 @@ export function startExport(req: ExportRequest, onProgress: ProgressCb = () => {
         ...(req.pdf.notesReport ? { logo: await loadLogo() } : {}),
         title: fileName.replace(/\.pdf$/i, ''),
         dateText: new Date().toLocaleDateString('he-IL'),
+        noteNumbers: Object.fromEntries(noteNumbers()),
+        localPages: Object.fromEntries(docs.flatMap((d) => Array.from({ length: d.numPages }, (_, i) => [d.pageOffset + i + 1, i + 1]))),
         pageLabels: Object.fromEntries(
           pages.map((p) => {
-            // several files: "upper.pdf · עמ׳ 1" unless the page has a name ("קומה א")
-            const name = docs.find((d) => d.id === p.docId)?.name;
-            const named = pageName(docs, p.globalPage);
-            return [p.globalPage, named || (docs.length > 1 && name ? `${name} · ${pageLabel(docs, p.globalPage)}` : pageLabel(docs, p.globalPage))];
+            // Several files: "upper.pdf · עמ׳ 1". Note numbers start over in each file, so when the
+            // report covers several files a named page ("קומה א") gets its file's name too.
+            const name = pageName(docs, p.globalPage);
+            const file = usedDocs.length > 1 ? docs.find((d) => d.id === p.docId)?.name : undefined;
+            return [p.globalPage, name && file ? `${file} · ${name}` : filePageLabel(docs, p.globalPage)];
           }),
         ),
       };

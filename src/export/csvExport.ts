@@ -8,6 +8,7 @@ import type { AreaMeasurement, Calibration, Category } from '../core/types';
 import {
   assignDeductions,
   buildMeasurementRows,
+  type RowTexts,
   categoryKey,
   computeCategorySummaries,
   isMarkupKind,
@@ -77,9 +78,11 @@ export function buildExportCsv(
   docs?: readonly WorkspaceDoc[],
   /** Width / height unit of the items table (the display setting). */
   sizeUnit: SizeUnit = 'cm',
+  /** Per-file page and note numbers. */
+  text?: RowTexts,
 ): string {
   const set = selectCsvMeasurements(measurements, pages, o);
-  const rows = buildMeasurementRows(set, calibrations, categories);
+  const rows = buildMeasurementRows(set, calibrations, categories, text);
   // Section boundaries, mirroring buildMeasurementRows' layout:
   // header | one row per takeoff measurement | category subtotals | 5 totals rows | notes section.
   const takeoff = takeoffOnly(set);

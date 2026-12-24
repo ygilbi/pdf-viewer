@@ -1,3 +1,4 @@
+import { localPageNo } from '../core/pageNames';
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useViewer } from '../state/store';
@@ -203,7 +204,8 @@ function ExportDialogBody() {
   const [selected, setSelected] = useState<Set<number>>(
     () => new Set(pagesWithData.length ? pagesWithData : [currentPage]),
   );
-  const [rangeText, setRangeText] = useState<string | null>(null);
+  /** The page range being typed: page numbers of ONE file. */
+  const [rangeText, setRangeText] = useState<{ id: string; text: string } | null>(null);
   const pdfOpts = DEFAULT_PDF_OPTIONS;
   const [csvOpts, setCsvOpts] = useState<CsvOptions>(DEFAULT_CSV_OPTIONS);
   const [fileName, setFileName] = useState(() =>
@@ -218,8 +220,8 @@ function ExportDialogBody() {
   const dialogRef = useRef<HTMLDivElement>(null);
   const running = progress !== null;
 
-  const range = rangeText === null ? null : parsePageRanges(rangeText, numPages);
-  const shownRange = rangeText ?? formatPageRanges(selected);
+  const rangeDoc = rangeText && docs.find((d) => d.id === rangeText.id);
+  const range = rangeText && rangeDoc ? parsePageRanges(rangeText.text, rangeDoc.numPages) : null;
 
   const close = () => {
     handle.current?.cancel();
@@ -244,6 +246,38 @@ function ExportDialogBody() {
     setPages(next);
   };
   const docPages = (d: (typeof docs)[number]) => Array.from({ length: d.numPages }, (_, i) => d.pageOffset + i + 1);
+
+  const rangeField = (d: (typeof docs)[number], testId: string) => {
+    const mine = rangeText?.id === d.id;
+    const own = docPages(d);
+    return (
+      <>
+        <label className="flex items-center gap-2 text-sm">
+          <span className="shrink-0 text-slate-400">טווח:</span>
+          <input
+            type="text"
+            dir="ltr"
+            value={mine ? rangeText.text : formatPageRanges(own.filter((p) => selected.has(p)).map((p) => p - d.pageOffset))}
+            placeholder="1-3,7"
+            data-testid={testId}
+            aria-label={docs.length > 1 ? `טווח דפים בקובץ ${d.name}` : undefined}
+            onChange={(e) => {
+              const text = e.target.value;
+              setRangeText({ id: d.id, text });
+              const r = parsePageRanges(text, d.numPages);
+              if (r.ok) setSelected(new Set([...[...selected].filter((p) => !own.includes(p)), ...r.pages.map((p) => p + d.pageOffset)]));
+            }}
+            onBlur={() => mine && range?.ok && setRangeText(null)}
+            className={
+              'h-8 w-full rounded border bg-slate-900 px-2 font-mono text-sm text-slate-100 focus:outline-none ' +
+              (mine && range && !range.ok ? 'border-red-500' : 'border-slate-600 focus:border-sky-500')
+            }
+          />
+        </label>
+        {mine && range && !range.ok && <p className="text-xs text-red-400">{range.error}</p>}
+      </>
+    );
+  };
 
   // CSV filters: categories actually used.
   const usedCats = useMemo(() => {
@@ -453,34 +487,13 @@ function ExportDialogBody() {
                   ללא
                 </button>
                 <button type="button" className={chipBtn} onClick={() => setPages([currentPage])}>
-                  הדף הנוכחי ({currentPage})
+                  הדף הנוכחי ({localPageNo(docs, currentPage)})
                 </button>
                 <button type="button" className={chipBtn} disabled={!pagesWithData.length} onClick={() => setPages(pagesWithData)}>
                   רק דפים עם מדידות
                 </button>
               </div>
-              <label className="flex items-center gap-2 text-sm">
-                <span className="shrink-0 text-slate-400">טווח:</span>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={shownRange}
-                  placeholder="1-3,7"
-                  data-testid="export-range"
-                  onChange={(e) => {
-                    const t = e.target.value;
-                    setRangeText(t);
-                    const r = parsePageRanges(t, numPages);
-                    if (r.ok) setSelected(new Set(r.pages));
-                  }}
-                  onBlur={() => range?.ok && setRangeText(null)}
-                  className={
-                    'h-8 w-full rounded border bg-slate-900 px-2 font-mono text-sm text-slate-100 focus:outline-none ' +
-                    (range && !range.ok ? 'border-red-500' : 'border-slate-600 focus:border-sky-500')
-                  }
-                />
-              </label>
-              {range && !range.ok && <p className="text-xs text-red-400">{range.error}</p>}
+              {docs.length === 1 && rangeField(docs[0], 'export-range')}
 
               <div className="flex max-h-72 flex-col gap-2 overflow-y-auto rounded border border-slate-700 bg-slate-900/50 p-2" data-testid="export-tree">
                 {docs.map((d) => {
@@ -522,6 +535,7 @@ function ExportDialogBody() {
                           {n}/{pages.length}
                         </span>
                       </div>
+                      {isOpen && docs.length > 1 && <div className="flex flex-col gap-1 ps-6">{rangeField(d, `export-range-${d.id}`)}</div>}
                       {isOpen && (
                         <div className="grid grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))] gap-1 ps-6">
                           {pages.map((p) => {
@@ -530,7 +544,7 @@ function ExportDialogBody() {
                             return (
                               <label
                                 key={p}
-                                title={`דף ${p}${docs.length > 1 ? ` (עמ׳ ${p - d.pageOffset} בקובץ)` : ''}${cnt ? ` · ${cnt} מדידות` : ''}`}
+                                title={`דף ${p - d.pageOffset}${cnt ? ` · ${cnt} מדידות` : ''}`}
                                 className={
                                   'relative flex cursor-pointer items-center justify-center gap-1 rounded border px-1 py-1 text-xs tabular-nums ' +
                                   (on ? 'border-sky-500 bg-sky-900/50 text-white' : 'border-slate-700 text-slate-400 hover:border-slate-500')
@@ -543,7 +557,7 @@ function ExportDialogBody() {
                                   data-testid={`export-page-${p}`}
                                   onChange={(e) => togglePage(p, e.target.checked)}
                                 />
-                                {p}
+                                {p - d.pageOffset}
                                 {cnt > 0 && <span className="absolute -top-1 left-0.5 h-1.5 w-1.5 rounded-full bg-amber-400" aria-hidden="true" />}
                               </label>
                             );

@@ -1,3 +1,6 @@
+import { useNoteNumbers } from '../../state/noteNumbers';
+import { useViewer } from '../../state/store';
+import { localPageNo } from '../../core/pageNames';
 import { useUnits } from '../../state/units';
 import { memo, useMemo, type ReactNode, type Ref } from 'react';
 import { useMarkerClip } from '../../state/markerClipboardStore';
@@ -178,6 +181,8 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
   const ppm = calibration?.pixelsPerMeter;
   // Count markers picked with Shift+click for copy (Ctrl+C) to other floors.
   const markerSel = useMarkerClip((s) => s.sel);
+  const noteNos = useNoteNumbers();
+  const docs = useViewer((s) => s.docs);
   const wholeSel = useMarkerClip((s) => s.whole);
 
   // Live geometry (vertex drag) + paint order + net areas. Recomputed only when
@@ -290,7 +295,7 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
         const points = m.points;
         const kind = kindOf(m);
         const selected = m.id === selectedId;
-        if (isMarkupKind(kind)) return <MarkupShape key={m.id} m={m} selected={selected} />;
+        if (isMarkupKind(kind)) return <MarkupShape key={m.id} m={m} selected={selected} noteNo={noteNos.get(m.id)} linkPage={m.targetPage && localPageNo(docs, m.targetPage)} />;
         if (kind === 'count') {
           if (points.length === 0) return null;
           // Circles show the item number only; the quantity (×n) lives in the summaries.
@@ -541,7 +546,7 @@ function SelectBox({ r }: { r: Rect }) {
 }
 
 /** One markup / annotation (note, text, rect, cloud, arrow, pen, highlight). */
-const MarkupShape = memo(function MarkupShape({ m, selected }: { m: AreaMeasurement; selected: boolean }) {
+const MarkupShape = memo(function MarkupShape({ m, selected, noteNo, linkPage }: { m: AreaMeasurement; selected: boolean; noteNo?: number; linkPage?: number }) {
   const kind = kindOf(m);
   const pts = m.points;
   if (!pts.length) return null;
@@ -569,13 +574,28 @@ const MarkupShape = memo(function MarkupShape({ m, selected }: { m: AreaMeasurem
             <circle cx={0} cy={-NOTE_PIN.headY} r={NOTE_PIN.radius + 4} fill={SELECT_COLOR} fillOpacity={0.18} stroke={SELECT_COLOR} strokeWidth={1.5} />
           )}
           <path d={notePinPath({ x: 0, y: 0 })} fill={m.color} stroke="#fff" strokeWidth={1.75} style={{ filter: 'drop-shadow(0 1px 1.5px rgba(0,0,0,.35))' }} />
-          <path
-            d={`M-5 ${-NOTE_PIN.headY - 3}h10M-5 ${-NOTE_PIN.headY + 1.5}h6`}
-            stroke="#fff"
-            strokeWidth={1.75}
-            strokeLinecap="round"
-            fill="none"
-          />
+          {noteNo !== undefined ? (
+            <text
+              x={0}
+              y={-NOTE_PIN.headY + (noteNo > 99 ? 3.2 : 4.2)}
+              textAnchor="middle"
+              fill="#fff"
+              fontSize={noteNo > 99 ? 9 : 11.5}
+              fontWeight={700}
+              style={{ fontFamily: FONT, pointerEvents: 'none', userSelect: 'none' }}
+              data-testid="note-number"
+            >
+              {noteNo}
+            </text>
+          ) : (
+            <path
+              d={`M-5 ${-NOTE_PIN.headY - 3}h10M-5 ${-NOTE_PIN.headY + 1.5}h6`}
+              stroke="#fff"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              fill="none"
+            />
+          )}
         </g>,
       );
     }
@@ -736,7 +756,7 @@ const MarkupShape = memo(function MarkupShape({ m, selected }: { m: AreaMeasurem
               {name || '?'}
             </text>
             <text x={head.x} y={head.y + hr * 0.58} textAnchor="middle" fill={t ? '#334155' : WARN} fontSize={hr * 0.46} style={{ fontFamily: FONT, unicodeBidi: 'plaintext', ...PAGE_TEXT }} data-testid="link-badge">
-              {t ? `עמ׳ ${t}` : 'ללא יעד'}
+              {t ? `עמ׳ ${linkPage ?? t}` : 'ללא יעד'}
             </text>
           </g>
           {ref && (

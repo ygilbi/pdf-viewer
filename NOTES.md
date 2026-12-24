@@ -119,3 +119,5 @@ Notes report: one card per note ("#1" tag + floor small, first line = bold headl
 - Aligning marks by two points when the new version of a drawing has another sheet size.
 - After a version replace: a list of marks in areas that changed.
 - Embedding the exact Windows font for edited text (desktop app only).
+| Page numbers shown anywhere count from 1 in each file; notes are numbered 1..n per file (page display order, then creation) with the same number on the pin, bubble, PDF, notes report, CSV and Excel (core/noteNumbers.ts, core/pageNames.ts) | user request 2026-12: numbers grew with every open tab. Global page numbers stay internal (stores, .apdf, targetPage) | user wants one running number across files |
+| The numeric `page` field sent to ALOO / the Gilboa app is still the global number (the location text has file + page) | receiving side not checked; open item | the receiving apps confirm a per-file number is fine |

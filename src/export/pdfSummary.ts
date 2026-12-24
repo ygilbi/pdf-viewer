@@ -2,6 +2,7 @@
 import type { PDFDocument, PDFPage, RGB } from 'pdf-lib';
 import { rgb } from 'pdf-lib';
 import type { AreaMeasurement } from '../core/types';
+import { noteTitle } from '../core/noteNumbers';
 import {
   DEDUCT_COLOR,
   computeCategorySummaries,
@@ -202,8 +203,8 @@ export function writeSummary(
     const s = computePageSummary(selected, input.calibrations, p.globalPage);
     const uncal = s.uncalibrated > 0;
     anyUncal ||= uncal;
-    const name = multiDoc ? `${docName.get(p.docId) ?? ''} · עמ׳ ${p.localPage}` : `עמוד ${p.globalPage}`;
-    return [{ t: String(p.globalPage) }, { t: name + (uncal ? ' *' : '') }, ...qtyCells(s)];
+    const name = multiDoc ? `${docName.get(p.docId) ?? ''} · עמ׳ ${p.localPage}` : `עמוד ${p.localPage}`;
+    return [{ t: String(p.localPage) }, { t: name + (uncal ? ' *' : '') }, ...qtyCells(s)];
   });
   const tot = computeDocumentSummary(selected, input.calibrations);
   pageRows.push([{ t: '' }, { t: 'סה״כ', bold: true }, ...qtyCells(tot).map((c) => ({ ...c, bold: true }))]);
@@ -240,13 +241,15 @@ export function writeSummary(
 
   // Notes
   if (input.options.markup && notes.size) {
+    const order = [...notes.keys()];
+    const specs = new Map(input.pages.map((p) => [p.globalPage, p]));
     const list = selected
       .filter((m) => notes.has(m.id))
-      .sort((a, b) => notes.get(a.id)! - notes.get(b.id)!)
+      .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
       .map((m) => [
         { t: String(notes.get(m.id)), bold: true },
-        { t: String(m.page) },
-        { t: (m.text ?? '').trim() || m.label },
+        { t: String(specs.get(m.page)?.localPage ?? m.page) },
+        { t: ((m.text ?? '').trim() || noteTitle(m.label, notes.get(m.id))) + (multiDoc ? ` (${docName.get(specs.get(m.page)?.docId ?? '') ?? ''})` : '') },
       ]);
     w.title('הערות');
     w.table(

@@ -724,6 +724,14 @@ export function computeDocumentSummary(
   return summarize(measurements, calibrations);
 }
 
+/** How pages and notes are written in the table (per-file numbers); plain page numbers without it. */
+export interface RowTexts {
+  page?: (page: number) => string;
+  /** The note's number, shared with its pin (undefined for texts). */
+  noteNo?: (m: AreaMeasurement) => number | undefined;
+  noteLabel?: (m: AreaMeasurement) => string;
+}
+
 /** Column headers of {@link buildMeasurementRows} (CSV / TSV / clipboard). */
 export const MEASUREMENT_COLUMNS = [
   'מס׳',
@@ -782,7 +790,9 @@ export function buildMeasurementRows(
   all: AreaMeasurement[],
   calibrations: Record<number, Calibration>,
   categories: Category[] = DEFAULT_CATEGORIES,
+  text: RowTexts = {},
 ): string[][] {
+  const pageText = text.page ?? String;
   const measurements = takeoffOnly(all);
   const rows: (string | number)[][] = [
     [...MEASUREMENT_COLUMNS],
@@ -817,7 +827,7 @@ export function buildMeasurementRows(
     const cat = key ? categoryName(key, categories) : '';
     const parentId = assignment.get(m.id);
     const parent = parentId ? displayLabel(byId.get(parentId) ?? { label: '' }) : '';
-    rows.push([i + 1, KIND_LABELS[kind], displayLabel(m), cat, m.page, area, perim, len, qty, m.points.length, parent, dims, itemArea, formatDetails(m)]);
+    rows.push([i + 1, KIND_LABELS[kind], displayLabel(m), cat, pageText(m.page), area, perim, len, qty, m.points.length, parent, dims, itemArea, formatDetails(m)]);
   });
   const anyItems = measurements.some((m) => itemOf(m));
   const itemCells = (t: MeasurementSummary): string[] =>
@@ -848,8 +858,8 @@ export function buildMeasurementRows(
     rows.push(['', 'הערות', 'שם', 'קטגוריה', 'עמוד', 'טקסט', '', '', '', '', '', '', '', '']);
     notes.forEach((m, i) => {
       const key = categoryKey(m);
-      const text = (m.text ?? '').trim().replace(/\s*\r?\n\s*/g, ' / ');
-      rows.push([i + 1, KIND_LABELS[kindOf(m)], m.label, key ? categoryName(key, categories) : '', m.page, text, '', '', '', '', '', '', '', '']);
+      const body = (m.text ?? '').trim().replace(/\s*\r?\n\s*/g, ' / ');
+      rows.push([text.noteNo ? (text.noteNo(m) ?? '') : i + 1, KIND_LABELS[kindOf(m)], text.noteLabel?.(m) ?? m.label, key ? categoryName(key, categories) : '', pageText(m.page), body, '', '', '', '', '', '', '', '']);
     });
   }
   return rows.map((r) => r.map(String));
@@ -860,8 +870,9 @@ export function measurementsToCSV(
   measurements: AreaMeasurement[],
   calibrations: Record<number, Calibration>,
   categories?: Category[],
+  text?: RowTexts,
 ): string {
-  const rows = buildMeasurementRows(measurements, calibrations, categories);
+  const rows = buildMeasurementRows(measurements, calibrations, categories, text);
   return '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
@@ -877,8 +888,9 @@ export function measurementsToTSV(
   measurements: AreaMeasurement[],
   calibrations: Record<number, Calibration>,
   categories?: Category[],
+  text?: RowTexts,
 ): string {
-  const rows = buildMeasurementRows(measurements, calibrations, categories);
+  const rows = buildMeasurementRows(measurements, calibrations, categories, text);
   return rows.map((r) => r.map(tsvCell).join('\t')).join('\r\n') + '\r\n';
 }
 

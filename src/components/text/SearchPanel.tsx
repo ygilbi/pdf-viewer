@@ -51,6 +51,7 @@ export default function SearchPanelBody() {
   const docs = useViewer((v) => v.docs);
   const multi = docs.length > 1;
   const curDoc = docs.find((d) => currentPage > d.pageOffset && currentPage <= d.pageOffset + d.numPages);
+  const localPage = currentPage - (curDoc?.pageOffset ?? 0);
   const activeCat = useViewer((v) => v.categories.find((c) => c.id === v.activeCategoryId));
   const info = usePageTextInfo(currentPage);
   const [notice, setNotice] = useState<string | null>(null);
@@ -64,12 +65,12 @@ export default function SearchPanelBody() {
   );
   const scopes: { id: SearchScope; label: string; title: string }[] = multi
     ? [
-        { id: 'page', label: 'דף נוכחי', title: `דף ${currentPage}` },
+        { id: 'page', label: 'דף נוכחי', title: `דף ${localPage}` },
         { id: 'doc', label: 'קובץ נוכחי', title: curDoc ? `${curDoc.name} (${curDoc.numPages} דפים)` : '' },
         { id: 'all', label: `כל הקבצים (${docs.length})`, title: `${docs.length} קבצים, ${numPages} דפים` },
       ]
     : [
-        { id: 'page', label: 'דף נוכחי', title: `דף ${currentPage}` },
+        { id: 'page', label: 'דף נוכחי', title: `דף ${localPage}` },
         { id: 'all', label: `כל הדפים (${numPages})`, title: `${numPages} דפים` },
       ];
   // Single file: "current file" is the same as all pages.
@@ -98,7 +99,7 @@ export default function SearchPanelBody() {
     const after = useSearch.getState();
     if (after.ranQuery === tag && after.results.length) {
       const { markers } = countMatchesAsItems(tag, after.results);
-      setNotice(`נוצרו ${markers} סימוני ספירה „${tag}” בדף ${currentPage}`);
+      setNotice(`נוצרו ${markers} סימוני ספירה „${tag}” בדף ${localPage}`);
     }
   };
 
@@ -261,7 +262,7 @@ export default function SearchPanelBody() {
                     </>
                   ) : (
                     <span>
-                      דף {g.page} · {g.items.length}
+                      דף {g.localPage} · {g.items.length}
                     </span>
                   )}
                 </div>
@@ -288,7 +289,7 @@ export default function SearchPanelBody() {
 
         {info.status === 'ready' && info.tags.length > 0 && (
           <div className="border-t border-slate-700 px-3 py-2" data-testid="common-tags">
-            <div className="mb-1 text-[11px] text-slate-400">תגיות שכיחות בדף {currentPage}</div>
+            <div className="mb-1 text-[11px] text-slate-400">תגיות שכיחות בדף {localPage}</div>
             <div className="space-y-0.5">
               {info.tags.slice(0, 40).map((t) => (
                 <div key={t.tag} className="flex items-center gap-2 text-xs">
