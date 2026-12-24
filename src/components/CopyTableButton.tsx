@@ -1,3 +1,4 @@
+import { rowTexts } from '../state/rowTexts';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import { useViewer } from '../state/store';
@@ -58,8 +59,9 @@ export function CopyTableButton({ disabled }: { disabled?: boolean }) {
 
   const onClick = () => {
     const s = useViewer.getState();
-    const tsv = measurementsToTSV(persistentMeasurements(s.measurements), s.calibrations, s.categories);
-    const html = rowsToHtmlTable(buildMeasurementRows(persistentMeasurements(s.measurements), s.calibrations, s.categories));
+    const text = rowTexts();
+    const tsv = measurementsToTSV(persistentMeasurements(s.measurements), s.calibrations, s.categories, text);
+    const html = rowsToHtmlTable(buildMeasurementRows(persistentMeasurements(s.measurements), s.calibrations, s.categories, text));
     // Called synchronously from the click handler so the user gesture is still active.
     void copyToClipboard(tsv, html).then((ok) => (ok ? setToast(Date.now()) : setFallback(tsv)));
   };

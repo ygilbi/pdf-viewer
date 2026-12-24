@@ -1,3 +1,4 @@
+import { localPageNo } from '../core/pageNames';
 import { memo, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useViewer } from '../state/store';
 import { getPdfClient } from '../core/pdfClient';
@@ -276,9 +277,8 @@ const Thumb = memo(function Thumb({
       <button
         type="button"
         onClick={(e) => onSelect(page, e)}
-        aria-label={`דף ${page}`}
+        aria-label={`דף ${localPage}`}
         aria-pressed={picked || undefined}
-        title={localPage !== page ? `דף ${localPage} בקובץ (דף ${page} כולל)` : undefined}
         aria-current={active ? 'page' : undefined}
         className={
           'relative block overflow-hidden rounded-sm bg-white transition-shadow focus:outline-none ' +
@@ -786,7 +786,7 @@ export default function ThumbnailSidebar({ onHide, headerActions }: SidebarProps
         </button>
         {input}
         <div className="mt-3 text-[10px] text-slate-400 [writing-mode:vertical-rl]">
-          דף {currentPage} / {numPages}
+          דף {localPageNo(docs, currentPage)} / {docs.find((d) => currentPage > d.pageOffset && currentPage <= d.pageOffset + d.numPages)?.numPages ?? numPages}
         </div>
       </aside>
     );

@@ -6,6 +6,8 @@
  * Pure (no DOM): runs in the export Web Worker, on the main thread as a
  * fallback, and in vitest.
  */
+import { numberNotes } from '../core/noteNumbers';
+export { numberNotes };
 import { writeNotesReport, type ReportPage } from './notesReport';
 import {
   BlendMode,
@@ -328,7 +330,7 @@ function addLinkAnnotation(out: PDFDocument, c: Ctx, m: AreaMeasurement, target:
   c.page.node.addAnnot(out.context.register(annot));
 }
 
-function drawMarkup(c: Ctx, m: AreaMeasurement, noteNo: number | undefined) {
+function drawMarkup(c: Ctx, m: AreaMeasurement, noteNo: number | undefined, localPages: Record<number, number> = {}) {
   const kind = m.kind;
   const pts = m.points.map((p) => P(c, p));
   if (!pts.length) return;
@@ -367,7 +369,7 @@ function drawMarkup(c: Ctx, m: AreaMeasurement, noteNo: number | undefined) {
       const name = (m.text ?? '').trim() || '?';
       const nfs = hr * (name.length > 3 ? 0.55 : 0.72);
       text(c, name, head.x, head.y - hr * 0.2, nfs, { bold: true, color: hexColor('#111827'), align: 'center' });
-      text(c, m.targetPage ? `עמ׳ ${m.targetPage}` : 'ללא יעד', head.x, head.y + hr * 0.58, hr * 0.46, { color: hexColor('#334155'), align: 'center' });
+      text(c, m.targetPage ? `עמ׳ ${localPages[m.targetPage] ?? m.targetPage}` : 'ללא יעד', head.x, head.y + hr * 0.58, hr * 0.46, { color: hexColor('#334155'), align: 'center' });
       const ref = (m.refLabel ?? '').trim();
       if (ref) {
         const right = head.x >= r.x + r.width / 2;
@@ -523,16 +525,6 @@ function drawLegend(c: Ctx, ms: AreaMeasurement[], categories: Category[]) {
   });
 }
 
-/** Note numbers (1..n) in output page order — shared by the pins and the summary list. */
-export function numberNotes(input: Pick<PdfBuildInput, 'pages' | 'measurements'>): Map<string, number> {
-  const out = new Map<string, number>();
-  let n = 0;
-  for (const p of input.pages) {
-    for (const m of input.measurements) if (m.page === p.globalPage && m.kind === 'note') out.set(m.id, ++n);
-  }
-  return out;
-}
-
 const yieldNow = () => new Promise<void>((r) => setTimeout(r, 0));
 
 export async function buildExportPdf(
@@ -556,7 +548,10 @@ export async function buildExportPdf(
 
   const pageSet = new Set(pages.map((p) => p.globalPage));
   const selected = input.measurements.filter((m) => pageSet.has(m.page));
-  const notes = numberNotes({ pages, measurements: selected });
+  // The numbers shown on screen; in output order (page by page), whatever pages were chosen.
+  const numbers = input.noteNumbers ? new Map(Object.entries(input.noteNumbers)) : numberNotes({ pages, measurements: selected });
+  const notes = new Map<string, number>();
+  for (const p of pages) for (const m of selected) if (m.page === p.globalPage && numbers.has(m.id)) notes.set(m.id, numbers.get(m.id)!);
 
   // 1) Load sources + copy pages, batched per consecutive run of the same doc
   //    (one copier per batch → shared resources are copied once).
@@ -624,7 +619,7 @@ export async function buildExportPdf(
     for (const m of ms) if (isDocEdit(m)) await drawDocEdit(c, m, images, out);
     if (o.measurements) labels.push(...drawTakeoff(c, takeoff, ppm));
     if (o.calibration && cal) labels.push(drawCalibration(c, cal));
-    if (o.markup) for (const m of ms) if (isMarkupKind(m.kind) && !isDocEdit(m)) drawMarkup(c, m, notes.get(m.id));
+    if (o.markup) for (const m of ms) if (isMarkupKind(m.kind) && !isDocEdit(m)) drawMarkup(c, m, notes.get(m.id), input.localPages);
     // Link areas become real PDF links when their target page is part of this export.
     if (o.markup) for (const m of ms) if (m.kind === 'link') addLinkAnnotation(out, c, m, pageIndex.get(m.targetPage ?? -1), outPages);
     for (const l of labels) l();
@@ -638,7 +633,6 @@ export async function buildExportPdf(
     check();
     onProgress('summary', 0, 1);
     const list = [...notes.entries()]
-      .sort((a, b) => a[1] - b[1])
       .map(([id, no]) => {
         const m = selected.find((x) => x.id === id)!;
         return { m, no, pageIdx: pageIndex.get(m.page)! };

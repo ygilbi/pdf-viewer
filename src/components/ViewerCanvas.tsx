@@ -1,3 +1,4 @@
+import { nextPageInFile } from '../core/pageNames';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUi } from '../state/uiStore';
 import { useViewer } from '../state/store';
@@ -1212,7 +1213,7 @@ export default function ViewerCanvas() {
           kind: 'link',
           label: `${KIND_LABEL_PREFIX.link} ${nextLabelNumber(s.measurements, 'link')}`,
           points,
-          targetPage: Math.min(s.numPages, s.currentPage + 1),
+          targetPage: nextPageInFile(s.docs, s.currentPage),
           text: String(nextLabelNumber(s.measurements, 'link')),
           fontSize: defaultLinkHeadRadius(s.pageSizes[s.currentPage - 1]?.width ?? 842, s.pageSizes[s.currentPage - 1]?.height ?? 595),
           color: LINK_COLOR,

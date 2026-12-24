@@ -1,3 +1,7 @@
+import { noteTitle } from '../../core/noteNumbers';
+import { nextPageInFile } from '../../core/pageNames';
+import { locatePage } from '../../core/workspaceMap';
+import { useNoteNumbers } from '../../state/noteNumbers';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AreaMeasurement } from '../../core/types';
@@ -30,6 +34,7 @@ function NoteBubblesImpl({
   selectedId: string | null;
   editingId: string | null;
 }) {
+  const numbers = useNoteNumbers();
   return (
     <>
       {notes.map((m) => {
@@ -57,7 +62,7 @@ function NoteBubblesImpl({
               className="max-w-[260px] whitespace-pre-wrap break-words rounded-lg bg-white px-2.5 py-1.5 text-[13px] leading-snug text-slate-800 shadow-lg ring-1 ring-black/15"
               style={{ borderTop: `3px solid ${m.color}`, minWidth: 90 }}
             >
-              <div className="mb-0.5 text-[10px] font-semibold text-slate-500">{m.label}</div>
+              <div className="mb-0.5 text-[10px] font-semibold text-slate-500">{noteTitle(m.label, numbers.get(m.id))}</div>
               {text || <span className="italic text-slate-400">(ללא טקסט)</span>}
               {selected && <div className="mt-1 text-[10px] text-slate-400">לחיצה כפולה / Enter לעריכה</div>}
             </div>
@@ -326,14 +331,17 @@ export function TextEditEditor({ m, isNew }: { m: AreaMeasurement; isNew: boolea
 
 /**
  * Target-page picker of a link area (Enter = save, Esc = cancel; cancelling a new link removes it).
- * Pages are the workspace's global pages, shown with their file name when several files are open.
+ * Pages are numbered from 1 in their file; with several files open the file is chosen first.
  */
 function LinkEditor({ m }: { m: AreaMeasurement }) {
-  const numPages = useViewer((s) => s.numPages);
   const docs = useViewer((s) => s.docs);
   const ref = useRef<HTMLInputElement>(null);
   const isNew = useRef(useMarkup.getState().editingIsNew);
-  const [value, setValue] = useState(String(m.targetPage ?? Math.min(numPages, m.page + 1)));
+  const [start] = useState(() => (m.targetPage && locatePage(docs, m.targetPage)) || locatePage(docs, nextPageInFile(docs, m.page)));
+  const [fileId, setFileId] = useState(start?.docId ?? '');
+  const [value, setValue] = useState(String(start?.localPage ?? 1));
+  const file = docs.find((d) => d.id === fileId);
+  const numPages = file?.numPages ?? 0;
   const [name, setName] = useState(m.text ?? '');
   const [ref2, setRef2] = useState(m.refLabel ?? '');
   const done = useRef(false);
@@ -348,11 +356,6 @@ function LinkEditor({ m }: { m: AreaMeasurement }) {
 
   const n = Math.round(Number(value));
   const valid = Number.isFinite(n) && n >= 1 && n <= numPages;
-  const fileOf = (page: number): string | null => {
-    if (docs.length < 2) return null;
-    const d = docs.find((x) => page > x.pageOffset && page <= x.pageOffset + x.numPages);
-    return d ? `${d.name} · עמוד ${page - d.pageOffset}` : null;
-  };
 
   const close = () => {
     if (useMarkup.getState().editingId === id) useMarkup.getState().stopEditing();
@@ -361,10 +364,10 @@ function LinkEditor({ m }: { m: AreaMeasurement }) {
     if (useViewer.getState().selectedId === id) useViewer.getState().select(null);
   };
   const save = () => {
-    if (!valid || done.current) return;
+    if (!valid || !file || done.current) return;
     done.current = true;
     const refLabel = ref2.trim();
-    useViewer.getState().updateMeasurement(id, { targetPage: n, text: name.trim(), refLabel: refLabel || undefined });
+    useViewer.getState().updateMeasurement(id, { targetPage: file.pageOffset + n, text: name.trim(), refLabel: refLabel || undefined });
     close();
   };
   const cancel = () => {
@@ -460,6 +463,23 @@ function LinkEditor({ m }: { m: AreaMeasurement }) {
         <label className="mb-1 block text-[11px] font-semibold text-slate-600" htmlFor={`link-${id}`}>
           קישור לעמוד
         </label>
+        {docs.length > 1 && (
+          <select
+            value={fileId}
+            data-testid="link-file"
+            aria-label="הקובץ שאליו מקשרים"
+            dir="auto"
+            onChange={(e) => setFileId(e.target.value)}
+            onKeyDown={keys}
+            className="mb-1 block w-full rounded border border-slate-300 bg-white px-1 py-1 text-[12px] text-slate-800 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-200 [@media(pointer:coarse)]:text-base"
+          >
+            {docs.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        )}
         <div className="flex items-center gap-1.5">
           <input
             id={`link-${id}`}
@@ -476,7 +496,7 @@ function LinkEditor({ m }: { m: AreaMeasurement }) {
           <span className="text-[12px] text-slate-500">מתוך {numPages}</span>
         </div>
         <div className="mt-1 min-h-[14px] text-[10.5px] text-slate-500">
-          {valid ? fileOf(n) : <span className="text-rose-600">מספר עמוד בין 1 ל-{numPages}</span>}
+          {!valid && <span className="text-rose-600">מספר עמוד בין 1 ל-{numPages}</span>}
         </div>
         <div className="mt-1.5 flex gap-1">
           <button

@@ -1,4 +1,4 @@
-import { pageLabel, pageName } from '../../core/pageNames';
+import { filePageLabel, pageName } from '../../core/pageNames';
 import type { WorkspaceDoc } from '../../core/types';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useViewer } from '../../state/store';
@@ -228,8 +228,12 @@ function pagesText(pages: number[]): string {
 
 /** Where the item is: page names ("קומת קרקע, קומה א") when the pages are named, else "עמ׳ 1, 3–5". */
 function placesText(docs: WorkspaceDoc[], pages: number[]): string {
-  if (!pages.some((p) => pageName(docs, p))) return `עמ׳ ${pagesText(pages)}`;
-  return pages.map((p) => pageLabel(docs, p)).join(', ');
+  if (pages.some((p) => pageName(docs, p))) return pages.map((p) => filePageLabel(docs, p)).join(', ');
+  return docs
+    .map((d) => ({ d, own: pages.filter((p) => p > d.pageOffset && p <= d.pageOffset + d.numPages).map((p) => p - d.pageOffset) }))
+    .filter((x) => x.own.length)
+    .map((x) => `${docs.length > 1 ? `${x.d.name} · ` : ''}עמ׳ ${pagesText(x.own)}`)
+    .join('; ');
 }
 
 const fmtQty = (q: number | null) => (q === null ? 'לא מכויל' : String(Math.round(q * 100) / 100));
@@ -246,8 +250,8 @@ function QtyCell({ r, className = '' }: { r: ItemRow; className?: string }) {
       {r.byPage.length > 1 && (
         <div data-testid="item-qty-by-page" className="mt-0.5 text-[10px] leading-4 text-slate-400">
           {r.byPage.map((b) => (
-            <div key={b.page} className="truncate" dir="rtl">
-              {pageLabel(docs, b.page)}: <span className="tabular-nums text-slate-300">{fmtQty(b.qty)}</span>
+            <div key={b.page} className="break-words" dir="rtl">
+              {filePageLabel(docs, b.page)}: <span className="tabular-nums text-slate-300">{fmtQty(b.qty)}</span>
             </div>
           ))}
         </div>
@@ -339,6 +343,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
   const categories = useViewer((s) => s.categories);
   const wide = useWide();
   const table = useMemo(() => buildItemTable(measurements, calibrations, categories), [measurements, calibrations, categories]);
+  const docs = useViewer((s) => s.docs);
   const candidates = useMemo(
     () => takeoffOnly(measurements).filter((m: AreaMeasurement) => (kindOf(m) === 'area' || kindOf(m) === 'length') && !isItem(m)),
     [measurements],
@@ -428,7 +433,7 @@ export default function ItemsPanel({ headerActions }: { onHide?: () => void; hea
             <option value="">+ שטח / אורך כפריט…</option>
             {candidates.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.label} · {KIND_LABELS[kindOf(m)]} · עמ׳ {m.page}
+                {m.label} · {KIND_LABELS[kindOf(m)]} · {filePageLabel(docs, m.page)}
               </option>
             ))}
           </select>

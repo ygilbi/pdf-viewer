@@ -83,6 +83,10 @@ export interface PdfBuildInput {
   dateText?: string;
   /** The owner's logo (PNG on white) for the notes report: the whole logo, and its mark alone. */
   logo?: { full?: ArrayBuffer | Uint8Array; mark?: ArrayBuffer | Uint8Array };
+  /** Note id → its number on screen (per file); without it the notes of `pages` are numbered. */
+  noteNumbers?: Record<string, number>;
+  /** Global page → page number in its file, for every open page (link targets may be outside `pages`). */
+  localPages?: Record<number, number>;
   /** Page names ("קומת קרקע") or "עמ׳ N" per global page, for the notes report. */
   pageLabels?: Record<number, string>;
   /** Width / height unit of the items table (the display setting; centimetres by default). */

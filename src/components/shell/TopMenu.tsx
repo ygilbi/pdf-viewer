@@ -190,10 +190,12 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
   // null while not editing → the input mirrors currentPage.
   const [pageText, setPageText] = useState<string | null>(null);
   const order = useDisplayOrder();
+  const curDoc = useViewer((s) => s.docs.find((d) => s.currentPage > d.pageOffset && s.currentPage <= d.pageOffset + d.numPages));
   const commitPage = () => {
     if (pageText == null) return;
     const n = parseInt(pageText, 10);
-    if (Number.isFinite(n)) setPage(n);
+    // The number is the page in the shown file.
+    if (Number.isFinite(n)) setPage(curDoc ? curDoc.pageOffset + Math.min(Math.max(1, n), curDoc.numPages) : n);
     setPageText(null);
   };
 
@@ -300,7 +302,7 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
               aria-label="מספר דף"
               data-testid="menu-page-input"
               disabled={!hasDoc}
-              value={hasDoc ? (pageText ?? String(currentPage)) : ''}
+              value={hasDoc ? (pageText ?? String(currentPage - (curDoc?.pageOffset ?? 0))) : ''}
               onChange={(e) => setPageText(e.target.value.replace(/[^\d]/g, ''))}
               onKeyDown={(e) => {
                 e.stopPropagation();
@@ -320,7 +322,7 @@ export function TopMenu({ onOpenFile }: { onOpenFile(file: File): void }) {
                 (compact ? 'h-9 w-12 text-base' : 'h-6 w-11 text-xs')
               }
             />
-            <span className="whitespace-nowrap">מתוך {hasDoc ? numPages : '—'}</span>
+            <span className="whitespace-nowrap">מתוך {hasDoc ? (curDoc?.numPages ?? numPages) : '—'}</span>
             {hasDoc && !compact && <PageNameField page={currentPage} className="ms-1" />}
           </div>
         );

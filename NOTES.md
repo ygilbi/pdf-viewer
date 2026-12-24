@@ -91,8 +91,10 @@ Notes report: one card per note ("#1" tag + floor small, first line = bold headl
 | Ctrl+wheel: 12% per mouse notch, eased (viewer/wheelZoom.ts); trackpad pinch stays proportional; zoom buttons / keys keep 1.5x | user asked for smaller wheel zoom jumps (2026-12-23); a notch was 65% | user wants finer / coarser steps, or smaller button steps too |
 | Merge projects (src/merge, core/mergeWork.ts): same PDF bytes → work joined, else a new tab; same id + changed → conflict, one choice for all (default ours); count markers are united and reported; deletions are not applied; after a merge the save target is cleared so "שמור" asks for a name; undo until the next edit | user asked to merge .apdf files (2026-12); ids are UUIDs, so equal id = same origin; a project keeps no history, so a deletion / move cannot be told from an addition | projects get a change log or a common base to compare with |
 | Opening an .apdf while other work is open clears the save target ("שמור" asks for a name) and marks the work unsaved | "שמור" wrote everything open over the second project file; user left the decision to us (2026-12-23) | user wants the second file to stay the target |
+| Page numbers shown anywhere count from 1 in each file; notes are numbered 1..n per file (page display order, then creation) with the same number on the pin, bubble, PDF, notes report, CSV and Excel (core/noteNumbers.ts, core/pageNames.ts) | user request 2026-12: numbers grew with every open tab. Global page numbers stay internal (stores, .apdf, targetPage) | user wants one running number across files |
+| The numeric `page` field sent to ALOO / the Gilboa app is still the global number (the location text has file + page) | receiving side not checked; open item | the receiving apps confirm a per-file number is fine |
 
-## Start here (new session) — state at 2026-12-23, desktop 0.5.8
+## Start here (new session) — state at 2026-12-24, desktop 0.5.9
 
 **Do not break**
 - Any code that adds, removes or reorders pages or files: marks, scales, floor names, links, page order and the previous version must all move along. Use `installFile` (src/replace/replaceFlow.ts) or follow src/replace/editPages.ts.

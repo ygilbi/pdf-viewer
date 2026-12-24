@@ -6,7 +6,7 @@ import type { WorkspaceDoc } from './types';
 
 export const MAX_PAGE_NAME = 40;
 
-type Docs = readonly Pick<WorkspaceDoc, 'numPages' | 'pageOffset' | 'pageNames'>[];
+type Docs = readonly (Pick<WorkspaceDoc, 'numPages' | 'pageOffset' | 'pageNames'> & { name?: string })[];
 
 function locate(docs: Docs, page: number) {
   const d = docs.find((x) => page > x.pageOffset && page <= x.pageOffset + x.numPages);
@@ -24,6 +24,31 @@ export function pageLabel(docs: Docs, page: number): string {
   const at = locate(docs, page);
   if (!at) return `עמ׳ ${page}`;
   return at.doc.pageNames?.[at.local] || `עמ׳ ${at.local}`;
+}
+
+/** Page number shown to the user: counted from 1 in each file (global numbers are internal only). */
+export function localPageNo(docs: Docs, page: number): number {
+  return locate(docs, page)?.local ?? page;
+}
+
+/** Page number for a list / table: "3", or "plan.pdf · 3" when several files are open. */
+export function pageNoText(docs: Docs, page: number): string {
+  const at = locate(docs, page);
+  if (!at) return String(page);
+  return docs.length > 1 && at.doc.name ? `${at.doc.name} · ${at.local}` : String(at.local);
+}
+
+/** The page's name, else "עמ׳ n" — with the file's name when several files are open. */
+export function filePageLabel(docs: Docs, page: number): string {
+  const at = locate(docs, page);
+  const label = pageLabel(docs, page);
+  return at && docs.length > 1 && at.doc.name && !at.doc.pageNames?.[at.local] ? `${at.doc.name} · ${label}` : label;
+}
+
+/** The page after `page` in the same file (the last page stays). */
+export function nextPageInFile(docs: Docs, page: number): number {
+  const at = locate(docs, page);
+  return at ? Math.min(page + 1, at.doc.pageOffset + at.doc.numPages) : page;
 }
 
 /** Cleans a typed name (trims, single spaces, length cap). */
@@ -61,6 +86,6 @@ export const FLOORS_COLUMN = 'קומות / עמודים';
  * same item is on several pages / floors (quantity per floor; "לא מכויל" when it has none).
  */
 export function floorsText(docs: Docs, byPage: readonly { page: number; qty: number | null }[]): string {
-  if (byPage.length === 1) return pageLabel(docs, byPage[0].page);
-  return byPage.map((b) => `${pageLabel(docs, b.page)}: ${b.qty === null ? 'לא מכויל' : String(Math.round(b.qty * 100) / 100)}`).join('; ');
+  if (byPage.length === 1) return filePageLabel(docs, byPage[0].page);
+  return byPage.map((b) => `${filePageLabel(docs, b.page)}: ${b.qty === null ? 'לא מכויל' : String(Math.round(b.qty * 100) / 100)}`).join('; ');
 }

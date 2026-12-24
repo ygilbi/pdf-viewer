@@ -1,3 +1,4 @@
+import { localPageNo, pageNoText } from '../../core/pageNames';
 import { useEffect } from 'react';
 import { useViewer } from '../../state/store';
 import { goBackLink, reconcileLinkHistory, useLinkHistory } from '../../state/linkHistory';
@@ -11,6 +12,8 @@ export function LinkBackButton() {
   const hops = useLinkHistory((s) => s.hops);
   const currentPage = useViewer((s) => s.currentPage);
   const top = hops[hops.length - 1];
+  const fromNo = useViewer((s) => (top ? localPageNo(s.docs, top.from) : 0));
+  const fromText = useViewer((s) => (top ? pageNoText(s.docs, top.from) : ''));
   const show = !!top && top.to === currentPage;
 
   useEffect(() => reconcileLinkHistory(), []);
@@ -34,7 +37,7 @@ export function LinkBackButton() {
         type="button"
         dir="rtl"
         onClick={() => goBackLink()}
-        title={`חזור לעמוד ${top.from}${top.name ? ` (מקישור ${top.name})` : ''} · Alt+→`}
+        title={`חזור לעמוד ${fromText}${top.name ? ` (מקישור ${top.name})` : ''} · Alt+→`}
         data-testid="link-back"
         className="pointer-events-auto flex items-center gap-2 rounded-md bg-amber-400 px-6 py-3 text-base font-bold text-slate-900 shadow-xl shadow-black/40 ring-2 ring-white/80 transition hover:bg-amber-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-400 active:scale-95"
       >
@@ -42,7 +45,7 @@ export function LinkBackButton() {
           <path d="M5 12h14M13 6l6 6-6 6" />
         </svg>
         חזור
-        <span className="text-sm font-semibold opacity-75">לעמוד {top.from}</span>
+        <span className="text-sm font-semibold opacity-75">לעמוד {fromNo}</span>
       </button>
     </div>
   );
