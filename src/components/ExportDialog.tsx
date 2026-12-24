@@ -1,4 +1,3 @@
-import { localPageNo } from '../core/pageNames';
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useViewer } from '../state/store';
@@ -6,6 +5,7 @@ import { categoryKey, categoryName, isMarkupKind, kindOf } from '../core/measure
 import { isItem } from '../core/itemTable';
 import { useExportUi } from '../export/exportUi';
 import { formatPageRanges, parsePageRanges } from '../export/pageSelection';
+import { localPageNo } from '../core/pageNames';
 import { savePickerSupported, startExport, type ExportHandle } from '../export/runExport';
 import { DEFAULT_CSV_OPTIONS, DEFAULT_PDF_OPTIONS, NOTES_REPORT_OPTIONS, type CsvOptions, type ExportFormat } from '../export/types';
 import { baseName } from './ui/util';
