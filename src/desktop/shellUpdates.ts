@@ -106,6 +106,7 @@ export function installErrorText(r: Pick<ShellInstallResult, 'code' | 'error'>):
   if (r.code === 'mac-translocated') return 'כדי לעדכן, גרור קודם את Advanced PDF לתיקיית „יישומים” (Applications) ופתח אותה משם.';
   if (r.code === 'mac-no-write') return 'אין הרשאה לעדכן את התוכנה בתיקייה שבה היא נמצאת. העבר אותה לתיקיית „יישומים” של המשתמש ונסה שוב.';
   if (/SHA-256|larger than expected|incomplete/i.test(r.error ?? '')) return 'הקובץ שהורד לא עבר את בדיקת התקינות, ולכן לא הותקן. נסה שוב.';
+  if (/EACCES|EPERM|UNKNOWN|ENOENT/.test(r.error ?? '')) return 'Windows או האנטי-וירוס חסם את קובץ ההתקנה. התוכנה והעבודה שלך לא נפגעו. הורד את הגרסה מהאתר והתקן אותה ידנית.';
   return 'ההתקנה לא הצליחה. נסה שוב, או הורד את הגרסה מהאתר.';
 }
 

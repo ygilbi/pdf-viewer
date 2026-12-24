@@ -58,6 +58,8 @@ export interface PdfDesktopApi {
   /** The close prompt chose "שמור": save, then closeNow(). Returns unsubscribe. */
   onSaveThenClose?(cb: () => void): () => void;
   closeNow?(): void;
+  /** That save was cancelled or failed: stay open. Newer installers only. */
+  closeCancelled?(): void;
   /** Opens an exported file (xlsx / csv / pdf) with its Windows program (written to a temp folder). Optional: newer installers only. */
   openWithSystem?(name: string, bytes: ArrayBuffer): Promise<void>;
   /**
@@ -106,7 +108,7 @@ export interface ShellUpdateCheck {
 }
 
 export interface ShellInstallResult {
-  status: 'installing' | 'busy' | 'error' | 'ready';
+  status: 'installing' | 'busy' | 'error' | 'ready' | 'cancelled';
   version?: string;
   /** mac-translocated: run from the Downloads/dmg — move to Applications first; mac-no-write: no permission. */
   code?: 'mac-translocated' | 'mac-no-write';

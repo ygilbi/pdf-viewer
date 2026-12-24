@@ -488,6 +488,22 @@ try {
       [void](Assert-True 'Update kept the file icon registration' ($null -ne $icon2 -and $icon2 -like '*file-pdf.ico*') "$icon2")
       [void](Assert-True 'Update kept Capabilities\FileAssociations .pdf' ((Get-RegValue $FileAssocKey '.pdf') -eq $ProgId) $FileAssocKey)
       Stop-App
+
+      # The same, from the previous version with its window OPEN and with --force-run: the installer
+      # must close the app, update it and start the new one.
+      [void](Install-AsUpdate $PreviousInstaller)
+      [void](Wait-Until { (Get-InstalledVersion) -eq $prev } $TimeoutSeconds)
+      $oldApp = Start-Process -FilePath $exe -PassThru
+      [void](Wait-Until { [bool](Get-Process -Name 'PDFViewer' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like '*Advanced PDF*' }) } 30)
+      $u = Start-Process -FilePath (Resolve-Path -LiteralPath $Installer).Path -ArgumentList '/S', '--updated', '--force-run' -PassThru
+      $null = $u.Handle
+      $u.WaitForExit()
+      [void](Assert-True "Update with the app open: $prev -> $cur" ((Get-InstalledVersion) -eq $cur) ("exit code {0}, installed {1}" -f $u.ExitCode, (Get-InstalledVersion)))
+      $restarted = Wait-Until { [bool](Get-Process -Name 'PDFViewer' -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $oldApp.Id -and $_.MainWindowTitle -like '*Advanced PDF*' }) } 60
+      [void](Assert-True 'The updated app started again by itself' ($restarted -and $oldApp.HasExited) '')
+      Start-Sleep -Seconds 5
+      [void](Assert-True 'The updated app stays open' ([bool](Get-Process -Name 'PDFViewer' -ErrorAction SilentlyContinue)) '')
+      Stop-App
     }
   }
 

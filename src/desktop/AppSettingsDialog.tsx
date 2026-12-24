@@ -278,7 +278,7 @@ function UpdatesSection() {
             </>
           )}
           <p className="mt-2 text-xs text-slate-400">
-            הורדה של {formatMb(latest.asset.size)}. בהתקנה התוכנה תיסגר ותיפתח מחדש — שמור קודם קבצים שערכת (המדידות נשמרות לבד).
+            הורדה של {formatMb(latest.asset.size)}. בהתקנה התוכנה נסגרת, ההתקנה רצה ברקע בלי חלון, ואז התוכנה נפתחת לבד. זה יכול לקחת כדקה — אין צורך לפתוח אותה בינתיים.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" data-testid="app-updates-install" disabled={busy || devRun} onClick={() => void installShellVersion(latest.version)} className={primary}>
