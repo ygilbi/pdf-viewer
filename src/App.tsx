@@ -191,9 +191,12 @@ function Workspace() {
   useEffect(
     () =>
       getDesktop()?.onSaveThenClose?.(() => {
-        void saveProjectFile('save').then((ok) => {
-          if (ok) getDesktop()?.closeNow?.();
-        });
+        void saveProjectFile('save')
+          .catch(() => false)
+          .then((ok) => {
+            if (ok) getDesktop()?.closeNow?.();
+            else getDesktop()?.closeCancelled?.();
+          });
       }),
     [],
   );

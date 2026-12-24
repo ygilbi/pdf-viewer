@@ -86,6 +86,22 @@ function windowsInstallCommand(installer) {
   return { command: installer, args: ['/S', '--updated', '--force-run'] };
 }
 
+/**
+ * Starts the installer as its own process. Resolves once Windows really started it; rejects when it
+ * was refused (antivirus / Smart App Control / missing file). Node reports most of those as an
+ * 'error' EVENT: without a listener it is an uncaught exception, i.e. the app crashes.
+ */
+function startDetached(spawn, command, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { detached: true, stdio: 'ignore' });
+    child.on('error', reject); // stays attached: a late error must not crash the app either
+    child.once('spawn', () => {
+      child.unref();
+      resolve();
+    });
+  });
+}
+
 /** sh single-quoting. */
 function q(s) {
   return `'${String(s).replace(/'/g, `'\\''`)}'`;
@@ -322,5 +338,6 @@ module.exports = {
   pickReleases,
   compareVersions,
   windowsInstallCommand,
+  startDetached,
   macInstallScript,
 };

@@ -36,7 +36,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createUpdater, RECHECK_EVERY_MS } = require('./updater.cjs');
-const { createShellUpdater, windowsInstallCommand, macInstallScript } = require('./shellUpdater.cjs');
+const { createShellUpdater, windowsInstallCommand, startDetached, macInstallScript } = require('./shellUpdater.cjs');
 
 const SCHEME = 'app';
 const HOST = 'pdf-viewer';
@@ -424,12 +424,17 @@ async function installShellUpdate(version) {
   }
   const d = await shellUpdater.download(String(version));
   if (d.status !== 'ready') return d;
+  // Ask about unsaved changes BEFORE the installer starts: it force-closes a running app after
+  // about two seconds, so a question shown while quitting would be cut off and the work lost.
+  if (installing) return { status: 'busy' };
+  if (!(await confirmUnsavedForInstall())) return { status: 'cancelled' };
+  if (installing) return { status: 'busy' };
   installing = { version: d.version };
   sendShellState();
   try {
     if (process.platform === 'win32') {
       const { command, args } = windowsInstallCommand(d.file);
-      spawn(command, args, { detached: true, stdio: 'ignore' }).unref();
+      await startDetached(spawn, command, args);
     } else if (mac) {
       const work = path.join(app.getPath('temp'), `advanced-pdf-update-${crypto.randomUUID()}`);
       fs.mkdirSync(work, { recursive: true });
@@ -448,6 +453,7 @@ async function installShellUpdate(version) {
     return { status: 'error', error: String((err && err.message) || err) };
   }
   // Reply first, then quit; the installer (Windows) also closes a still-running app by itself.
+  closeAllowed = true; // already asked above
   setTimeout(() => app.quit(), 400);
   return { status: 'installing', version: d.version };
 }
@@ -747,13 +753,46 @@ ipcMain.on('pdf:set-dirty', (e, dirty) => {
 });
 ipcMain.on('pdf:close-now', (e) => {
   if (!fromApp(e) || !win || win.isDestroyed()) return;
+  if (installSave) return installSave(true); // saved for an update: the installer is started next
   closeAllowed = true;
   win.close();
 });
+ipcMain.on('pdf:close-cancelled', (e) => {
+  if (fromApp(e) && installSave) installSave(false); // the save was cancelled or failed
+});
+
+/** Set while an update waits for the renderer's save; called with its outcome. */
+let installSave = null;
+
+/** Unsaved changes before a program update: save / install without saving / cancel. → go on? */
+async function confirmUnsavedForInstall() {
+  if (installSave) installSave(false); // an earlier attempt that never answered
+  if (!projectDirty || !win || win.isDestroyed()) return true;
+  const r = await dialog.showMessageBox(win, {
+    type: 'question',
+    buttons: ['שמור והתקן', 'התקן בלי לשמור', 'ביטול'],
+    defaultId: 0,
+    cancelId: 2,
+    noLink: true,
+    title: 'Advanced PDF',
+    message: 'יש שינויים שלא נשמרו',
+    detail: 'ההתקנה סוגרת את התוכנה. לשמור את הפרויקט לפני כן?',
+  });
+  if (!win || win.isDestroyed() || r.response === 2) return false;
+  if (r.response === 1) return true;
+  return new Promise((resolve) => {
+    installSave = (ok) => {
+      installSave = null;
+      resolve(ok);
+    };
+    win.webContents.send('pdf:save-then-close');
+  });
+}
 
 async function confirmClose(ev) {
   if (closeAllowed || !projectDirty || !win || win.isDestroyed()) return;
   ev.preventDefault();
+  if (installSave) installSave(false); // closing the window replaces a waiting update
   const r = await dialog.showMessageBox(win, {
     type: 'question',
     buttons: ['שמור', 'אל תשמור', 'ביטול'],
