@@ -488,6 +488,29 @@ export function polylineMidpoint(points: Point[]): Point {
   return { ...points[n - 1] };
 }
 
+/**
+ * Where the measure of a line is written: the middle of its longest segment, turned along that
+ * segment. `angle` is in degrees (clockwise, y down) and always readable: never upside down, and
+ * a vertical line reads from the bottom up.
+ */
+export function lineLabelPlace(points: Point[]): { at: Point; angle: number } {
+  let best = -1;
+  let at: Point = points.length ? { ...points[0] } : { x: 0, y: 0 };
+  let angle = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i], b = points[i + 1];
+    const d = distance(a, b);
+    if (d <= best || d === 0) continue;
+    best = d;
+    at = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+  }
+  // A hand-drawn "vertical" line leans either way: keep one reading direction for all of them.
+  if (angle > 85) angle -= 180;
+  else if (angle <= -95) angle += 180;
+  return { at, angle };
+}
+
 // ---------------------------------------------------------------------------
 // Item dimensions (count groups)
 // ---------------------------------------------------------------------------

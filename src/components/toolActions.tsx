@@ -62,7 +62,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'rectDeduct', label: 'הפחתת שטח (מלבן)', short: 'הפחתת שטח', shortcut: 'D', icon: <IconDeductQuick />, group: 'measure', menu: 'area', hint: 'לחיצה בפינה אחת ואז בפינה הנגדית (או גרירה)' },
   { id: 'area', label: 'הוספה ידנית (מצולע)', short: 'הוספה ידנית', shortcut: 'B', icon: <IconAreaManual />, group: 'measure', menu: 'area', hint: 'לחיצה על כל פינה · Enter / לחיצה על הנקודה הראשונה לסגירה' },
   { id: 'deduct', label: 'הפחתה ידנית (מצולע)', short: 'הפחתה ידנית', shortcut: 'O', icon: <IconDeductManual />, group: 'measure', menu: 'area', hint: 'לחיצה על כל פינה של הפתח' },
-  { id: 'length', label: 'חישוב אורך', short: 'חישוב אורך', shortcut: 'L', icon: <IconLength />, group: 'measure' },
+  { id: 'length', label: 'מדידה קווית', short: 'מדידה קווית', shortcut: 'L', icon: <IconLength />, group: 'measure' },
   { id: 'count', label: 'ספירת פריטים', short: 'ספירה', shortcut: 'N', icon: <IconCount />, group: 'measure' },
   { id: 'note', label: 'הערה', short: 'הערה', shortcut: 'K', icon: <IconNote />, group: 'markup', hint: 'לחץ למיקום סיכה והקלד הערה' },
   { id: 'text', label: 'טקסט על השרטוט', short: 'טקסט', shortcut: 'X', icon: <IconText />, group: 'markup' },

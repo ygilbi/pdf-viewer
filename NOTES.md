@@ -102,6 +102,7 @@ Notes report: one card per note ("#1" tag + floor small, first line = bold headl
 - `window.prompt` does nothing in the desktop app: use `askText()` (src/components/ui/AskText.tsx).
 - Opening a file normally leaves edit mode; code that swaps or adds files for the user wraps `addDocument` in `asReplacement` (or uses `openDoc`).
 - The top bar is full at about 1440 px: a new button with a label pushes "טבלת פריטים" off the screen.
+- A finished line shows its measure along its longest segment, never upside down (`lineLabelPlace`), the same on screen and in the PDF; an uncalibrated page says "לא מכויל". Areas still show no measure on the drawing, by the user's choice.
 - PDF export: the font has no bidi. A line mixing Hebrew, Latin and numbers can come out in the wrong order; draw such parts separately (see the header in notesReport.ts).
 
 **Desktop release** (only after the user approves)

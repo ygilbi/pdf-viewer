@@ -24,6 +24,7 @@ import {
   displayLabel,
   polylineLengthMeters,
   polylineMidpoint,
+  lineLabelPlace,
   computePixelsPerMeter,
   distance,
   formatArea,
@@ -761,5 +762,25 @@ describe('area name badge and colour shades', () => {
     expect(new Set(shades).size).toBe(9);
     for (const c of shades) expect(c).toMatch(/^#[0-9a-f]{6}$/);
     expect(colorVariant('not a colour', 3)).toBe('not a colour');
+  });
+});
+
+describe('lineLabelPlace', () => {
+  const pt = (x: number, y: number) => ({ x, y });
+  it('sits in the middle of the longest segment', () => {
+    expect(lineLabelPlace([pt(0, 0), pt(10, 0), pt(10, 40)])).toEqual({ at: pt(10, 20), angle: -90 });
+    expect(lineLabelPlace([pt(0, 0), pt(100, 0)])).toEqual({ at: pt(50, 0), angle: 0 });
+  });
+  it('is never upside down, whichever way the line was drawn', () => {
+    expect(lineLabelPlace([pt(100, 0), pt(0, 0)]).angle).toBe(0);
+    expect(lineLabelPlace([pt(0, 0), pt(50, 50)]).angle).toBeCloseTo(45);
+    expect(lineLabelPlace([pt(50, 50), pt(0, 0)]).angle).toBeCloseTo(45);
+    // Almost vertical lines leaning either way, drawn up or down: all read from the bottom up.
+    for (const line of [[pt(0, 0), pt(1, 100)], [pt(1, 0), pt(0, 100)], [pt(1, 100), pt(0, 0)], [pt(0, 100), pt(1, 0)]]) {
+      expect(Math.abs(lineLabelPlace(line).angle + 90)).toBeLessThan(1);
+    }
+  });
+  it('copes with repeated points', () => {
+    expect(lineLabelPlace([pt(5, 5), pt(5, 5)])).toEqual({ at: pt(5, 5), angle: 0 });
   });
 });

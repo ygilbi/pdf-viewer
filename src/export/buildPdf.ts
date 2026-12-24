@@ -43,7 +43,7 @@ import {
   categoryKey,
   categoryName,
   polylineLengthMeters,
-  polylineMidpoint,
+  lineLabelPlace,
   badgeFontScale,
   countBadge,
   displayLabel,
@@ -219,6 +219,34 @@ function text(
   return width;
 }
 
+/** Boxed one-line label along a line: centred on `at`, turned by `angle` (degrees, clockwise), just above the line. */
+function lineLabel(c: Ctx, parts: { t: string; bold?: boolean; size: number }[], at: Point, angle: number, color: RGB) {
+  const s = c.s;
+  const pad = 2.5 * s;
+  const shaped = parts.map((p) => shape(p.bold ? c.fonts.bold : c.fonts.regular, p.t, p.size * s));
+  const w = shaped.reduce((sum, p) => sum + p.width, 0) + pad * 2;
+  const h = Math.max(...parts.map((p) => p.size)) * s * 1.25 + pad * 0.6;
+  const gap = 3 * s;
+  const r = (angle * Math.PI) / 180;
+  const cos = Math.cos(r), sin = Math.sin(r);
+  // (u, v): along the line / down from it.
+  const at2 = (u: number, v: number): Point => ({ x: at.x + u * cos - v * sin, y: at.y + u * sin + v * cos });
+  const box = [at2(-w / 2, -gap - h), at2(w / 2, -gap - h), at2(w / 2, -gap), at2(-w / 2, -gap)];
+  path(c, polyD(box, true), { fill: WHITE, opacity: 0.85, stroke: color, width: 0.6 * s });
+  // Hebrew: the first part is the rightmost.
+  let right = w / 2 - pad;
+  parts.forEach((p, i) => {
+    const left = right - shaped[i].width;
+    for (const piece of shaped[i].parts) {
+      if (!piece.text.trim()) continue;
+      const v = at2(left + piece.dx, -gap - h * 0.28);
+      const pos = viewportToPdf(c.g, v);
+      c.page.drawText(piece.text, { x: pos.x, y: pos.y, size: p.size * s, font: p.bold ? c.fonts.bold : c.fonts.regular, color: BLACK, rotate: degrees(c.pl.rotate - angle) });
+    }
+    right = left;
+  });
+}
+
 /** Boxed multi-line label centred on `at` (viewport space). */
 function label(c: Ctx, lines: { t: string; bold?: boolean }[], at: Point, color: RGB) {
   const fs = 8 * c.s;
@@ -286,8 +314,8 @@ function drawTakeoff(c: Ctx, ms: AreaMeasurement[], ppm: number | null) {
         path(c, `M${f(p.x - nx)} ${f(p.y - ny)}L${f(p.x + nx)} ${f(p.y + ny)}`, { stroke: col, width: 1.4 * s, round: true });
       }
       const l = ppm ? formatLength(polylineLengthMeters(m.points, ppm)) : 'לא מכויל';
-      const mid = polylineMidpoint(pts);
-      labels.push(() => label(c, [{ t: `${displayLabel(m)}: ${l}`, bold: false }], { x: mid.x, y: mid.y - 9 * s }, col));
+      const { at, angle } = lineLabelPlace(pts);
+      labels.push(() => lineLabel(c, [{ t: `${displayLabel(m)}:  `, size: 7 }, { t: l, bold: true, size: 9 }], at, angle, col));
     } else if (kind === 'count' && pts.length >= 1) {
       const r = BADGE_R * s;
       // Item number only in each circle; quantities are in the summary page.
