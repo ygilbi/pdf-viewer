@@ -6,7 +6,8 @@ import { isItem } from '../core/itemTable';
 import { useExportUi } from '../export/exportUi';
 import { formatPageRanges, parsePageRanges } from '../export/pageSelection';
 import { savePickerSupported, startExport, type ExportHandle } from '../export/runExport';
-import { DEFAULT_CSV_OPTIONS, DEFAULT_PDF_OPTIONS, NOTES_REPORT_OPTIONS, type CsvOptions, type ExportFormat } from '../export/types';
+import { DEFAULT_CSV_OPTIONS, NOTES_REPORT_OPTIONS, type CsvOptions, type ExportFormat } from '../export/types';
+import { saveAsPdfOptions } from '../export/saveAsName';
 import { baseName } from './ui/util';
 import { IconX } from './ui/icons';
 import { persistentMeasurements } from '../core/tempMeasurements';
@@ -23,13 +24,13 @@ const KIND_OPTIONS: { id: CsvOptions['kinds'][number]; label: string }[] = [
   { id: 'count', label: 'ספירות' },
 ];
 
-// PDF export: the content is fixed (drawings + measurements + markup + items table, DEFAULT_PDF_OPTIONS);
-// the window asks only which pages (owner, 2026-12-07).
+// PDF export: the drawing pages with everything marked on them. The items table pages are added only
+// when ticked, and every opening of the window starts again from "רק PDF" (owner, 2026-12-24).
 
 type Dest = ExportFormat | 'aloo' | 'project' | 'notes';
 
 const DESTS: { id: Dest; label: string; hint: string; icon: ReactNode }[] = [
-  { id: 'pdf', label: 'PDF', hint: 'שרטוט עם המדידות וטבלת פריטים', icon: <DestIcon kind="pdf" /> },
+  { id: 'pdf', label: 'PDF', hint: 'השרטוט עם כל העריכות והסימונים', icon: <DestIcon kind="pdf" /> },
   { id: 'xlsx', label: 'Excel', hint: 'טבלת פריטים לעריכה', icon: <DestIcon kind="xlsx" /> },
   { id: 'csv', label: 'CSV', hint: 'טבלה פשוטה לכל תוכנה', icon: <DestIcon kind="csv" /> },
   { id: 'notes', label: 'דוח הערות', hint: 'כל הערה עם תמונה מהשרטוט סביבה (PDF)', icon: <DestIcon kind="notes" /> },
@@ -204,7 +205,7 @@ function ExportDialogBody() {
     () => new Set(pagesWithData.length ? pagesWithData : [currentPage]),
   );
   const [rangeText, setRangeText] = useState<string | null>(null);
-  const pdfOpts = DEFAULT_PDF_OPTIONS;
+  const [withItems, setWithItems] = useState(false);
   const [csvOpts, setCsvOpts] = useState<CsvOptions>(DEFAULT_CSV_OPTIONS);
   const [fileName, setFileName] = useState(() =>
     docs.length > 1 ? 'ייצוא-כמויות' : `${baseName(docs[0]?.name ?? null)}-ייצוא`,
@@ -303,7 +304,7 @@ function ExportDialogBody() {
       {
         format,
         pages: [...selected],
-        pdf: isNotes ? NOTES_REPORT_OPTIONS : pdfOpts,
+        pdf: isNotes ? NOTES_REPORT_OPTIONS : saveAsPdfOptions(withItems && selectedItems > 0),
         csv: csvOpts,
         fileName: isNotes ? (fileName === 'ייצוא-כמויות' ? 'דוח-הערות' : fileName.replace(/-ייצוא$/, '') + '-דוח-הערות') : fileName,
         usePicker: usePicker && pickerOk,
@@ -573,7 +574,19 @@ function ExportDialogBody() {
                 <b className="text-slate-100">{notesOn(selected)} הערות</b> בדפים שנבחרו. לכל הערה כרטיס: המספר והקומה, הטקסט בגדול, ותמונה רחבה של השרטוט סביבה
                 (עם הסימונים). השורה הראשונה של ההערה מודגשת ככותרת, והשאר מופיע מתחתיה כפירוט.
               </div>
-            ) : format === 'pdf' ? null /* PDF: only the pages are chosen; the content is fixed (owner, 2026-12-07) */ : (
+            ) : format === 'pdf' ? (
+              <Section step={2} title="תוכן ה־PDF">
+                <Check checked={!withItems} testId="export-pdf-only" onChange={(v) => setWithItems(!v)}>
+                  רק PDF
+                  <span className="block text-[11px] text-slate-400">השרטוט עם כל העריכות, בלי דפים נוספים</span>
+                </Check>
+                <Check checked={withItems} testId="export-pdf-items" onChange={setWithItems}>
+                  להוסיף טבלת פריטים
+                  <span className="block text-[11px] text-slate-400">דפים נוספים בסוף הקובץ, עם הכמויות והמידות</span>
+                  {withItems && !selectedItems && noItemsHint}
+                </Check>
+              </Section>
+            ) : (
               <>
                 <Section step={2} title="תוכן ה־CSV">
                   {CSV_SECTIONS.map((o) => (
@@ -640,7 +653,7 @@ function ExportDialogBody() {
             )}
 
             {dest !== 'aloo' && (
-            <Section step={format === 'pdf' ? 2 : 3} title="שמירה">
+            <Section step={isProject || dest === 'notes' ? 2 : 3} title="שמירה">
               <label className="flex items-center gap-2 text-sm">
                 <span className="shrink-0 text-slate-400">שם:</span>
                 <input
