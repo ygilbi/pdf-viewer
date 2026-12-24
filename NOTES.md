@@ -95,7 +95,7 @@ Notes report: one card per note ("#1" tag + floor small, first line = bold headl
 | Page numbers shown anywhere count from 1 in each file; notes are numbered 1..n per file (page display order, then creation) with the same number on the pin, bubble, PDF, notes report, CSV and Excel (core/noteNumbers.ts, core/pageNames.ts) | user request 2026-12: numbers grew with every open tab. Global page numbers stay internal (stores, .apdf, targetPage) | user wants one running number across files |
 | The numeric `page` field sent to ALOO / the Gilboa app is still the global number (the location text has file + page) | receiving side not checked; open item | the receiving apps confirm a per-file number is fine |
 
-## Start here (new session) — state at 2026-12-24, desktop 0.5.9
+## Start here (new session) — state at 2026-12-24, desktop 0.5.10
 
 **Do not break**
 - Any code that adds, removes or reorders pages or files: marks, scales, floor names, links, page order and the previous version must all move along. Use `installFile` (src/replace/replaceFlow.ts) or follow src/replace/editPages.ts.
@@ -103,6 +103,7 @@ Notes report: one card per note ("#1" tag + floor small, first line = bold headl
 - `window.prompt` does nothing in the desktop app: use `askText()` (src/components/ui/AskText.tsx).
 - Opening a file normally leaves edit mode; code that swaps or adds files for the user wraps `addDocument` in `asReplacement` (or uses `openDoc`).
 - The top bar is full at about 1440 px: a new button with a label pushes "טבלת פריטים" off the screen.
+- A finished line shows its measure along its longest segment, never upside down (`lineLabelPlace`), the same on screen and in the PDF; an uncalibrated page says "לא מכויל". Areas still show no measure on the drawing, by the user's choice.
 - PDF export: the font has no bidi. A line mixing Hebrew, Latin and numbers can come out in the wrong order; draw such parts separately (see the header in notesReport.ts).
 
 **Desktop release** (only after the user approves)

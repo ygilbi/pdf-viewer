@@ -45,7 +45,7 @@ import {
   kindOf,
   polygonAreaM2,
   polylineLengthMeters,
-  polylineMidpoint,
+  lineLabelPlace,
   badgeFontScale,
   countBadge,
   displayLabel,
@@ -338,8 +338,8 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
           ));
 
         if (kind === 'length') {
-          const mid = polylineMidpoint(points);
-          const len = ppm ? formatLength(polylineLengthMeters(points, ppm)) : null;
+          const { at, angle } = lineLabelPlace(points);
+          const len = ppm ? formatLength(polylineLengthMeters(points, ppm)) : 'לא מכויל';
           return (
             <g key={m.id} data-measurement-id={m.id} data-kind="length" data-temp={m.temp ? 'true' : undefined}>
               <polyline
@@ -355,9 +355,17 @@ function MeasureOverlayImpl({ width, height, measurements, selectedId, calibrati
                 [points[0], points[points.length - 1]].map((p, i) => (
                   <circle key={i} cx={p.x} cy={p.y} fill={m.color} style={{ r: px(3) }} />
                 ))}
-              <text x={mid.x} y={mid.y} dy="-0.5em" textAnchor="middle" fill="#111827" style={labelStyle(12)}>
-                <tspan fontWeight={600}>{displayLabel(m)}</tspan>
-                {len && <tspan> · {len}</tspan>}
+              {/* Along the line and just above it, so the line never crosses the figure. */}
+              <text
+                transform={`translate(${at.x} ${at.y}) rotate(${angle})`}
+                dy="-0.45em"
+                textAnchor="middle"
+                fill="#111827"
+                style={labelStyle(15)}
+                data-testid="length-label"
+              >
+                <tspan style={{ fontSize: px(11) }}>{displayLabel(m)} · </tspan>
+                <tspan fontWeight={700}>{len}</tspan>
               </text>
               {handles}
             </g>

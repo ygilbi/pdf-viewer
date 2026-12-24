@@ -290,7 +290,7 @@ export function ScaleStatus() {
   );
 }
 
-/** Clean mode: the small window at the bottom — שטח ▾ · מרחק · מצב עריכה (calibrate: the "הדף לא מכויל" chip / C). */
+/** Clean mode: the small window at the bottom — שטח ▾ · מדידה קווית · מצב עריכה (calibrate: the "הדף לא מכויל" chip / C). */
 export function CleanDock({ compact }: { compact: boolean }) {
   const tool = useViewer((s) => s.tool);
   const setTool = useViewer((s) => s.setTool);
@@ -298,12 +298,12 @@ export function CleanDock({ compact }: { compact: boolean }) {
   return (
     <div className={dockCls} data-testid="mode-dock" data-mode="clean">
       <ScaleStatus />
-      <div role="toolbar" aria-label="מדידת שטח ומרחק" className="flex items-stretch justify-center gap-1">
+      <div role="toolbar" aria-label="מדידת שטח ומדידה קווית" className="flex items-stretch justify-center gap-1">
         <AreaSplit compact={compact} />
         {len && (
           <DockButton
             t={len}
-            label="מרחק"
+            label="מדידה קווית"
             active={tool === 'length'}
             compact={compact}
             testId="dock-length"
