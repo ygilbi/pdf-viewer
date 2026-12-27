@@ -7,7 +7,7 @@ import { useAuthUser } from '../auth/session';
 import { useViewer } from '../state/store';
 import { getDriveConfig } from './config';
 import { DriveError, driveErrorMessage, fetchDriveFile } from './driveFetch';
-import { clearDriveToken, getDriveToken, pickDrivePdfs } from './google';
+import { clearDriveToken, getDriveToken, needsFullPagePicker, openFullPagePicker, pickDrivePdfs, redeemPickedToken } from './google';
 
 export interface DriveProgress {
   /** 1-based index of the file being downloaded. */
@@ -40,6 +40,8 @@ export interface DriveOpenRequest {
   resourceKeys?: Record<string, string>;
   /** login_hint for Google's consent popup (Drive user id or email). */
   hint?: string | null;
+  /** Picked on Google's own page: the server holds their token (see redeemPickedToken). */
+  picked?: boolean;
 }
 
 export type DeliverFiles = (files: File[]) => void;
@@ -77,6 +79,7 @@ export async function openFromDrive(req: DriveOpenRequest, deliver: DeliverFiles
   if (!cfg) return fail(new DriveError('not_configured'), null);
   const hint = req.hint ?? useAuthUser.getState().user?.email ?? null;
 
+  if (req.picked) await redeemPickedToken(cfg.clientId);
   let token: string;
   try {
     token = await getDriveToken({ clientId: cfg.clientId, hint });
@@ -135,12 +138,13 @@ export async function openFromDrive(req: DriveOpenRequest, deliver: DeliverFiles
 
 /**
  * In-app "open from Google Drive": token (popup, inside the click) → Picker (PDFs, multi-select) → download.
- * Call directly from a click handler.
+ * Call directly from a click handler. Safari / iPhone: leaves for Google's full-page picker instead.
  */
 export async function pickFromDrive(deliver: DeliverFiles): Promise<void> {
   try {
     const cfg = await getDriveConfig();
     if (!cfg?.picker) throw new DriveError('not_configured');
+    if (needsFullPagePicker()) return openFullPagePicker();
     const token = await getDriveToken({ clientId: cfg.clientId, hint: useAuthUser.getState().user?.email ?? null });
     const docs = await pickDrivePdfs({ token, apiKey: cfg.picker.apiKey, appId: cfg.picker.appId });
     if (!docs.length) return;

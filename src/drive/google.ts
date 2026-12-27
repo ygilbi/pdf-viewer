@@ -2,6 +2,7 @@
  * Google Identity Services (OAuth token client) + Google Picker, loaded lazily on first use.
  * Scope drive.file (non-sensitive): access only to files the user opens with the app from Drive or picks in the Picker.
  */
+import { API_BASE } from '../auth/api';
 import { DriveError } from './driveFetch';
 
 export const GIS_SRC = 'https://accounts.google.com/gsi/client';
@@ -136,6 +137,35 @@ export async function getDriveToken(o: TokenOpts): Promise<string> {
     });
     client.requestAccessToken({ prompt: o.prompt ?? '', ...(o.hint ? { login_hint: o.hint } : {}) });
   });
+}
+
+// ---------------------------------------------------------------- full-page picker (Safari / iPhone)
+
+/**
+ * Safari (and every iPhone/iPad browser, all WebKit) hides Google's cookies from the embedded Picker, which then
+ * says "can't access your Google Account". There the picker opens as a full Google page instead.
+ */
+export function needsFullPagePicker(nav: { userAgent: string; platform?: string; maxTouchPoints?: number } = navigator): boolean {
+  const ua = nav.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua) || (nav.platform === 'MacIntel' && (nav.maxTouchPoints ?? 0) > 1)) return true;
+  return /Safari\//.test(ua) && !/Chrome|Chromium|CriOS|Edg|OPR|Android/.test(ua);
+}
+
+/** Leaves the page; Google returns to /drive/open?picked=1&state=… */
+export function openFullPagePicker(): void {
+  location.assign(`${API_BASE}auth/google/drive-start`);
+}
+
+/** Collect the token of the files just picked, so no Google popup is needed. Without one, getDriveToken asks as usual. */
+export async function redeemPickedToken(clientId: string, fetchImpl: typeof fetch = fetch): Promise<void> {
+  try {
+    const res = await fetchImpl(`${API_BASE}auth/google/drive-token`, { method: 'POST', credentials: 'same-origin' });
+    if (!res.ok) return;
+    const b = (await res.json()) as { token?: unknown; expiresIn?: unknown };
+    if (typeof b.token === 'string' && b.token) cached = { token: b.token, expiresAt: Date.now() + (Number(b.expiresIn) || 0) * 1000, clientId };
+  } catch {
+    /* getDriveToken asks Google */
+  }
 }
 
 // ---------------------------------------------------------------- picker
