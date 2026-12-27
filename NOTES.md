@@ -105,7 +105,7 @@ Notes report: one card per note ("#1" tag + floor small, first line = bold headl
 - The top bar is full at about 1440 px: a new button with a label pushes "טבלת פריטים" off the screen.
 - A finished line shows its measure along its longest segment, never upside down (`lineLabelPlace`), the same on screen and in the PDF; an uncalibrated page says "לא מכויל". Areas still show no measure on the drawing, by the user's choice.
 - PDF export: the font has no bidi. A line mixing Hebrew, Latin and numbers can come out in the wrong order; draw such parts separately (see the header in notesReport.ts).
-- /login code step: the six boxes are a drawing over ONE real field (`OtpBoxes.tsx`); six separate inputs would break the phone's code suggestion and paste. Motion ends on timers, never on animation events, so it cannot block a sign-in. The ✓ holds a correct code for about 1.7 s (`SUCCESS_MS`); none with reduced motion.
+- /login code step: the six boxes are a drawing over ONE real field (`OtpBoxes.tsx`); six separate inputs would break the phone's code suggestion and paste. Motion ends on timers, never on animation events, so it cannot block a sign-in. The ✓ holds a correct code for about 1.9 s (`SUCCESS_MS`); none with reduced motion (Windows: Settings > Accessibility > Visual effects > Animation effects off = no motion at all).
 
 **Desktop release** (only after the user approves)
 1. Bump `desktop/package.json`, add `desktop/release-notes/<version>.md` (Hebrew bullets), get both onto main.

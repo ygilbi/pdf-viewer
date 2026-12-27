@@ -5,15 +5,19 @@
  * Decoration only. Everything runs on a fixed layer, the code field is usable from the first frame, and every end
  * point is a timer (not an animation event), so a skipped or throttled animation can never hold up the sign-in.
  */
-const FLIGHT = 480;
-const STAGGER = 36;
+const FLIGHT = 960;
+const STAGGER = 70;
+/** Parts of FLIGHT: the dots glow in place, fly, then squash and go out. */
+const LEAVE = 0.14;
+const ARRIVE = 0.86;
 const SPRING_SOFT = 'cubic-bezier(.22,1,.36,1)';
 const DOTS = ['#FFEBA8', '#FFE07A', '#FFD24D', '#F7C531', '#F2B705', '#E0A800'];
 const CONFETTI = ['#FFE07A', '#F7C531', '#34d399', '#6ee7b7', '#EDEAE3'];
 
-/** From the server's "yes" until the ✓ is fully drawn: boxes 600, dot 230, tick .48 + .42 s. */
-const DRAW_AT = 830;
-export const SUCCESS_MS = DRAW_AT + 900;
+/** From the server's "yes" until the ✓ is fully drawn: boxes 700, dot 230, tick .52 + .46 s. */
+const MERGED_AT = 700;
+const DRAW_AT = MERGED_AT + 230;
+export const SUCCESS_MS = DRAW_AT + 1000;
 
 export interface Point {
   x: number;
@@ -60,21 +64,32 @@ export function flyDots(from: Point, boxes: HTMLElement[], onFirst: () => void):
     root.append(frame, dot);
 
     const p = (x: number, y: number, sx: number, sy: number) => `translate(${x - 5.5}px,${y - 5.5}px) scale(${sx},${sy})`;
+    // A curve sampled with an even ease in and out: the way is as visible as the landing.
+    const path = Array.from({ length: 17 }, (_, k) => {
+      const t = k / 16;
+      const u = t * t * (3 - 2 * t);
+      return {
+        transform: p(start.x + dx * u, start.y + dy * u - 4 * arc * u * (1 - u), 1.4 - 0.3 * u, 1.4 - 0.3 * u),
+        opacity: 1,
+        offset: LEAVE + (ARRIVE - LEAVE) * t,
+      };
+    });
     dot.animate(
       [
-        { transform: p(start.x, start.y, 1.2, 1.2), opacity: 1, offset: 0 },
-        { transform: p(start.x + dx * 0.5, start.y + dy * 0.5 - arc, 1.34, 0.8), opacity: 1, offset: 0.52 },
-        { transform: p(end.x, end.y, 1.06, 1.06), opacity: 1, offset: 0.86 },
-        { transform: p(end.x, end.y + 2.5, 1.5, 0.52), opacity: 1, offset: 0.93 },
+        { transform: p(start.x, start.y, 0.6, 0.6), opacity: 0, offset: 0 },
+        ...path,
+        { transform: p(end.x, end.y + 2.5, 1.5, 0.52), opacity: 1, offset: 0.92 },
         { transform: p(end.x, end.y, 0.3, 0.3), opacity: 0, offset: 1 },
       ],
-      { duration: FLIGHT, delay, easing: SPRING_SOFT, fill: 'both' },
+      { duration: FLIGHT, delay, fill: 'both' },
     );
-    at(delay + FLIGHT - 78, () => frame.classList.add('is-tracing'));
-    at(delay + FLIGHT + 110, () => (box.style.opacity = ''));
-    at(delay + FLIGHT + 300, () => frame.classList.add('is-gone'));
+    const landed = delay + FLIGHT * ARRIVE;
+    at(landed, () => frame.classList.add('is-tracing'));
+    at(landed + 380, () => (box.style.opacity = ''));
+    at(landed + 700, () => frame.classList.add('is-gone'));
   });
-  at(flightDelay(0, boxes.length) + FLIGHT + 110, onFirst);
+  const lastLanded = flightDelay(0, boxes.length) + FLIGHT * ARRIVE;
+  at(lastLanded + 380, onFirst);
   let finished = false;
   const finish = () => {
     if (finished) return;
@@ -84,13 +99,21 @@ export function flyDots(from: Point, boxes: HTMLElement[], onFirst: () => void):
     onFirst();
     root.remove();
   };
-  at(flightDelay(0, boxes.length) + FLIGHT + 620, finish);
-  // The boxes move under the fixed layer when the window does (rotation, on-screen keyboard).
-  window.addEventListener('resize', finish, { once: true });
-  window.addEventListener('scroll', finish, { once: true, capture: true });
+  at(lastLanded + 1020, finish);
+  // The on-screen keyboard and rotation move the boxes under the fixed layer: follow them, land at once if they changed size.
+  const first = boxes[0];
+  const was = first?.getBoundingClientRect();
+  const follow = () => {
+    if (!first || !was || finished) return;
+    const now = first.getBoundingClientRect();
+    if (Math.abs(now.width - was.width) > 0.5) return finish();
+    root.style.transform = `translate(${now.left - was.left}px,${now.top - was.top}px)`;
+  };
+  window.addEventListener('resize', follow);
+  window.addEventListener('scroll', follow, { capture: true });
   return () => {
-    window.removeEventListener('resize', finish);
-    window.removeEventListener('scroll', finish, { capture: true });
+    window.removeEventListener('resize', follow);
+    window.removeEventListener('scroll', follow, { capture: true });
     finish();
   };
 }
@@ -107,11 +130,11 @@ export function rollIntoCheck(row: HTMLElement, boxes: HTMLElement[], check: HTM
         { transform: 'none', opacity: 1 },
         { transform: `translateX(${cx - (r.left + r.width / 2)}px) rotate(${(i - mid) * 74}deg) scale(.14)`, opacity: 0 },
       ],
-      { duration: 560, delay: (mid - Math.abs(i - mid)) * 56, easing: 'cubic-bezier(.55,-.08,.25,1)', fill: 'forwards' },
+      { duration: 660, delay: (mid - Math.abs(i - mid)) * 56, easing: 'cubic-bezier(.55,-.08,.25,1)', fill: 'forwards' },
     );
   });
   const timers = [
-    window.setTimeout(() => check.classList.add('is-merged'), 600),
+    window.setTimeout(() => check.classList.add('is-merged'), MERGED_AT),
     window.setTimeout(() => check.classList.add('is-drawn'), DRAW_AT),
   ];
   return () => {
