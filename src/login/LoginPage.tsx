@@ -24,6 +24,8 @@
  * before startAuthentication / startRegistration.
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { OtpBoxes, celebrate } from './OtpBoxes';
+import { SUCCESS_MS, reducedMotion, type Point } from './otpMotion';
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import {
   HEALTH_URL,
@@ -545,6 +547,21 @@ function EmailCodeFlow({
   const emailRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const submitted = useRef<string | null>(null);
+  /** Motion only (OtpBoxes): the last code was wrong / was accepted, and where the dots start. */
+  const [wrong, setWrong] = useState(false);
+  const [won, setWon] = useState(false);
+  const dotsFrom = useRef<Point | null>(null);
+  const keeperRef = useRef<HTMLInputElement>(null);
+  const wonTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(wonTimer.current), []);
+
+  /** Open the code step; the dots fly out of the "send code" button. */
+  const openCode = () => {
+    const r = document.querySelector('[data-testid="send-code"]')?.getBoundingClientRect();
+    dotsFrom.current = r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+    setWrong(false);
+    setStep('code');
+  };
 
   const remaining = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
   useEffect(() => {
@@ -575,6 +592,9 @@ function EmailCodeFlow({
     setEmailError(undefined);
     setError(null);
     setNotice(null);
+    // iOS opens the keyboard only for a focus made inside the tap. The code field does not exist before the server
+    // answers, so on touch screens a hidden field takes the focus now and hands it over (effect on `step`).
+    if (step === 'email' && matchMedia('(pointer: coarse)').matches) keeperRef.current?.focus({ preventScroll: true });
     setSending(true);
     try {
       const r = await emailStart(addr);
@@ -584,7 +604,7 @@ function EmailCodeFlow({
         setCode('');
         submitted.current = null;
         setDead(false);
-        setStep('code');
+        openCode();
         startCooldown(RESEND_SECONDS);
         setNotice(resend ? 'נשלח קוד חדש. הקוד הקודם אינו תקף עוד.' : null);
         codeRef.current?.focus();
@@ -593,33 +613,41 @@ function EmailCodeFlow({
       if (r.code === 'too_soon') {
         // A code was mailed moments ago — it is still valid; wait before asking for another.
         saveLastEmail(addr);
-        setStep('code');
+        openCode();
         startCooldown(r.retryAfter ?? RESEND_SECONDS);
         setNotice(resend ? r.error : 'כבר שלחנו קוד לכתובת הזו לפני רגע — בדוק/י את תיבת הדואר.');
         return;
       }
       if (r.retryAfter) startCooldown(r.retryAfter);
       setError(fromApi(r, 'login'));
+      if (document.activeElement === keeperRef.current) emailRef.current?.focus();
     } finally {
       setSending(false);
     }
   };
 
   const verify = async (value: string) => {
-    if (value.length !== CODE_LENGTH || submitted.current === value || verifying) return;
+    if (value.length !== CODE_LENGTH || submitted.current === value || verifying || won) return;
     submitted.current = value;
     setError(null);
     setNotice(null);
+    setWrong(false);
     setVerifying(true);
     try {
       const r = await emailVerify(normalizeEmail(email), value);
       if (r.ok) {
         saveLastEmail(normalizeEmail(email));
-        onSuccess(r.user);
+        if (reducedMotion()) return onSuccess(r.user);
+        setWon(true);
+        wonTimer.current = window.setTimeout(() => {
+          celebrate(codeRef.current);
+          onSuccess(r.user);
+        }, SUCCESS_MS);
         return;
       }
       const e = fromEmailVerify(r);
       setError(e);
+      setWrong(true);
       setCode('');
       submitted.current = null;
       if (e.resend) {
@@ -641,14 +669,21 @@ function EmailCodeFlow({
   }, []);
 
   const onCode = (raw: string) => {
+    if (verifying || won) return; // the code being checked stays on screen
+    setWrong(false);
     const v = normalizeCode(raw);
     setCode(v);
     if (v.length === CODE_LENGTH) void verify(v);
   };
 
+  const keeper = <input key="keeper" ref={keeperRef} type="text" inputMode="numeric" autoComplete="off" tabIndex={-1} aria-label="שולח קוד" className="pointer-events-none absolute h-px w-px opacity-0" style={{ fontSize: 16 }} data-testid="keyboard-keeper" />;
+
   if (step === 'email')
     return (
+      <>
+      {keeper}
       <form
+        key="email"
         noValidate
         className="flex flex-col gap-3"
         data-testid="email-form"
@@ -679,21 +714,26 @@ function EmailCodeFlow({
           חזרה לאפשרויות הכניסה
         </LinkButton>
       </form>
+      </>
     );
 
   return (
+    <>
+    {keeper}
     <form
+      key="code"
       noValidate
       className="flex flex-col gap-3"
       data-testid="code-form"
+      data-otp-won={won || undefined}
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
         void verify(code);
       }}
     >
-      <p className="text-center text-sm leading-relaxed text-slate-300" data-testid="code-sent">
+      <p className="otp-soft text-center text-sm leading-relaxed text-slate-300" data-testid="code-sent">
         שלחנו קוד בן {CODE_LENGTH} ספרות אל{' '}
-        <bdi dir="ltr" className="font-semibold text-slate-100">
+        <bdi dir="ltr" className="font-semibold text-slate-100 [overflow-wrap:anywhere]">
           {normalizeEmail(email)}
         </bdi>
         <br />
@@ -702,29 +742,7 @@ function EmailCodeFlow({
       <label className="sr-only" htmlFor="otp">
         קוד חד-פעמי
       </label>
-      <input
-        ref={codeRef}
-        id="otp"
-        name="one-time-code"
-        type="text"
-        dir="ltr"
-        inputMode="numeric"
-        pattern="[0-9]*"
-        autoComplete="one-time-code"
-        enterKeyHint="done"
-        maxLength={CODE_LENGTH * 3}
-        placeholder={'•'.repeat(CODE_LENGTH)}
-        value={code}
-        disabled={dead}
-        onChange={(e) => onCode(e.target.value)}
-        onPaste={(e) => {
-          e.preventDefault();
-          onCode(e.clipboardData.getData('text'));
-        }}
-        aria-describedby="code-help"
-        data-testid="code-input"
-        className="w-full rounded-xl border border-slate-600 bg-slate-800/80 px-3 py-3 text-center font-mono text-3xl tracking-[0.5em] text-slate-50 outline-none transition placeholder:text-slate-600 focus:border-sky-400 disabled:opacity-50"
-      />
+      <OtpBoxes inputRef={codeRef} code={code} onCode={onCode} disabled={dead} invalid={wrong} won={won} from={dotsFrom.current} />
       <span id="code-help" className="sr-only">
         הקלד/י או הדבק/י את הקוד — הבדיקה מתבצעת אוטומטית
       </span>
@@ -734,11 +752,11 @@ function EmailCodeFlow({
         </Note>
       )}
       {!dead && (
-        <AuthButton type="submit" testId="verify-code" busy={verifying} disabled={code.length !== CODE_LENGTH}>
-          {verifying ? 'בודק…' : 'כניסה'}
+        <AuthButton type="submit" testId="verify-code" busy={verifying} disabled={won || code.length !== CODE_LENGTH}>
+          {verifying ? 'בודק…' : won ? 'הקוד אומת' : 'כניסה'}
         </AuthButton>
       )}
-      <div className="flex items-center justify-between gap-2 text-sm">
+      <div className="otp-soft flex items-center justify-between gap-2 text-sm" inert={won}>
         <button
           type="button"
           onClick={() => void send(true)}
@@ -747,7 +765,7 @@ function EmailCodeFlow({
           className={
             dead
               ? 'flex-1 rounded-lg bg-sky-500 px-4 py-2.5 font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-60'
-              : 'rounded px-2 py-1 text-sky-300 underline underline-offset-4 hover:text-sky-200 disabled:cursor-default disabled:text-slate-500 disabled:no-underline'
+              : 'min-h-11 rounded px-2 py-1 tabular-nums text-sky-300 underline underline-offset-4 hover:text-sky-200 disabled:cursor-default disabled:text-slate-500 disabled:no-underline'
           }
         >
           {sending ? 'שולח…' : remaining > 0 ? `שלח שוב בעוד ${formatCountdown(remaining)}` : dead ? 'שלח קוד חדש' : 'שלח שוב'}
@@ -765,6 +783,7 @@ function EmailCodeFlow({
         </LinkButton>
       </div>
     </form>
+    </>
   );
 }
 
@@ -775,7 +794,7 @@ function LinkButton({ onClick, testId, disabled, children }: { onClick(): void; 
       onClick={onClick}
       disabled={disabled}
       data-testid={testId}
-      className="self-center rounded px-2 py-1 text-sm text-slate-400 underline decoration-slate-600 underline-offset-4 hover:text-slate-200 focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-400"
+      className="min-h-11 self-center rounded px-2 py-1 text-sm text-slate-400 underline decoration-slate-600 underline-offset-4 hover:text-slate-200 focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-400"
     >
       {children}
     </button>
