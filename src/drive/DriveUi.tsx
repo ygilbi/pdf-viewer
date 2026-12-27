@@ -33,12 +33,18 @@ export function useDriveLaunch(deliver: DeliverFiles): void {
     if (launchHandled || !driveSupported() || !isDriveOpenPath(location.pathname)) return;
     launchHandled = true; // StrictMode runs effects twice
     const clearUrl = () => history.replaceState(history.state, '', `${import.meta.env.BASE_URL}`);
+    const params = new URLSearchParams(location.search);
+    if (params.has('pick_error')) {
+      clearUrl();
+      useDrive.setState({ status: 'error', message: 'הבחירה ב-Google לא הושלמה. סגרו ונסו שוב.', progress: null, retry: null });
+      return;
+    }
     const launch = parseDriveState(location.search);
     if (!launch || launch.action === 'create') {
       clearUrl(); // "New → Advanced PDF" (nothing to create) or a malformed state: just the app
       return;
     }
-    void openFromDrive({ ids: launch.ids, resourceKeys: launch.resourceKeys, hint: launch.userId }, (f) => ref.current(f), clearUrl);
+    void openFromDrive({ ids: launch.ids, resourceKeys: launch.resourceKeys, hint: launch.userId, picked: params.has('picked') }, (f) => ref.current(f), clearUrl);
   }, []);
 }
 

@@ -28,6 +28,8 @@ import * as authProviders from './_routes/auth/providers.js';
 import * as inviteStatus from './_routes/auth/invite-status.js';
 import * as googleStart from './_routes/auth/google/start.js';
 import * as googleCallback from './_routes/auth/google/callback.js';
+import * as googleDriveStart from './_routes/auth/google/drive-start.js';
+import * as googleDriveToken from './_routes/auth/google/drive-token.js';
 import * as diagReport from './_routes/diag/report.js';
 import * as desktopUpdate from './_routes/desktop/update.js';
 
@@ -58,6 +60,8 @@ export const ROUTES: Record<string, RouteModule> = {
   'auth/invite-status': inviteStatus,
   'auth/google/start': googleStart,
   'auth/google/callback': googleCallback,
+  'auth/google/drive-start': googleDriveStart,
+  'auth/google/drive-token': googleDriveToken,
   'diag/report': diagReport,
   'desktop/update': desktopUpdate,
 };

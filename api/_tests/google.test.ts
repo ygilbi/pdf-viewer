@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateKeyPairSync, sign as cryptoSign, type KeyObject } from 'node:crypto';
 import { GET as googleStart, googleStartLimiter } from '../_routes/auth/google/start.js';
 import { GET as googleCallback, googleCallbackLimiter } from '../_routes/auth/google/callback.js';
+import { GET as driveStart, driveStartLimiter } from '../_routes/auth/google/drive-start.js';
+import { POST as driveToken } from '../_routes/auth/google/drive-token.js';
 import { GET as providers } from '../_routes/auth/providers.js';
 import { GET as inviteStatus } from '../_routes/auth/invite-status.js';
 import { GET as me } from '../_routes/auth/me.js';
@@ -36,6 +38,7 @@ let signingKey: KeyObject;
 let tokenStatus: number;
 let tokenRequests: URLSearchParams[];
 let jwksFetches: number;
+let grantedScope: string | undefined;
 
 const nowS = () => Math.floor(Date.now() / 1000);
 const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
@@ -79,7 +82,7 @@ function mockGoogle() {
           nonce: lastNonce,
           ...claims,
         };
-        return new Response(JSON.stringify({ access_token: 'at', id_token: idToken(c), token_type: 'Bearer', expires_in: 3599 }), {
+        return new Response(JSON.stringify({ access_token: 'at', scope: grantedScope, id_token: idToken(c), token_type: 'Bearer', expires_in: 3599 }), {
           headers: { 'content-type': 'application/json' },
         });
       }
@@ -101,6 +104,8 @@ beforeEach(() => {
   tokenStatus = 200;
   tokenRequests = [];
   jwksFetches = 0;
+  grantedScope = undefined;
+  driveStartLimiter.reset();
   lastNonce = '';
   resetGoogleJwksCache();
   googleStartLimiter.reset();
@@ -436,6 +441,74 @@ describe('GET /api/auth/google/callback', () => {
       const res = await googleCallback(get('/api/auth/google/callback?code=x&state=y'));
       expect(loc(res)).toBe('/login?google=error&reason=google_disabled');
     });
+  });
+});
+
+describe('full-page Drive picker (Safari / iPhone)', () => {
+  const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+  async function pick(params: Record<string, string>, tamper?: (jar: CookieJar) => void) {
+    await store.putUser(user('active'));
+    const { jar } = await signIn();
+    const start = await driveStart(get('/api/auth/google/drive-start', jar));
+    jar.absorb(start);
+    const auth = new URL(loc(start)!);
+    tamper?.(jar);
+    grantedScope ??= SCOPE;
+    const res = await googleCallback(get(`/api/auth/google/callback?${new URLSearchParams({ state: auth.searchParams.get('state')!, ...params })}`, jar));
+    jar.absorb(res);
+    return { auth, res, jar };
+  }
+
+  it('asks Google for the picker with drive.file only, PDFs, on the registered redirect URI', async () => {
+    const { auth } = await pick({ code: 'c', picked_file_ids: 'a' });
+    expect(auth.origin + auth.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
+    expect(Object.fromEntries(auth.searchParams)).toMatchObject({
+      scope: SCOPE,
+      redirect_uri: `${ORIGIN}/api/auth/google/callback`,
+      response_type: 'code',
+      prompt: 'consent',
+      trigger_onepick: 'true',
+      allow_multiple: 'true',
+      mimetypes: 'application/pdf',
+      login_hint: EMAIL,
+    });
+  });
+
+  it('returns the picked files to the app and hands the token over once, never in the URL', async () => {
+    const { res, jar } = await pick({ code: 'c', picked_file_ids: 'id_1,id-2,../x,id_1' });
+    const to = new URL(loc(res)!, ORIGIN);
+    expect(to.pathname).toBe('/drive/open');
+    expect(JSON.parse(to.searchParams.get('state')!)).toEqual({ action: 'open', ids: ['id_1', 'id-2'] });
+    expect(loc(res)).not.toContain('at.');
+    expect(res.headers.get('set-cookie')).toMatch(/pv_gdrive=[^;]+; Path=\/api\/auth\/google; Max-Age=300; HttpOnly; SameSite=Lax/);
+    const first = await driveToken(jsonPost('/api/auth/google/drive-token', {}, jar));
+    jar.absorb(first);
+    expect(await first.json()).toEqual({ ok: true, token: 'at', expiresIn: 3599 });
+    expect((await driveToken(jsonPost('/api/auth/google/drive-token', {}, jar))).status).toBe(404);
+  });
+
+  it('cancelling or picking nothing goes back to the app', async () => {
+    expect(loc((await pick({ error: 'access_denied' })).res)).toBe('/');
+    expect(loc((await pick({ code: 'c' })).res)).toBe('/');
+  });
+
+  it('refuses another browser, a missing grant and a failed exchange', async () => {
+    const failed = '/drive/open?pick_error=1';
+    expect(loc((await pick({ code: 'c', picked_file_ids: 'a' }, (jar) => jar.cookies.delete('pv_gstate'))).res)).toBe(failed);
+    grantedScope = 'openid';
+    expect(loc((await pick({ code: 'c', picked_file_ids: 'a' })).res)).toBe(failed);
+    grantedScope = SCOPE;
+    const { jar } = await pick({ error: 'access_denied' });
+    const start = await driveStart(get('/api/auth/google/drive-start', jar));
+    jar.absorb(start);
+    tokenStatus = 400;
+    const state = new URL(loc(start)!).searchParams.get('state')!;
+    expect(loc(await googleCallback(get(`/api/auth/google/callback?${new URLSearchParams({ state, code: 'c', picked_file_ids: 'a' })}`, jar)))).toBe(failed);
+  });
+
+  it('is for signed-in users', async () => {
+    expect(loc(await driveStart(get('/api/auth/google/drive-start')))).toBe('/login');
+    expect((await driveToken(jsonPost('/api/auth/google/drive-token', {}))).status).toBe(401);
   });
 });
 

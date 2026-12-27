@@ -44,14 +44,16 @@ export interface GoogleState {
   t: 'gstate';
   nonce: string;
   next: string;
+  /** Set by drive-start: the callback returns picked Drive files instead of signing in. */
+  drive?: true;
   iat: number;
   exp: number;
 }
 
 const stateSig = (body: string, secret: string): Buffer => createHmac('sha256', secret).update(`gstate.${body}`).digest();
 
-export function signState(nonce: string, next: string, secret: string, now: number): string {
-  const payload: GoogleState = { t: 'gstate', nonce, next, iat: now, exp: now + GSTATE_TTL_SECONDS };
+export function signState(nonce: string, next: string, secret: string, now: number, drive = false): string {
+  const payload: GoogleState = { t: 'gstate', nonce, next, ...(drive ? { drive: true as const } : {}), iat: now, exp: now + GSTATE_TTL_SECONDS };
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   return `${body}.${stateSig(body, secret).toString('base64url')}`;
 }
@@ -70,7 +72,7 @@ export function verifyState(token: string | null, secret: string, now: number): 
     const p = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')) as Partial<GoogleState>;
     if (p.t !== 'gstate' || typeof p.nonce !== 'string' || typeof p.exp !== 'number') return invalid;
     if (p.exp <= now) return { ok: false, reason: 'state_expired' };
-    return { ok: true, state: { t: 'gstate', nonce: p.nonce, next: safeNext(p.next) ?? '/', iat: Number(p.iat) || 0, exp: p.exp } };
+    return { ok: true, state: { t: 'gstate', nonce: p.nonce, next: safeNext(p.next) ?? '/', ...(p.drive === true ? { drive: true as const } : {}), iat: Number(p.iat) || 0, exp: p.exp } };
   } catch {
     return invalid;
   }
@@ -96,6 +98,49 @@ export function authorizationUrl(google: GoogleConfig, base: string, state: stri
   return `${GOOGLE_AUTH_URL}?${q}`;
 }
 
+// ---------------------------------------------------------------- Drive picker (full page)
+
+export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+/** HttpOnly "<expiry>.<access token>", from the callback until the page collects it (drive-token). */
+export const DRIVE_TOKEN_COOKIE = 'pv_gdrive';
+const DRIVE_TOKEN_COOKIE_SECONDS = 5 * 60;
+/** Same limit as the client (MAX_DRIVE_FILES in src/drive/driveState.ts). */
+const MAX_PICKED = 20;
+
+/** Google requires prompt=consent + trigger_onepick, and drive.file as the only scope. */
+export function drivePickerUrl(google: GoogleConfig, base: string, state: string, loginHint: string): string {
+  const q = new URLSearchParams({
+    client_id: google.clientId,
+    redirect_uri: redirectUri(base),
+    response_type: 'code',
+    scope: DRIVE_SCOPE,
+    state,
+    prompt: 'consent',
+    trigger_onepick: 'true',
+    allow_multiple: 'true',
+    mimetypes: 'application/pdf',
+    login_hint: loginHint,
+  });
+  return `${GOOGLE_AUTH_URL}?${q}`;
+}
+
+export function pickedIds(raw: string | null): string[] {
+  return [...new Set((raw ?? '').split(',').map((s) => s.trim()).filter((s) => /^[\w-]{1,200}$/.test(s)))].slice(0, MAX_PICKED);
+}
+
+export function driveTokenCookie(req: Request, token: string, expiresAt: number): string {
+  return serializeCookie(DRIVE_TOKEN_COOKIE, `${expiresAt}.${token}`, { maxAge: DRIVE_TOKEN_COOKIE_SECONDS, path: GSTATE_COOKIE_PATH, secure: cookieSecure(req) });
+}
+
+export function clearDriveTokenCookie(req: Request): string {
+  return serializeCookie(DRIVE_TOKEN_COOKIE, '', { maxAge: 0, path: GSTATE_COOKIE_PATH, secure: cookieSecure(req) });
+}
+
+/** Back to the app, which shows a "could not open from Google Drive" card. */
+export function driveErrorRedirect(req: Request): Response {
+  return redirect('/drive/open?pick_error=1', [clearStateCookie(req)]);
+}
+
 // ---------------------------------------------------------------- token exchange
 
 export class GoogleAuthError extends Error {
@@ -105,8 +150,16 @@ export class GoogleAuthError extends Error {
   }
 }
 
-/** Exchange the authorization code for tokens; returns the raw id_token. Throws GoogleAuthError('exchange_failed'). */
-export async function exchangeCode(google: GoogleConfig, base: string, code: string): Promise<string> {
+interface TokenBody {
+  id_token?: unknown;
+  access_token?: unknown;
+  expires_in?: unknown;
+  scope?: unknown;
+  error?: unknown;
+}
+
+/** Exchange the authorization code for tokens. Throws GoogleAuthError('exchange_failed'). */
+async function exchange(google: GoogleConfig, base: string, code: string, need: 'id_token' | 'access_token'): Promise<TokenBody> {
   let res: Response;
   try {
     res = await fetch(GOOGLE_TOKEN_URL, {
@@ -125,18 +178,30 @@ export async function exchangeCode(google: GoogleConfig, base: string, code: str
     console.error('[access] google token exchange network error:', (err as Error)?.message);
     throw new GoogleAuthError('exchange_failed');
   }
-  let body: { id_token?: unknown; error?: unknown };
+  let body: TokenBody;
   try {
     body = (await res.json()) as typeof body;
   } catch {
     body = {};
   }
-  if (!res.ok || typeof body.id_token !== 'string') {
+  if (!res.ok || typeof body[need] !== 'string') {
     // Google's error code only (e.g. invalid_grant, invalid_client); never the response body otherwise.
     console.error(`[access] google token exchange failed: HTTP ${res.status} ${typeof body.error === 'string' ? body.error : ''}`);
     throw new GoogleAuthError('exchange_failed');
   }
-  return body.id_token;
+  return body;
+}
+
+/** Sign-in: the raw id_token. */
+export async function exchangeCode(google: GoogleConfig, base: string, code: string): Promise<string> {
+  return (await exchange(google, base, code, 'id_token')).id_token as string;
+}
+
+/** Drive picker: the access token, or null when the user did not grant drive.file. */
+export async function exchangeDriveCode(google: GoogleConfig, base: string, code: string): Promise<{ token: string; expiresIn: number } | null> {
+  const body = await exchange(google, base, code, 'access_token');
+  if (typeof body.scope === 'string' && !body.scope.split(' ').includes(DRIVE_SCOPE)) return null;
+  return { token: body.access_token as string, expiresIn: Number(body.expires_in) || 3600 };
 }
 
 // ---------------------------------------------------------------- JWKS + ID token verification
