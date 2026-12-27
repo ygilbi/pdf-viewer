@@ -17,17 +17,22 @@ Outputs (public/icons/):
   file-pdf-{32,48,256,512}.png, file-pdf.ico
                                       graphite page + tape-yellow badge with a graphite "P"
                                       (manifest file_handlers icons / Windows .pdf file-type icon)
+  drive-{16,32,48,96,128,256}.png     the P file icon, uploaded by hand to the Google consoles
+                                      (docs/google-drive-setup.md)
   logo-mark-white.png / @2x           white line-art mark only (no "PDF" caption, no tagline),
                                       for the dark start / login / download pages
+Also docs/assets/google-drive/banner-220x140.png, the Marketplace card banner.
 """
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "scripts" / "assets" / "logo-source.jpg"
 OUT = ROOT / "public" / "icons"
+DRIVE_BANNER = ROOT / "docs" / "assets" / "google-drive" / "banner-220x140.png"
+BANNER_FONT = ROOT / "src" / "export" / "fonts" / "Alef-Bold.ttf"
 
 INK = (17, 17, 17)
 SS = 4                        # supersampling for shapes
@@ -262,6 +267,18 @@ def file_icon(size: int) -> Image.Image:
     return img.resize((size, size), Image.LANCZOS, reducing_gap=3.0)
 
 
+def drive_banner() -> Image.Image:
+    """Marketplace card banner, 220x140: the P icon over the app name on graphite."""
+    k = 4
+    im = Image.new("RGBA", (220 * k, 140 * k), APP_TILE + (255,))
+    mark = file_icon(84 * k)
+    mark = mark.crop(mark.getbbox())
+    im.alpha_composite(mark, ((im.width - mark.width) // 2, 16 * k))
+    ImageDraw.Draw(im).text((im.width // 2, 114 * k), "Advanced PDF", anchor="mm", fill=(241, 245, 249),
+                            font=ImageFont.truetype(str(BANNER_FONT), 19 * k))
+    return im.convert("RGB").resize((220, 140), Image.LANCZOS)
+
+
 def _largest_component(mask: np.ndarray) -> np.ndarray:
     """Boolean mask of the largest 8-connected component (pure numpy/BFS, no scipy)."""
     from collections import deque
@@ -330,6 +347,9 @@ def main() -> None:
 
     for s in (32, 48, 256, 512):
         file_icon(s).save(OUT / f"file-pdf-{s}.png", optimize=True)
+    for s in (16, 32, 48, 96, 128, 256):
+        file_icon(s).save(OUT / f"drive-{s}.png", optimize=True)
+    drive_banner().save(DRIVE_BANNER, optimize=True)
     # Windows .pdf file-type icon (installer DefaultIcon): every size drawn natively, not scaled.
     ico_sizes = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
     frames = [file_icon(s) for s in ico_sizes]
