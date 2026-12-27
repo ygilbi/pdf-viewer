@@ -91,7 +91,7 @@ export function OtpBoxes({
         const digit = code[i];
         const gone = !digit ? shown.prev[i] : undefined;
         return (
-          <span key={i} aria-hidden="true" className="otp-box" data-filled={digit ? '' : undefined} style={{ animationDelay: `${430 + i * 40}ms` }}>
+          <span key={i} aria-hidden="true" className="otp-box" data-filled={digit ? '' : undefined} style={{ animationDelay: `${1500 + i * 55}ms` }}>
             {digit && (
               <span key={`in-${digit}`} className="otp-digit" style={{ animationDelay: `${Math.max(0, i - kept) * 58}ms` }}>
                 {digit}

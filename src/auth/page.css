@@ -88,9 +88,9 @@ body:has(.login-page), body:has(.login-page) #root { height: auto; min-height: 1
 .otp-box[data-filled] { border-color: theme('colors.sky.600'); }
 .otp-row[data-selected] .otp-box[data-filled] { background: theme('colors.sky.800'); }
 .otp-row[data-invalid] .otp-box { border-color: theme('colors.red.400'); }
-.otp-row[data-invalid] { animation: otp-shake .42s cubic-bezier(.36,.07,.19,.97); }
+.otp-row[data-invalid] { animation: otp-shake .52s cubic-bezier(.36,.07,.19,.97); }
 .otp-row[data-disabled] { opacity: .5; }
-.otp-digit { grid-area: 1 / 1; animation: otp-pop .29s cubic-bezier(.34,1.56,.64,1) backwards; }
+.otp-digit { grid-area: 1 / 1; animation: otp-pop .36s cubic-bezier(.34,1.56,.64,1) backwards; }
 .otp-digit.is-out { animation: otp-out .24s ease-out forwards; }
 .otp-ring {
   position: absolute; top: 0; left: 0; z-index: 1; height: 100%; width: calc((100% - 5 * var(--otp-gap)) / 6); pointer-events: none;
@@ -112,7 +112,7 @@ body:has(.login-page), body:has(.login-page) #root { height: auto; min-height: 1
 .otp-check-ring { stroke-width: 3.5; }
 .otp-check-tick { stroke-width: 5; opacity: 0; } /* round caps show as a stray dot before the line starts */
 .otp-check.is-drawn .otp-check-ring { stroke-dashoffset: 0; transition: stroke-dashoffset .58s cubic-bezier(.65,0,.35,1) .06s; }
-.otp-check.is-drawn .otp-check-tick { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset .42s cubic-bezier(.65,0,.35,1) .48s, opacity .01s linear .5s; }
+.otp-check.is-drawn .otp-check-tick { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset .46s cubic-bezier(.65,0,.35,1) .52s, opacity .01s linear .54s; }
 
 /* The lines around the boxes: rise in when the step opens, step back when the code is accepted. */
 .otp-soft { animation: otp-rise .62s cubic-bezier(.22,1,.36,1) backwards; transition: opacity .45s ease; }
@@ -123,7 +123,7 @@ body:has(.login-page), body:has(.login-page) #root { height: auto; min-height: 1
 .otp-layer > * { position: absolute; }
 .otp-dot { left: 0; top: 0; width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 16px 3px rgb(247 197 49 / .7); will-change: transform, opacity; }
 .otp-frame svg { display: block; overflow: visible; }
-.otp-frame rect { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; filter: drop-shadow(0 0 7px rgb(247 197 49 / .7)); transition: stroke-dashoffset .46s cubic-bezier(.65,0,.35,1); }
+.otp-frame rect { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; filter: drop-shadow(0 0 7px rgb(247 197 49 / .7)); transition: stroke-dashoffset .62s cubic-bezier(.65,0,.35,1); }
 .otp-frame.is-tracing rect { stroke-dashoffset: 0; opacity: 1; }
 .otp-frame.is-gone { opacity: 0; transition: opacity .3s ease; }
 .otp-flash { width: 170px; height: 170px; border-radius: 50%; background: radial-gradient(closest-side, rgb(52 211 153 / .4), transparent); }

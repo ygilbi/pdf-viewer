@@ -28,7 +28,7 @@ describe('OtpBoxes', () => {
 
 describe('otpMotion', () => {
   it('starts the wave at the right-hand box', () => {
-    expect([0, 1, 2, 3, 4, 5].map((i) => flightDelay(i, 6))).toEqual([180, 144, 108, 72, 36, 0]);
+    expect([0, 1, 2, 3, 4, 5].map((i) => flightDelay(i, 6))).toEqual([350, 280, 210, 140, 70, 0]);
   });
   it('holds a successful sign-in for less than two seconds', () => {
     expect(SUCCESS_MS).toBeLessThan(2000);
