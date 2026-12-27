@@ -10,6 +10,7 @@
 //   unknown / 'pending' / 'revoked' → access request exactly like POST /api/auth/request (owner gets the
 //                approve/deny email, unless the user is already 'pending' with a request in the last 24 h)
 //                → 302 /login?google=pending&email=<email>
+//   state.drive → the full-page Drive picker (drive-start): no sign-in; 302 /drive/open with the picked files
 //   errors     → 302 /login?google=error&reason=<code> (see GoogleErrorReason in api/_lib/google.ts)
 import { sessionCookie } from '../../../_lib/auth.js';
 import { AccessRequestError, submitAccessRequest } from '../../../_lib/access-request.js';
@@ -19,8 +20,12 @@ import {
   GSTATE_COOKIE,
   GoogleAuthError,
   clearStateCookie,
+  driveErrorRedirect,
+  driveTokenCookie,
   exchangeCode,
+  exchangeDriveCode,
   googleErrorRedirect,
+  pickedIds,
   redirect,
   sameString,
   verifyIdToken,
@@ -45,10 +50,12 @@ export async function GET(req: Request): Promise<Response> {
   const params = new URL(req.url).searchParams;
   const now = nowSeconds();
 
+  const checked = verifyState(params.get('state'), config.signingSecret, now);
+  if (checked.ok && checked.state.drive) return drivePicked(req, config, checked.state.nonce, params, now);
+
   const googleError = params.get('error');
   if (googleError) return googleErrorRedirect(req, googleError === 'access_denied' ? 'access_denied' : 'google_error');
 
-  const checked = verifyState(params.get('state'), config.signingSecret, now);
   if (!checked.ok) return googleErrorRedirect(req, checked.reason);
   const state = checked.state;
   const cookieNonce = readCookie(req.headers.get('cookie'), GSTATE_COOKIE);
@@ -133,4 +140,25 @@ export async function GET(req: Request): Promise<Response> {
     return googleErrorRedirect(req, err.code);
   }
   return redirect(`/login?google=pending&email=${encodeURIComponent(id.email)}`, [clearStateCookie(req)]);
+}
+
+/** Return from Google's Drive picker: the files go to the app's normal Drive launch, the token to a one-time cookie. */
+async function drivePicked(req: Request, config: Config, nonce: string, params: URLSearchParams, now: number): Promise<Response> {
+  const cookieNonce = readCookie(req.headers.get('cookie'), GSTATE_COOKIE);
+  if (!cookieNonce || !sameString(cookieNonce, nonce)) return driveErrorRedirect(req);
+  const googleError = params.get('error');
+  if (googleError) return googleError === 'access_denied' ? redirect('/', [clearStateCookie(req)]) : driveErrorRedirect(req);
+  const ids = pickedIds(params.get('picked_file_ids'));
+  if (!ids.length) return redirect('/', [clearStateCookie(req)]);
+  const code = params.get('code');
+  if (!code || code.length > 2048) return driveErrorRedirect(req);
+  try {
+    const grant = await exchangeDriveCode(config.google!, appBaseUrl(req, config), code);
+    if (!grant) return driveErrorRedirect(req);
+    const state = encodeURIComponent(JSON.stringify({ action: 'open', ids }));
+    return redirect(`/drive/open?picked=1&state=${state}`, [clearStateCookie(req), driveTokenCookie(req, grant.token, now + grant.expiresIn)]);
+  } catch (err) {
+    if (err instanceof GoogleAuthError) return driveErrorRedirect(req);
+    throw err;
+  }
 }

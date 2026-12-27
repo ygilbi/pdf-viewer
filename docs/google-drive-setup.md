@@ -160,4 +160,5 @@ APIs & Services ← **Google Workspace Marketplace SDK** ← **Manage** ← **Ap
 - `vercel.json`: rewrite `/drive/open` ← `/index.html` (השאילתה נשמרת). `middleware.ts` מגן על `/drive/open` כמו על כל דף אפליקציה, וה-`next` שומר את `?state=…` (עד 2048 תווים).
 - `GET /api/auth/providers` מחזיר `googleClientId` (כשהכניסה עם Google מוגדרת) ו-`googlePickerApiKey` + `googleAppId` (כש-`GOOGLE_API_KEY` ו-`GOOGLE_PROJECT_NUMBER` מוגדרים) — ערכים ציבוריים בלבד.
 - אסימון ה-Drive נשמר בזיכרון הדף בלבד (לא ב-localStorage ולא בשרת), ותקף כשעה.
+- iPhone / iPad / Safari: Safari חוסם את העוגיות של Google בתוך ה-Picker המוטמע, ולכן הבחירה נפתחת בדף מלא של Google (`/api/auth/google/drive-start`, `trigger_onepick`). החזרה היא דרך ה-redirect URI הקיים, והאסימון עובר לדף פעם אחת בעוגיית HttpOnly של 5 דקות (`drive-token`). אין צורך בהגדרה נוספת ב-Google Cloud.
 - דפים ציבוריים: `/privacy.html`, `/terms.html` (עברית + אנגלית).
