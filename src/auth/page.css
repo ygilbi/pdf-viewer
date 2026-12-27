@@ -110,9 +110,9 @@ body:has(.login-page), body:has(.login-page) #root { height: auto; min-height: 1
 .otp-check.is-drawn svg { opacity: 1; transform: none; }
 .otp-check circle, .otp-check path { fill: none; stroke: theme('colors.emerald.400'); stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
 .otp-check-ring { stroke-width: 3.5; }
-.otp-check-tick { stroke-width: 5; }
+.otp-check-tick { stroke-width: 5; opacity: 0; } /* round caps show as a stray dot before the line starts */
 .otp-check.is-drawn .otp-check-ring { stroke-dashoffset: 0; transition: stroke-dashoffset .58s cubic-bezier(.65,0,.35,1) .06s; }
-.otp-check.is-drawn .otp-check-tick { stroke-dashoffset: 0; transition: stroke-dashoffset .42s cubic-bezier(.65,0,.35,1) .48s; }
+.otp-check.is-drawn .otp-check-tick { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset .42s cubic-bezier(.65,0,.35,1) .48s, opacity .01s linear .5s; }
 
 /* The lines around the boxes: rise in when the step opens, step back when the code is accepted. */
 .otp-soft { animation: otp-rise .62s cubic-bezier(.22,1,.36,1) backwards; transition: opacity .45s ease; }
