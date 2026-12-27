@@ -42,8 +42,8 @@ APIs & Services ← **Library** ← הפעילו (Enable):
 ### שלב 2 — מסך ההסכמה (OAuth consent screen / Google Auth Platform)
 
 - **Data Access** (או Scopes) ← **Add or remove scopes** ← הוסיפו `https://www.googleapis.com/auth/drive.file` (מופיע כ-„See, edit, create, and delete only the specific Google Drive files you use with this app”). קיימים כבר: `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`.
-- **Branding**: שם `Advanced PDF`, לוגו (`public/icons/drive-128.png`), Application home page `https://pdf-viewer-lemon.vercel.app`, Privacy policy `https://pdf-viewer-lemon.vercel.app/privacy.html`, Terms of service `https://pdf-viewer-lemon.vercel.app/terms.html`, Authorized domain `pdf-viewer-lemon.vercel.app` (או `vercel.app`).
-- **Audience**: User type **External**. כל עוד הסטטוס **Testing** — רק משתמשים שהוספתם ל-**Test users** יכולים לאשר; ל-Marketplace ציבורי צריך **In production** (בגלל ש-`drive.file` לא רגיש, המעבר ל-Production לא דורש אימות אבטחה; ייתכן שיתבקש אימות מותג — Brand verification — של הדומיין).
+- **Branding**: שם `Advanced PDF`, לוגו (`docs/assets/google-drive/oauth-logo-120.png`), Application home page `https://pdf-viewer-lemon.vercel.app/about` (לא השורש: הוא מפנה למסך כניסה, ו-Google דורשת דף שמתאר את האפליקציה), Privacy policy `https://pdf-viewer-lemon.vercel.app/privacy`, Terms of service `https://pdf-viewer-lemon.vercel.app/terms`, Authorized domain `pdf-viewer-lemon.vercel.app` (או `vercel.app`).
+- **Audience**: User type **External**. כל עוד הסטטוס **Testing** — רק משתמשים שהוספתם ל-**Test users** יכולים לאשר; ל-Marketplace ציבורי צריך **In production** (בגלל ש-`drive.file` לא רגיש, המעבר ל-Production לא דורש אימות אבטחה; ייתכן שיתבקש אימות מותג — Brand verification — של הדומיין). אם המותג כבר אומת, שינוי לוגו או כתובות נשמר כטיוטה: אחרי האישור לוחצים **Publish branding** בתוך 7 ימים.
 
 ### שלב 3 — OAuth Client (קיים)
 
@@ -109,18 +109,21 @@ APIs & Services ← **Google Workspace Marketplace SDK** ← **Manage** ← **Ap
 |---|---|
 | App name | `Advanced PDF` |
 | Short description (עברית / English) | `צפייה ומדידה של תוכניות PDF ישירות מ-Google Drive.` / `View and measure PDF drawings straight from Google Drive.` |
-| Detailed description | עברית: `Advanced PDF פותח תוכניות PDF כבדות (חזיתות, חתכים, תוכניות) בדפדפן ומאפשר לכייל קנה מידה, למדוד שטחי חזית עם ניכוי פתחים, אורכים וספירת פריטים, לבנות טבלת פריטים ולייצא ל-PDF, Excel ו-CSV. לחצו לחיצה ימנית על PDF ב-Drive ← פתיחה באמצעות ← Advanced PDF. הקבצים מעובדים בדפדפן בלבד ואינם נשמרים בשרת.` English: `Advanced PDF opens heavy PDF drawings (elevations, sections, plans) in your browser: calibrate the scale, measure façade areas with openings deducted, lengths and item counts, build an items table and export to PDF, Excel and CSV. Right-click a PDF in Drive → Open with → Advanced PDF. Files are processed in your browser only and are never stored on our server.` |
+| Detailed description | עברית: `Advanced PDF פותח תוכניות PDF כבדות (חזיתות, חתכים, תוכניות) בדפדפן ומאפשר לכייל קנה מידה, למדוד שטחי חזית עם ניכוי פתחים, אורכים וספירת פריטים, לבנות טבלת פריטים ולייצא ל-PDF, Excel ו-CSV. לחצו לחיצה ימנית על PDF ב-Drive ← פתיחה באמצעות ← Advanced PDF. הקבצים מעובדים בדפדפן בלבד ואינם נשמרים בשרת.` English: `Advanced PDF opens heavy PDF drawings (elevations, sections, plans) in your browser: calibrate the scale, measure façade areas with openings deducted, lengths and item counts, build an items table and export to PDF, Excel and CSV. Right-click a PDF in Drive → Open with → Advanced PDF. Files are processed in your browser only and are never stored on our server.` לשתי השפות מוסיפים משפט על הגישה: `השימוש דורש אישור גישה מבעל האתר.` / `Using the app requires access approved by the site owner.` |
 | Category | **Productivity** (או Business tools) |
 | Languages | Hebrew, English |
-| Icons | 128×128: `public/icons/drive-128.png`; 32×32: `public/icons/drive-32.png` |
+| Icons | `public/icons/drive-128.png`, `drive-32.png` (חובה); `drive-96.png`, `drive-48.png` אם מתבקשים |
 | Application card banner (220×140) | `docs/assets/google-drive/banner-220x140.png` |
-| Screenshots (1280×800) | `docs/assets/google-drive/listing-1-measure.png`, `listing-2-measurements.png`, `listing-3-pricing.png`, `listing-4-export.png`, `listing-5-open-from-drive.png` |
-| Terms of service URL | `https://pdf-viewer-lemon.vercel.app/terms.html` |
-| Privacy policy URL | `https://pdf-viewer-lemon.vercel.app/privacy.html` |
-| Support URL | `https://pdf-viewer-lemon.vercel.app/login` (או מייל תמיכה) |
+| Screenshots (1280×800) | `docs/assets/google-drive/`: `listing-1-open-from-drive.png` (מראה את החיבור ל-Drive, חובה לפחות אחד כזה), `listing-2-measure.png`, `listing-3-items.png`, `listing-4-export.png` |
+| Terms of service URL | `https://pdf-viewer-lemon.vercel.app/terms` |
+| Privacy policy URL | `https://pdf-viewer-lemon.vercel.app/privacy` |
+| Support URL | דף שמסביר איך מקבלים עזרה. **עדיין אין דף כזה**; `/login` לא מתאים |
+| Pricing | לפי החלטת בעל האפליקציה (Free of charge אם אין תשלום) |
+| Trader status | הצהרה של בעל האפליקציה: סוחר / לא סוחר |
 
 ### שלב 9 — פרסום ובדיקה
 
+- **חשבון בדיקה:** הכניסה דורשת אישור, ולכן לפני ההגשה מאשרים חשבון Google ייעודי ומוסרים אותו לצוות הבדיקה של Google. בלי זה הבודקים ייעצרו ב„הבקשה ממתינה לאישור”.
 - **Publish** ← האפליקציה נשלחת לבדיקה של Google (בדרך כלל ימים עד כמה שבועות; Google עשויה לבקש תיקונים, למשל סרטון הדגמה או הבהרות במדיניות הפרטיות).
 - **עד האישור** — בדיקה עצמית: ב-consent screen במצב Testing הוסיפו את עצמכם כ-Test user; בעמוד ה-Store Listing של ה-SDK יש תצוגה מקדימה (**App URL / Preview**) עם כפתור **Install** — התקינו מהחשבון שלכם. (באפליקציה **Private** בדומיין Workspace — ההתקנה זמינה מיד לדומיין.)
 - אחרי ההתקנה: ב-Drive ← לחיצה ימנית על PDF ← **פתיחה באמצעות** ← **Advanced PDF**. בפעם הראשונה Google מבקש אישור גישה לקובץ.
